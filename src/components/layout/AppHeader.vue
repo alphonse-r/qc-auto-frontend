@@ -94,7 +94,12 @@ nav a[aria-current] {
   text-underline-offset: 4px;
 }
 
-nav a:focus-visible {
+/*
+ * Sur le fond sombre de l'en-tête, le contour bleu du focus est presque invisible (1,96:1).
+ * Tout ce qui reçoit le focus ici, liens et bouton « Se déconnecter », prend la couleur du
+ * texte de l'en-tête (16,3:1), au-dessus du minimum de 3:1 (regles.md, section 9).
+ */
+.app-header :deep(:focus-visible) {
   outline-color: var(--color-header-text);
 }
 
