@@ -19,9 +19,11 @@ describe('le faux serveur, à travers le vrai client', () => {
     expect((await api.getRun(42)).dataset).toBe('LOT_DEMO_01')
     expect((await api.listRunEntries(42, PAGE)).total).toBe(5)
     expect((await api.listRunViolations(42, {}, PAGE)).total).toBe(7)
-    expect((await api.listDatasetRuns('LOT_DEMO_01')).runs.map((r) => r.run_id)).toEqual([
-      43, 42, 37,
-    ])
+    expect(
+      (await api.listDatasetRuns('LOT_DEMO_01', { limit: 1000, offset: 0 })).runs.map(
+        (r) => r.run_id,
+      ),
+    ).toEqual([43, 42, 37])
     expect((await api.listRuns(PAGE)).runs).toHaveLength(4)
     expect((await api.listDatasets(PAGE)).datasets).toHaveLength(2)
     expect((await api.getMe()).right).toBe('admin')
@@ -58,7 +60,7 @@ describe('le faux serveur, à travers le vrai client', () => {
   it('reproduit les écarts connus : un run ou un lot inconnu répond par une liste vide', async () => {
     const { api } = createTestApi('admin')
     expect((await api.listRunViolations(9999, {}, PAGE)).violations).toEqual([])
-    expect((await api.listDatasetRuns('LOT_INCONNU')).runs).toEqual([])
+    expect((await api.listDatasetRuns('LOT_INCONNU', { limit: 1000, offset: 0 })).runs).toEqual([])
     await expect(api.getRun(9999)).rejects.toMatchObject({
       kind: 'notFound',
       message: 'Run 9999 inconnu',

@@ -19,8 +19,13 @@ import { rememberLot } from '@/stores/recentLots'
 /**
  * E3 Historique d'un lot (maquette e3-historique-lot.html) : les contrôles d'un lot,
  * désigné par son nom, du plus récent au plus ancien. Le filtre de portée vit dans
- * l'adresse (`?portee=lot` ou `?portee=video`) et s'applique sur la liste reçue, qui
- * n'est pas paginée.
+ * l'adresse (`?portee=lot` ou `?portee=video`).
+ *
+ * La liste est paginée par le serveur (contrat 0.16). L'écran demande le maximum, 1 000
+ * contrôles, qui couvre d'ordinaire tout l'historique d'un lot, et lit `total`. La portée
+ * est filtrée à l'écran seulement quand la liste reçue est entière ; sinon le choix n'est
+ * pas proposé, et l'écran dit combien de contrôles il montre sur combien : un filtre fait
+ * sur une partie de l'historique compterait faux (architect, revue de F-4).
  *
  * Écart connu du contrat : un nom inconnu répond par une liste vide, pas par un 404.
  */
@@ -32,7 +37,11 @@ const route = useRoute()
 const router = useRouter()
 
 const dataset = computed(() => String(route.params.dataset))
-const history = useResource((signal) => api.listDatasetRuns(dataset.value, signal))
+/** Le maximum que le serveur accepte : d'ordinaire, tout l'historique d'un lot. */
+const HISTORY_LIMIT = 1000
+const history = useResource((signal) =>
+  api.listDatasetRuns(dataset.value, { limit: HISTORY_LIMIT, offset: 0 }, signal),
+)
 
 onMounted(() => void history.reload())
 watch(dataset, () => void history.reload())
@@ -66,11 +75,17 @@ if (route.query.portee !== undefined && scope.value === 'all') {
 }
 
 const runs = computed(() => history.data.value?.runs ?? [])
+/** Le nombre de contrôles du lot ; sans `total` (backend d'avant le contrat 0.16), la liste. */
+const total = computed(() => history.data.value?.total ?? runs.value.length)
+/** Vrai si le serveur n'a pas tout envoyé : plus de 1 000 contrôles pour ce lot. */
+const partial = computed(() => total.value > runs.value.length)
+/** La portée appliquée : aucune sur une liste partielle, qu'elle compterait faux. */
+const appliedScope = computed<Scope>(() => (partial.value ? 'all' : scope.value))
 const shown = computed(() =>
   runs.value.filter(
     (run) =>
-      scope.value === 'all' ||
-      (scope.value === 'lot' ? run.entry_id === null : run.entry_id !== null),
+      appliedScope.value === 'all' ||
+      (appliedScope.value === 'lot' ? run.entry_id === null : run.entry_id !== null),
   ),
 )
 const campaign = computed(() => runs.value.find((run) => run.campaign)?.campaign ?? null)
@@ -81,9 +96,9 @@ const campaign = computed(() => runs.value.find((run) => run.campaign)?.campaign
  */
 const subtitle = computed(() => {
   const count =
-    scope.value === 'all'
-      ? plural(runs.value.length, 'contrôle', 'contrôles')
-      : `${plural(shown.value.length, 'contrôle', 'contrôles')} sur ${formatNumber(runs.value.length)}`
+    appliedScope.value === 'all'
+      ? plural(total.value, 'contrôle', 'contrôles')
+      : `${plural(shown.value.length, 'contrôle', 'contrôles')} sur ${formatNumber(total.value)}`
   return [campaign.value, `${count}, du plus récent au plus ancien.`].filter(Boolean).join(' · ')
 })
 
@@ -141,7 +156,12 @@ const SCOPE_CHOICES: { value: Scope; label: string }[] = [
     </EmptyState>
 
     <template v-else>
-      <fieldset class="scope">
+      <p v-if="partial" class="notice" role="status">
+        Les {{ formatNumber(runs.length) }} contrôles les plus récents sont affichés, sur
+        {{ formatNumber(total) }}. Le choix de la portée n'est pas proposé : il ne porterait que sur
+        une partie de l'historique.
+      </p>
+      <fieldset v-else class="scope">
         <legend>Portée</legend>
         <label v-for="choice in SCOPE_CHOICES" :key="choice.value">
           <input v-model="scope" type="radio" name="portee" :value="choice.value" />
@@ -151,7 +171,7 @@ const SCOPE_CHOICES: { value: Scope; label: string }[] = [
 
       <EmptyState v-if="shown.length === 0">
         {{
-          scope === 'video'
+          appliedScope === 'video'
             ? "Aucun contrôle d'une vidéo sur ce lot."
             : 'Aucun contrôle du lot entier sur ce lot.'
         }}
@@ -228,5 +248,11 @@ const SCOPE_CHOICES: { value: Scope; label: string }[] = [
 .help {
   font-size: var(--font-size-min);
   color: var(--color-text-muted);
+}
+.notice {
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-action);
+  padding: 8px 12px;
+  border-radius: var(--radius);
 }
 </style>

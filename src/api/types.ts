@@ -210,6 +210,8 @@ export interface RunViolations extends Page {
 /** Un contrôle dans l'historique d'un lot. */
 export interface DatasetRun {
   run_id: number
+  /** Contrat 0.16 : la même ligne que dans GET /runs. À faire évoluer. */
+  dataset?: string
   started_at: IsoDate
   origin: RunOrigin
   violations: number
@@ -219,7 +221,11 @@ export interface DatasetRun {
   campaign?: string | null
 }
 
-/** GET /datasets/{dataset}/runs (section 3). Pagination à faire évoluer. */
+/**
+ * GET /datasets/{dataset}/runs (section 3). Paginée depuis le contrat 0.16 (500 par
+ * défaut, 1 000 au plus, avec `total`) ; facultatifs tant que la branche des routes de
+ * lecture n'est pas fusionnée.
+ */
 export interface DatasetRuns {
   dataset: string
   runs: DatasetRun[]
