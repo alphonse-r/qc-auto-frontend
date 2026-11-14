@@ -136,13 +136,18 @@ describe("E1 Connexion, avant l'étape 3 (compte QC-auto seulement)", () => {
     expect(wrapper.find('[role="alert"]').text()).toBe('Réponse inattendue du serveur.')
   })
 
-  it('après trop de tentatives (429), garde les champs et le bouton actif', async () => {
+  it('après trop de tentatives (429), garde les champs, le bouton actif et le focus', async () => {
     const { wrapper, email, password } = await openLogin('/connexion', {
       fake: { overrides: { 'POST /auth/login': { status: 429, rawBody: '<html>nginx</html>' } } },
     })
     await email.setValue(ADMIN_EMAIL)
     await password.setValue('un mot de passe')
-    await submit(wrapper)
+    // Au clavier : Entrée sur « Se connecter ». Le focus ne part pas sur la page entière.
+    const button = wrapper.find('form button').element as HTMLButtonElement
+    button.focus()
+    button.click()
+    await flushPromises()
+    expect(document.activeElement).toBe(button)
     expect(wrapper.find('[role="alert"]').text()).toBe(
       'Trop de tentatives. Réessayez dans un instant.',
     )
@@ -179,15 +184,19 @@ describe("E1 Connexion, avant l'étape 3 (compte QC-auto seulement)", () => {
     expect(router.currentRoute.value.name).toBe('lots')
   })
 
-  it('désactive le bouton pendant la connexion : pas de double envoi', async () => {
+  it('occupe le bouton pendant la connexion : focus gardé, pas de double envoi', async () => {
     const { wrapper, email, password } = await openLogin('/connexion', { fake: { delayMs: 30 } })
     await email.setValue(ADMIN_EMAIL)
     await password.setValue('un mot de passe')
     await wrapper.find('form').trigger('submit')
     const button = wrapper.find('form button')
     expect(button.text()).toBe('Connexion…')
-    expect(button.attributes('disabled')).toBeDefined()
+    expect(button.attributes('disabled')).toBeUndefined()
+    expect(button.attributes('aria-disabled')).toBe('true')
     expect(wrapper.find('form').attributes('aria-busy')).toBe('true')
+    // Un second envoi pendant la connexion est ignoré.
+    await wrapper.find('form').trigger('submit')
+    expect(button.text()).toBe('Connexion…')
     await new Promise((resolve) => setTimeout(resolve, 60))
     await flushPromises()
   })

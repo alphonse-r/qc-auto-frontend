@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { useApi } from '@/api'
@@ -43,6 +43,8 @@ const file = ref<File | null>(null)
 const errors = ref<{ dataset?: string; entry?: string; file?: string; upload?: string }>({})
 const failure = ref<ApiError | null>(null)
 const result = ref<RunResult | null>(null)
+/** Le titre du résultat, qui reçoit le focus après un lancement réussi (revue de F-4). */
+const successTitle = useTemplateRef<HTMLElement>('successTitle')
 const busy = ref(false)
 const slow = ref(false)
 let slowTimer: ReturnType<typeof setTimeout> | undefined
@@ -114,6 +116,10 @@ function launch(): Promise<RunResult> {
 }
 
 async function submit(): Promise<void> {
+  // Un envoi est déjà en cours : le bouton occupé garde le focus, mais ne relance rien.
+  if (busy.value) {
+    return
+  }
   failure.value = null
   result.value = null
   if (!(await validate())) {
@@ -124,6 +130,9 @@ async function submit(): Promise<void> {
   slowTimer = setTimeout(() => (slow.value = true), SLOW_AFTER_MS)
   try {
     result.value = await launch()
+    // Le résultat est lu, et la tabulation suivante atteint « Voir le contrôle ».
+    await nextTick()
+    successTitle.value?.focus()
   } catch (caught) {
     failure.value = toApiError(caught)
     if (failure.value.kind === 'notFound') {
@@ -166,7 +175,7 @@ const waitingText = computed(() => {
   </p>
 
   <div v-if="result" class="success" role="status">
-    <p class="success-title">
+    <p ref="successTitle" class="success-title" tabindex="-1">
       <span aria-hidden="true">✓ </span>Contrôle n° {{ result.run_id }} enregistré ·
       {{ result.dataset }}<template v-if="result.campaign"> · {{ result.campaign }}</template>
     </p>

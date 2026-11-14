@@ -55,6 +55,8 @@ describe('E7 Lancer un contrôle', () => {
     expect(success.text()).toContain('4 alertes')
     expect(success.text()).toContain('5 corrigées')
     expect(success.find('a').attributes('href')).toBe('/controles/60')
+    // Le titre du résultat a le focus : il est lu, et Tab mène à « Voir le contrôle ».
+    expect(document.activeElement).toBe(success.find('.success-title').element)
   })
 
   it('affiche les avertissements du contrôle lancé, comme du texte', async () => {
@@ -171,13 +173,21 @@ describe('E7 Lancer un contrôle', () => {
     expect(wrapper.text()).toContain('Nom du fichier')
   })
 
-  it('attend sans relancer : bouton désactivé, puis « Toujours en cours » après 30 secondes', async () => {
+  it('attend sans relancer : bouton occupé, puis « Toujours en cours » après 30 secondes', async () => {
     vi.useFakeTimers()
-    const { wrapper } = await openLaunch('/lancer?lot=LOT_DEMO_01', { fake: { delayMs: 120_000 } })
+    const { wrapper, api } = await openLaunch('/lancer?lot=LOT_DEMO_01', {
+      fake: { delayMs: 120_000 },
+    })
+    const launch = vi.spyOn(api, 'launchDatasetRun')
     await wrapper.find('main form').trigger('submit')
     await vi.advanceTimersByTimeAsync(0)
     const button = wrapper.find('main form button[type="submit"]')
-    expect(button.attributes('disabled')).toBeDefined()
+    // Occupé sans être disabled : le focus reste sur le bouton (regles.md, section 9).
+    expect(button.attributes('disabled')).toBeUndefined()
+    expect(button.attributes('aria-disabled')).toBe('true')
+    // Un second envoi pendant l'attente ne relance rien.
+    await wrapper.find('main form').trigger('submit')
+    await vi.advanceTimersByTimeAsync(0)
     expect(wrapper.find('main form [role="status"]').text()).toBe(
       'Contrôle en cours… Lecture du lot et exécution des règles.',
     )
@@ -188,6 +198,7 @@ describe('E7 Lancer un contrôle', () => {
     await vi.advanceTimersByTimeAsync(90_000)
     await flushPromises()
     expect(wrapper.find('.success').exists()).toBe(true)
+    expect(launch).toHaveBeenCalledTimes(1)
   })
 
   it("au bout de 600 secondes, dit que le contrôle a peut-être abouti et renvoie à l'historique du lot", async () => {

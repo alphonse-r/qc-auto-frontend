@@ -3,10 +3,15 @@
  * Le bouton de l'application, sur l'élément natif <button> : clavier, focus et annonce
  * par les lecteurs d'écran sont fournis par le navigateur.
  *
- * `busy` signale une action en cours : le bouton est désactivé pour empêcher un second
- * envoi (par exemple un second lancement de contrôle).
+ * `busy` signale une action en cours. Le bouton n'est pas `disabled` : un bouton focalisé
+ * qui devient `disabled` envoie le focus sur la page entière, et il n'y revient pas
+ * (regles.md, section 9). Il est donc marqué `aria-disabled`, et c'est le code qui ignore
+ * un second clic, ou un second envoi du formulaire par Entrée, pour empêcher un second
+ * lancement de contrôle.
+ *
+ * `disabled` reste le vrai `disabled` : une action indisponible, qui ne reçoit pas le focus.
  */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     variant?: 'primary' | 'secondary'
     type?: 'button' | 'submit'
@@ -15,6 +20,17 @@ withDefaults(
   }>(),
   { variant: 'secondary', type: 'button', disabled: false, busy: false },
 )
+
+const emit = defineEmits<{ click: [event: MouseEvent] }>()
+
+function onClick(event: MouseEvent): void {
+  if (props.busy) {
+    // Empêche aussi l'envoi du formulaire : Entrée dans un champ « clique » sur ce bouton.
+    event.preventDefault()
+    return
+  }
+  emit('click', event)
+}
 </script>
 
 <template>
@@ -22,8 +38,10 @@ withDefaults(
     :type="type"
     class="button"
     :class="`button--${variant}`"
-    :disabled="disabled || busy"
+    :disabled="disabled"
+    :aria-disabled="busy ? 'true' : undefined"
     :aria-busy="busy ? 'true' : undefined"
+    @click="onClick"
   >
     <slot />
   </button>
@@ -47,7 +65,8 @@ withDefaults(
   color: var(--color-action-contrast);
 }
 
-.button:disabled {
+.button:disabled,
+.button[aria-disabled='true'] {
   opacity: 0.55;
   cursor: not-allowed;
 }
