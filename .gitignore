@@ -1,0 +1,59 @@
+# --- Dépendances -------------------------------------------------------------
+# Réinstallées par `npm ci` à partir du fichier de verrouillage, qui lui est
+# versionné (package-lock.json) : il fige les versions pour toute l'équipe.
+node_modules/
+.pnpm-store/
+
+# --- Builds ------------------------------------------------------------------
+# Produits par `vite build` : ils se refont à partir des sources.
+dist/
+dist-ssr/
+*.local
+
+# --- Environnement -----------------------------------------------------------
+# Les fichiers .env portent des réglages propres à chaque poste, parfois des
+# secrets : jamais dans git. Seul le modèle, sans vraie valeur, est versionné.
+.env
+.env.*
+!.env.example
+
+# --- Tests et couverture -----------------------------------------------------
+# Rapports et captures d'écran : ils peuvent montrer des données affichées.
+coverage/
+*.lcov
+.nyc_output/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+cypress/videos/
+cypress/screenshots/
+
+# --- Rapports des contrôles --------------------------------------------------
+rapports/
+
+# --- Journaux ----------------------------------------------------------------
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- Caches d'outils ---------------------------------------------------------
+.vite/
+.cache/
+.eslintcache
+.stylelintcache
+*.tsbuildinfo
+vite.config.*.timestamp-*
+vitest.config.*.timestamp-*
+
+# --- Éditeurs et système -----------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.sw?
+*.suo
