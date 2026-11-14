@@ -7,6 +7,7 @@
 // de l'application. Chaque cas fabrique un faux build dans un dossier temporaire.
 
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -14,7 +15,7 @@ import { test } from 'node:test'
 
 import { EN_TETES, enTetesPour, origineApi } from '../securite/en-tetes.mjs'
 import { directivesNginx } from './en-tetes-nginx.mjs'
-import { TEMOIN, verifierDist, verifierEnTetes } from './verifier-dist.mjs'
+import { TEMOIN, verifierDist, verifierEnTetes, verifierModeleEnv } from './verifier-dist.mjs'
 
 const HTML_PROPRE =
   '<!doctype html><html lang="fr"><head><meta charset="UTF-8">' +
@@ -153,7 +154,7 @@ for (const [nom, csp, motif] of [
 
 test('Referrer-Policy autre que no-referrer est refusée', () => {
   const fautes = verifierEnTetes({ ...EN_TETES, 'Referrer-Policy': 'origin' })
-  assert.match(fautes.join(' | '), /no-referrer/)
+  assert.match(fautes.join(' | '), /Referrer-Policy : valeur non prévue « origin »/)
 })
 
 test('HSTS absent ou trop court est refusé', () => {
@@ -207,4 +208,51 @@ test('le fichier JSON est la seule source : en-tetes.mjs le relit tel quel', () 
     readFileSync(new URL('../securite/en-tetes.json', import.meta.url), 'utf8'),
   )
   assert.deepEqual(EN_TETES, surDisque)
+})
+
+test("une étoile dans l'hôte de l'API est refusée (joker de la CSP)", () => {
+  assert.throws(() => origineApi('https://*.exemple.test'), /étoile/)
+})
+
+test('un en-tête non prévu, ou une valeur non prévue, est refusé', () => {
+  assert.match(verifierEnTetes({ ...EN_TETES, 'X-Frame-Options': 'DENY' }).join(' | '), /non prévu/)
+  assert.match(
+    verifierEnTetes({ ...EN_TETES, 'Cross-Origin-Opener-Policy': 'unsafe-none' }).join(' | '),
+    /valeur non prévue/,
+  )
+  const sans = { ...EN_TETES }
+  delete sans['Permissions-Policy']
+  assert.match(verifierEnTetes(sans).join(' | '), /Permissions-Policy manquant/)
+})
+
+/** Un dépôt git jetable avec un .env.example ; `versionne` : ajouté à l'index ou non. */
+function modeleEnv(contenu, versionne = true) {
+  const dossier = mkdtempSync(join(tmpdir(), 'modele-'))
+  try {
+    spawnSync('git', ['init', '-q'], { cwd: dossier })
+    writeFileSync(join(dossier, '.env.example'), contenu)
+    if (versionne) {
+      spawnSync('git', ['add', '.env.example'], { cwd: dossier })
+    }
+    return verifierModeleEnv(dossier)
+  } finally {
+    rmSync(dossier, { recursive: true, force: true })
+  }
+}
+
+test('.env.example : des variables publiques sont acceptées', () => {
+  assert.deepEqual(
+    modeleEnv('# commentaire\nVITE_API_BASE_URL=http://127.0.0.1:8010\nVITE_API_MOCK=false\n'),
+    [],
+  )
+})
+
+test('.env.example : un nom de secret est refusé', () => {
+  for (const nom of ['VITE_API_TOKEN', 'VITE_API_KEY', 'VITE_MOT_DE_PASSE', 'VITE_CLIENT_SECRET']) {
+    assert.match(modeleEnv(`${nom}=\n`).join(' | '), /secret/, nom)
+  }
+})
+
+test(".env.example non versionné : il n'est pas lu", () => {
+  assert.deepEqual(modeleEnv('VITE_API_TOKEN=x\n', false), [])
 })

@@ -38,6 +38,10 @@ export function origineApi(baseUrlApi) {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     throw new Error(`Adresse de l'API refusée : ${url.protocol} n'est ni http ni https`)
   }
+  // new URL accepte une étoile dans l'hôte ; dans connect-src, elle deviendrait un joker.
+  if (url.hostname.includes('*')) {
+    throw new Error("Adresse de l'API refusée : une étoile dans l'hôte serait un joker de la CSP")
+  }
   return url.origin
 }
 
