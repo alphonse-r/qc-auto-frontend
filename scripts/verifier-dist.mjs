@@ -41,8 +41,16 @@ const CSP_PERMISE = {
   'base-uri': ["'none'"],
   'form-action': ["'self'"],
 }
-const CSP_OBLIGATOIRES = ['default-src', 'script-src', 'style-src', 'connect-src',
-  'object-src', 'frame-ancestors', 'base-uri', 'form-action']
+const CSP_OBLIGATOIRES = [
+  'default-src',
+  'script-src',
+  'style-src',
+  'connect-src',
+  'object-src',
+  'frame-ancestors',
+  'base-uri',
+  'form-action',
+]
 const INTERDITS = [/^'unsafe-/i, /\*/, /^data:/i, /^blob:/i]
 
 function* fichiers(dossier) {
@@ -87,16 +95,18 @@ export function verifierDist(dossier) {
   return fautes
 }
 
-/** Les fautes du fichier d'en-têtes (contenu déjà lu), une phrase chacune. */
+/** Les fautes du fichier d'en-têtes (objet plat déjà lu), une phrase chacune. */
 export function verifierEnTetes(enTetes) {
   const fautes = []
-  const toujours = enTetes?.toujours ?? {}
-  const csp = toujours['Content-Security-Policy']
+  const csp = enTetes?.['Content-Security-Policy']
   if (typeof csp !== 'string') {
-    return ['Content-Security-Policy absente de « toujours »']
+    return ['Content-Security-Policy absente']
   }
   const vues = new Set()
-  for (const morceau of csp.split(';').map((m) => m.trim()).filter(Boolean)) {
+  for (const morceau of csp
+    .split(';')
+    .map((m) => m.trim())
+    .filter(Boolean)) {
     const [directive, ...valeurs] = morceau.split(/\s+/)
     if (vues.has(directive)) {
       fautes.push(`CSP : ${directive} écrite deux fois`)
@@ -120,11 +130,14 @@ export function verifierEnTetes(enTetes) {
       fautes.push(`CSP : directive ${directive} manquante`)
     }
   }
-  if (toujours['Referrer-Policy'] !== 'no-referrer') {
+  if (enTetes['Referrer-Policy'] !== 'no-referrer') {
     fautes.push('Referrer-Policy doit valoir no-referrer : les adresses portent des noms de lots')
   }
-  if (toujours['X-Content-Type-Options'] !== 'nosniff') {
+  if (enTetes['X-Content-Type-Options'] !== 'nosniff') {
     fautes.push('X-Content-Type-Options doit valoir nosniff')
+  }
+  if (!/^max-age=\d{8,}/.test(enTetes['Strict-Transport-Security'] ?? '')) {
+    fautes.push('Strict-Transport-Security doit imposer HTTPS pour un an au moins')
   }
   return fautes
 }
@@ -141,7 +154,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     fautes = [`vérification impossible : ${erreur.message}`]
   }
   for (const faute of fautes) {
-    console.error(faute)
+    process.stderr.write(`${faute}\n`)
   }
   process.exitCode = fautes.length ? 1 : 0
 }

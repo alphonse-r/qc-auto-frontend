@@ -16,10 +16,11 @@ import { EN_TETES, enTetesPour, origineApi } from '../securite/en-tetes.mjs'
 import { directivesNginx } from './en-tetes-nginx.mjs'
 import { TEMOIN, verifierDist, verifierEnTetes } from './verifier-dist.mjs'
 
-const HTML_PROPRE = '<!doctype html><html lang="fr"><head><meta charset="UTF-8">'
-  + '<script type="module" crossorigin src="/assets/index-a1b2.js"></script>'
-  + '<link rel="stylesheet" href="/assets/index-c3d4.css"></head>'
-  + '<body><div id="app"></div></body></html>'
+const HTML_PROPRE =
+  '<!doctype html><html lang="fr"><head><meta charset="UTF-8">' +
+  '<script type="module" crossorigin src="/assets/index-a1b2.js"></script>' +
+  '<link rel="stylesheet" href="/assets/index-c3d4.css"></head>' +
+  '<body><div id="app"></div></body></html>'
 
 /** Un faux build : { chemin relatif : contenu }. Rend les fautes trouvées. */
 function build(fichiers) {
@@ -52,11 +53,27 @@ test('la chaîne témoin des données fictives est trouvée dans un .js', () => 
 })
 
 for (const [nom, html, motif] of [
-  ['script en ligne', HTML_PROPRE.replace('<div id="app">', '<script>alert(1)</script><div id="app">'), /script en ligne/],
-  ["attribut d'événement", HTML_PROPRE.replace('<div id="app">', '<div id="app" onclick="x()">'), /événement/],
-  ['attribut style', HTML_PROPRE.replace('<div id="app">', '<div id="app" style="color:red">'), /style=/],
+  [
+    'script en ligne',
+    HTML_PROPRE.replace('<div id="app">', '<script>alert(1)</script><div id="app">'),
+    /script en ligne/,
+  ],
+  [
+    "attribut d'événement",
+    HTML_PROPRE.replace('<div id="app">', '<div id="app" onclick="x()">'),
+    /événement/,
+  ],
+  [
+    'attribut style',
+    HTML_PROPRE.replace('<div id="app">', '<div id="app" style="color:red">'),
+    /style=/,
+  ],
   ['bloc style', HTML_PROPRE.replace('</head>', '<style>body{}</style></head>'), /<style>/],
-  ['adresse javascript:', HTML_PROPRE.replace('<div id="app">', '<a href="javascript:x()">x</a><div id="app">'), /javascript:/],
+  [
+    'adresse javascript:',
+    HTML_PROPRE.replace('<div id="app">', '<a href="javascript:x()">x</a><div id="app">'),
+    /javascript:/,
+  ],
 ]) {
   test(`HTML refusé : ${nom}`, () => {
     const fautes = build({ ...PROPRE, 'index.html': html })
@@ -65,7 +82,7 @@ for (const [nom, html, motif] of [
   })
 }
 
-test('les motifs de style et d\'événement ne sont pas cherchés dans les .js', () => {
+test("les motifs de style et d'événement ne sont pas cherchés dans les .js", () => {
   assert.deepEqual(build({ ...PROPRE, 'assets/lib.js': '<div style="a" onclick="b"><style>' }), [])
 })
 
@@ -89,23 +106,43 @@ test('un lien symbolique dans le build est refusé, sans être suivi', () => {
 // --- La CSP --------------------------------------------------------------------
 
 function avecCsp(csp) {
-  return { toujours: { ...EN_TETES.toujours, 'Content-Security-Policy': csp } }
+  return { ...EN_TETES, 'Content-Security-Policy': csp }
 }
-const CSP = EN_TETES.toujours['Content-Security-Policy']
+const CSP = EN_TETES['Content-Security-Policy']
 
 test('le fichier securite/en-tetes.json du dépôt est accepté', () => {
   assert.deepEqual(verifierEnTetes(EN_TETES), [])
 })
 
 for (const [nom, csp, motif] of [
-  ["'unsafe-inline' dans les styles", CSP.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'"), /assouplit/],
-  ["'unsafe-eval' dans les scripts", CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"), /assouplit/],
+  [
+    "'unsafe-inline' dans les styles",
+    CSP.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'"),
+    /assouplit/,
+  ],
+  [
+    "'unsafe-eval' dans les scripts",
+    CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"),
+    /assouplit/,
+  ],
   ['une étoile dans connect-src', CSP.replace('__ORIGINE_API__', '*'), /assouplit/],
-  ['data: dans les scripts', CSP.replace("script-src 'self'", "script-src 'self' data:"), /assouplit/],
+  [
+    'data: dans les scripts',
+    CSP.replace("script-src 'self'", "script-src 'self' data:"),
+    /assouplit/,
+  ],
   ['blob: dans les connexions', CSP.replace('__ORIGINE_API__', 'blob:'), /assouplit/],
-  ['un autre hôte dans connect-src', CSP.replace('__ORIGINE_API__', 'https://ailleurs.exemple.test'), /n'accepte pas/],
+  [
+    'un autre hôte dans connect-src',
+    CSP.replace('__ORIGINE_API__', 'https://ailleurs.exemple.test'),
+    /n'accepte pas/,
+  ],
   ['une directive non prévue', `${CSP}; worker-src 'self'`, /non prévue/],
-  ['une directive obligatoire manquante', CSP.replace("frame-ancestors 'none'; ", ''), /frame-ancestors manquante/],
+  [
+    'une directive obligatoire manquante',
+    CSP.replace("frame-ancestors 'none'; ", ''),
+    /frame-ancestors manquante/,
+  ],
 ]) {
   test(`CSP refusée : ${nom}`, () => {
     const fautes = verifierEnTetes(avecCsp(csp))
@@ -115,8 +152,16 @@ for (const [nom, csp, motif] of [
 }
 
 test('Referrer-Policy autre que no-referrer est refusée', () => {
-  const fautes = verifierEnTetes({ toujours: { ...EN_TETES.toujours, 'Referrer-Policy': 'origin' } })
+  const fautes = verifierEnTetes({ ...EN_TETES, 'Referrer-Policy': 'origin' })
   assert.match(fautes.join(' | '), /no-referrer/)
+})
+
+test('HSTS absent ou trop court est refusé', () => {
+  const sans = { ...EN_TETES }
+  delete sans['Strict-Transport-Security']
+  assert.match(verifierEnTetes(sans).join(' | '), /Strict-Transport-Security/)
+  const court = { ...EN_TETES, 'Strict-Transport-Security': 'max-age=60' }
+  assert.match(verifierEnTetes(court).join(' | '), /Strict-Transport-Security/)
 })
 
 // --- La substitution du repère, et nginx ------------------------------------------
@@ -132,13 +177,13 @@ test("une API servie à la même origine (/api) laisse connect-src à 'self'", (
   assert.match(csp, /connect-src 'self';/)
 })
 
-test('HSTS seulement en HTTPS', () => {
-  assert.equal(enTetesPour('/api')['Strict-Transport-Security'], undefined)
-  assert.equal(enTetesPour('/api', { https: true })['Strict-Transport-Security'], 'max-age=31536000')
+test('une adresse absente ou vide veut dire même origine, comme dans vite.config.ts', () => {
+  assert.equal(origineApi(undefined), '')
+  assert.equal(origineApi(''), '')
+  assert.match(enTetesPour(undefined)['Content-Security-Policy'], /connect-src 'self';/)
 })
 
-test('une adresse vide ou dans un autre schéma est refusée', () => {
-  assert.throws(() => origineApi(''), /vide/)
+test('une adresse dans un autre schéma est refusée', () => {
   assert.throws(() => origineApi('ftp://api.exemple.test'), /ftp/)
 })
 
@@ -149,11 +194,17 @@ test('nginx : directives en HTTPS, HSTS compris, repère remplacé', () => {
   assert.ok(directives.every((d) => !d.includes('__ORIGINE_API__')))
 })
 
-test("nginx : une API en HTTP est refusée en production", () => {
+test('nginx : une API en HTTP est refusée en production', () => {
   assert.throws(() => directivesNginx('http://api.exemple.test'), /HTTPS/)
 })
 
+test("nginx : l'adresse de l'API est obligatoire", () => {
+  assert.throws(() => directivesNginx(''), /obligatoire/)
+})
+
 test('le fichier JSON est la seule source : en-tetes.mjs le relit tel quel', () => {
-  const surDisque = JSON.parse(readFileSync(new URL('../securite/en-tetes.json', import.meta.url), 'utf8'))
+  const surDisque = JSON.parse(
+    readFileSync(new URL('../securite/en-tetes.json', import.meta.url), 'utf8'),
+  )
   assert.deepEqual(EN_TETES, surDisque)
 })
