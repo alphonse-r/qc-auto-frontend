@@ -60,7 +60,7 @@ function withAnonymousReply<T extends MyViolation | Violation>(violation: T): T 
 }
 
 describe('une réponse de note sans auteur', () => {
-  it.fails('E6 Mes alertes : la montre, signée « Une autre personne »', async () => {
+  it('E6 Mes alertes : la montre, signée « Auteur inconnu »', async () => {
     const violation = withAnonymousReply(MY_VIOLATIONS.find((v) => v.note?.replies.length)!)
     const { wrapper, errors } = await mountCatching('operator', '/mes-alertes?afficher=tout', {
       overrides: {
@@ -73,7 +73,9 @@ describe('une réponse de note sans auteur', () => {
     expect(errors).toEqual([])
     const reply = wrapper.find('.reply')
     expect(reply.text()).toContain('Réponse sans auteur')
-    expect(reply.find('.reply-meta').text()).toContain('Une autre personne')
+    // On ne sait pas qui a répondu, peut-être l'annotateur lui-même : ni « Vous » ni
+    // « Une autre personne », mais un libellé neutre (architect, contrat 0.17).
+    expect(reply.find('.reply-meta').text()).toBe('Auteur inconnu')
   })
 
   it('E5 Alertes d’un contrôle : la montre, sans interrompre l’écran', async () => {
@@ -88,5 +90,6 @@ describe('une réponse de note sans auteur', () => {
     })
     expect(errors).toEqual([])
     expect(wrapper.find('.reply').text()).toContain('Réponse sans auteur')
+    expect(wrapper.find('.reply .reply-meta').text()).toBe('Auteur inconnu')
   })
 })

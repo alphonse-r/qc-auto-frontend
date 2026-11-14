@@ -165,8 +165,11 @@ export interface RunEntries extends Page {
 
 /** Une réponse écrite sous une note dans IDAH : du texte écrit par une personne. */
 export interface NoteReply {
-  /** E-mail : donnée personnelle, affichée seulement là où les règles d'interface le prévoient. */
-  author: string
+  /**
+   * E-mail : donnée personnelle, affichée seulement là où les règles d'interface le prévoient.
+   * Null quand IDAH ne donne pas l'auteur de la réponse (contrat 0.17).
+   */
+  author: string | null
   written_at: IsoDate | null
   /** Affiché comme du texte, jamais comme du HTML. */
   text: string

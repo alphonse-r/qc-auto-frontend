@@ -15,6 +15,7 @@ import SeverityBadge from '@/components/common/SeverityBadge.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { closeDetails } from '@/composables/closeDetails'
 import { useResource } from '@/composables/useResource'
+import { UNKNOWN_AUTHOR } from '@/labels'
 import { formatNumber, plural } from '@/labels/format'
 
 /**
@@ -124,10 +125,18 @@ function objectOf(violation: MyViolation): string {
   return [violation.idah_name, image].filter(Boolean).join(' · ')
 }
 
-/** « Vous » pour une réponse de la personne connectée ; jamais l'e-mail d'une autre. */
+/**
+ * « Vous » pour une réponse de la personne connectée, « Une autre personne » sinon, jamais
+ * l'e-mail d'une autre. Sans auteur (IDAH ne l'a pas donné, contrat 0.17), on ne sait pas
+ * qui a répondu : « Auteur inconnu ».
+ */
 function authorOf(reply: NoteReply): string {
+  const author = reply.author?.trim().toLowerCase()
+  if (!author) {
+    return UNKNOWN_AUTHOR
+  }
   const own = session.me?.email?.trim().toLowerCase()
-  return own && reply.author.trim().toLowerCase() === own ? 'Vous' : 'Une autre personne'
+  return own && author === own ? 'Vous' : 'Une autre personne'
 }
 
 /**

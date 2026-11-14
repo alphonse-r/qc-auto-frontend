@@ -18,6 +18,7 @@ import SeverityBadge from '@/components/common/SeverityBadge.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { closeDetails } from '@/composables/closeDetails'
 import { useResource } from '@/composables/useResource'
+import { replyAuthorLabel } from '@/labels'
 import { formatNumber, plural } from '@/labels/format'
 
 /**
@@ -386,7 +387,7 @@ function detailSummary(violation: Violation): string {
                       class="reply"
                     >
                       <p class="reply-meta">
-                        {{ reply.author
+                        {{ replyAuthorLabel(reply.author)
                         }}<template v-if="reply.written_at">
                           · <DateTime :value="reply.written_at"
                         /></template>

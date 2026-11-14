@@ -298,7 +298,8 @@ export const RUN_VIOLATIONS: Record<number, Violation[]> = {
         status: 'deleted',
         checked_at: '2026-11-14T10:00:00+00:00',
         closed_without_fix: false,
-        replies: [],
+        // IDAH peut ne donner ni l'auteur ni la date d'une réponse (contrat 0.17).
+        replies: [{ author: null, written_at: null, text: 'Réponse fictive, sans auteur connu.' }],
       },
     },
     {
@@ -428,7 +429,10 @@ export const DATASET_RUNS: Record<string, DatasetRuns> = {
   },
 }
 
-/** GET /runs, du plus récent au plus ancien. */
+/**
+ * GET /runs, du plus récent au plus ancien. Sans `closed_without_fix` : le backend ne
+ * l'envoie pas dans cette version (MANQUE-5, « plus tard » au contrat).
+ */
 export const RUN_SUMMARIES: RunSummary[] = [
   {
     run_id: 43,
@@ -439,7 +443,6 @@ export const RUN_SUMMARIES: RunSummary[] = [
     violations: 1,
     entry_id: ENTRY_1,
     media: 'video_demo_001.mp4',
-    closed_without_fix: 0,
   },
   {
     run_id: 42,
@@ -450,7 +453,6 @@ export const RUN_SUMMARIES: RunSummary[] = [
     violations: 7,
     entry_id: null,
     media: null,
-    closed_without_fix: 1,
   },
   {
     run_id: 37,
@@ -536,7 +538,8 @@ export const MY_VIOLATIONS: MyViolation[] = [
       status: 'resolved',
       checked_at: '2026-11-14T10:00:00+00:00',
       closed_without_fix: false,
-      replies: [],
+      // IDAH peut ne pas donner l'auteur d'une réponse (contrat 0.17).
+      replies: [{ author: null, written_at: '2026-11-14T10:40:00+00:00', text: 'Vu, merci.' }],
     },
   },
 ]
