@@ -22,7 +22,14 @@ import {
   RUNS,
 } from '@/mocks/fixtures/runs'
 import { MOCK_MARKER, MOCK_MARKER_HEADER } from '@/mocks/marker'
-import { accessFromFakeToken, FAKE_ADMIN_EMAIL, fakeMe, fakeToken } from '@/mocks/session'
+import {
+  accessFromFakeToken,
+  FAKE_ADMIN_EMAIL,
+  FAKE_RATE_LIMITED_EMAIL,
+  FAKE_UNREACHABLE_EMAIL,
+  fakeMe,
+  fakeToken,
+} from '@/mocks/session'
 
 /** Une réponse du faux serveur. */
 export interface FakeReply {
@@ -151,7 +158,15 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
           detail: [{ loc: ['body', 'email'], msg: 'Field required', type: 'missing' }],
         })
       }
-      if (email.trim().toLowerCase() === FAKE_ADMIN_EMAIL && password !== '') {
+      const address = email.trim().toLowerCase()
+      if (address === FAKE_RATE_LIMITED_EMAIL) {
+        return { status: 429, rawBody: '<html><body>429 Too Many Requests</body></html>' }
+      }
+      if (address === FAKE_UNREACHABLE_EMAIL) {
+        // Comme fetch quand le serveur ne répond pas.
+        throw new TypeError('Failed to fetch')
+      }
+      if (address === FAKE_ADMIN_EMAIL && password !== '') {
         return json(200, {
           access_token: fakeToken('admin'),
           token_type: 'bearer',

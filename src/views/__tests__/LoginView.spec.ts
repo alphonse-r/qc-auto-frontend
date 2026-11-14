@@ -7,6 +7,7 @@ import App from '@/App.vue'
 import { useSessionStore } from '@/auth/session'
 import { SESSION_FLOW_KEY, type SessionFlow } from '@/auth/sessionFlow'
 import { TOKEN_STORAGE_KEY } from '@/auth/token'
+import { FAKE_RATE_LIMITED_EMAIL, FAKE_UNREACHABLE_EMAIL } from '@/mocks/session'
 import { createAppRouter } from '@/router'
 import LoginView from '@/views/LoginView.vue'
 import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
@@ -154,6 +155,22 @@ describe("E1 Connexion, avant l'étape 3 (compte QC-auto seulement)", () => {
     expect((password.element as HTMLInputElement).value).toBe('un mot de passe')
     expect(wrapper.find('form button').attributes('disabled')).toBeUndefined()
     expect(wrapper.find('[role="alert"] button').exists()).toBe(false)
+  })
+
+  it('joue le 429 et la panne avec les e-mails réservés des données fictives', async () => {
+    const { wrapper, email, password } = await openLogin()
+    await email.setValue(FAKE_RATE_LIMITED_EMAIL)
+    await password.setValue('un mot de passe')
+    await submit(wrapper)
+    expect(wrapper.find('[role="alert"]').text()).toBe(
+      'Trop de tentatives. Réessayez dans un instant.',
+    )
+    await email.setValue(FAKE_UNREACHABLE_EMAIL)
+    await submit(wrapper)
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.text()).toContain('Impossible de joindre QC-auto. Vérifiez votre connexion.')
+    expect(alert.find('button').text()).toBe('Réessayer')
+    expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull()
   })
 
   it('propose « Réessayer » quand le service est injoignable, et réessaie', async () => {
