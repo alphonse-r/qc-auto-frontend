@@ -15,6 +15,15 @@ describe('Page introuvable', () => {
   })
 })
 
+describe('Accès refusé, adresse de repli', () => {
+  it("sans écran précis, dit seulement que la page n'est pas ouverte", async () => {
+    const { wrapper } = await mountAs('operator', App, '/acces-refuse')
+    expect(wrapper.find('main h1').text()).toBe('Accès refusé')
+    expect(wrapper.text()).toContain('Cette page ne vous est pas ouverte.')
+    expect(wrapper.text()).toContain('Votre accès : Opérateur.')
+  })
+})
+
 describe('Configuration incomplète', () => {
   it('dit ce qui manque, comme du texte', () => {
     const wrapper = mount(ConfigErrorView, {

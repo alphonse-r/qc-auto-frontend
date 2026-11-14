@@ -24,10 +24,10 @@ export default defineConfig((env) =>
           // Seuil à cliquet, comme COVERAGE_MIN au backend : on le relève quand la
           // couverture dépasse l'entier suivant, on ne le baisse jamais.
           thresholds: {
-            statements: 95,
-            branches: 95,
-            functions: 95,
-            lines: 95,
+            statements: 99,
+            branches: 99,
+            functions: 99,
+            lines: 99,
           },
         },
       },

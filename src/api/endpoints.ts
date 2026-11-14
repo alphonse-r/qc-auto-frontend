@@ -1,0 +1,102 @@
+import { apiPath, type ApiClient } from '@/api/client'
+import type {
+  DatasetList,
+  DatasetRuns,
+  Health,
+  LoginResponse,
+  Me,
+  MyViolations,
+  Rule,
+  Run,
+  RunEntries,
+  RunList,
+  RunResult,
+  RunViolations,
+} from '@/api/types'
+
+/** Pagination : `limit` est toujours passé explicitement (contrat, section 1). */
+export interface PageRequest {
+  limit: number
+  offset: number
+}
+
+export interface ViolationFilters {
+  rule?: string
+  entry_id?: string
+}
+
+/**
+ * Une fonction par route du contrat. Les écrans n'appellent que ces fonctions, jamais le
+ * client directement : la liste des routes utilisées tient dans ce fichier.
+ */
+export function createApi(client: ApiClient) {
+  return {
+    getHealth: (signal?: AbortSignal) => client.request<Health>('GET', '/health', { signal }),
+
+    login: (email: string, password: string) =>
+      client.request<LoginResponse>('POST', '/auth/login', {
+        json: { email, password },
+        login: true,
+      }),
+
+    getMe: (signal?: AbortSignal) => client.request<Me>('GET', '/auth/me', { signal }),
+
+    listRules: (signal?: AbortSignal) => client.request<Rule[]>('GET', '/rules', { signal }),
+
+    listRuns: (page: PageRequest, dataset?: string, signal?: AbortSignal) =>
+      client.request<RunList>('GET', '/runs', { query: { ...page, dataset }, signal }),
+
+    getRun: (runId: number, signal?: AbortSignal) =>
+      client.request<Run>('GET', apiPath`/runs/${runId}`, { signal }),
+
+    listRunEntries: (runId: number, page: PageRequest, signal?: AbortSignal) =>
+      client.request<RunEntries>('GET', apiPath`/runs/${runId}/entries`, {
+        query: { ...page },
+        signal,
+      }),
+
+    listRunViolations: (
+      runId: number,
+      filters: ViolationFilters,
+      page: PageRequest,
+      signal?: AbortSignal,
+    ) =>
+      client.request<RunViolations>('GET', apiPath`/runs/${runId}/violations`, {
+        query: { ...filters, ...page },
+        signal,
+      }),
+
+    listDatasetRuns: (dataset: string, signal?: AbortSignal) =>
+      client.request<DatasetRuns>('GET', apiPath`/datasets/${dataset}/runs`, { signal }),
+
+    listDatasets: (page: PageRequest, signal?: AbortSignal) =>
+      client.request<DatasetList>('GET', '/datasets', { query: { ...page }, signal }),
+
+    listMyViolations: (state: 'todo' | 'all', page: PageRequest, signal?: AbortSignal) =>
+      client.request<MyViolations>('GET', '/me/violations', { query: { state, ...page }, signal }),
+
+    /** Les routes de contrôle sont synchrones : délai long, aucune nouvelle tentative. */
+    launchDatasetRun: (datasetId: string) =>
+      client.request<RunResult>('POST', '/runs/dataset', {
+        json: { dataset_id: datasetId },
+        control: true,
+      }),
+
+    launchEntryRun: (datasetId: string, entryId: string) =>
+      client.request<RunResult>('POST', '/runs/entry', {
+        json: { dataset_id: datasetId, entry_id: entryId },
+        control: true,
+      }),
+
+    launchFileRun: (path: string) =>
+      client.request<RunResult>('POST', '/runs/file', { json: { path }, control: true }),
+
+    launchUploadRun: (file: File) => {
+      const form = new FormData()
+      form.append('file', file)
+      return client.request<RunResult>('POST', '/runs/upload', { form, control: true })
+    },
+  }
+}
+
+export type Api = ReturnType<typeof createApi>

@@ -1,0 +1,170 @@
+import { ApiError, errorFromResponse, MESSAGES } from '@/api/errors'
+
+/**
+ * Le seul client HTTP de l'application : le seul endroit qui appelle le réseau.
+ *
+ * Il reçoit un « transport », une fonction qui a la forme de `fetch`. En vrai, c'est
+ * `fetch` ; avec les données fictives, c'est le faux transport de src/mocks/, qui fabrique
+ * de vraies réponses HTTP. Tout le reste du client tourne pour de bon dans les deux cas :
+ * en-tête du jeton, lecture des statuts, gestion des erreurs.
+ */
+export type Transport = (url: string, init: RequestInit) => Promise<Response>
+
+export interface ApiClientOptions {
+  /** Adresse de l'API, sans barre finale (src/config.ts). */
+  baseUrl: string
+  transport: Transport
+  /** Le jeton à présenter, ou null (src/auth/token.ts). */
+  getToken: () => string | null
+  /** Appelé sur un 401, sauf à la connexion : la session a expiré ou le jeton est refusé. */
+  onUnauthenticated?: () => void
+  /** Délai d'une lecture, en millisecondes. */
+  readTimeoutMs?: number
+  /** Délai d'une route de contrôle, synchrone (contrat 0.2 : 600 secondes). */
+  controlTimeoutMs?: number
+}
+
+export type QueryValue = string | number | boolean | null | undefined
+
+export interface RequestOptions {
+  query?: Record<string, QueryValue>
+  /** Corps JSON. */
+  json?: unknown
+  /** Corps multipart (téléversement). */
+  form?: FormData
+  /** Annule la demande, par exemple quand on quitte l'écran. */
+  signal?: AbortSignal
+  /** Route de contrôle : délai long, et un délai dépassé ne veut pas dire un échec. */
+  control?: boolean
+  /** Connexion : un 401 veut dire « identifiants refusés », pas « session expirée ». */
+  login?: boolean
+}
+
+export const READ_TIMEOUT_MS = 30_000
+export const CONTROL_TIMEOUT_MS = 600_000
+
+/**
+ * Un chemin d'API dont chaque valeur insérée est encodée : `apiPath\`/datasets/${nom}/runs\``.
+ * Un nom de lot peut contenir des caractères spéciaux ; il ne doit jamais changer le chemin.
+ */
+export function apiPath(strings: TemplateStringsArray, ...values: (string | number)[]): string {
+  return strings.reduce(
+    (path, part, index) =>
+      path + part + (index < values.length ? encodeURIComponent(String(values[index])) : ''),
+    '',
+  )
+}
+
+export function buildQuery(query: Record<string, QueryValue> | undefined): string {
+  const params = new URLSearchParams()
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null && value !== '') {
+      params.append(name, String(value))
+    }
+  }
+  const text = params.toString()
+  return text ? `?${text}` : ''
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  const type = response.headers.get('content-type') ?? ''
+  if (!type.includes('application/json')) {
+    return null
+  }
+  try {
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
+export class ApiClient {
+  private readonly options: Required<Omit<ApiClientOptions, 'onUnauthenticated'>> &
+    Pick<ApiClientOptions, 'onUnauthenticated'>
+
+  constructor(options: ApiClientOptions) {
+    this.options = {
+      readTimeoutMs: READ_TIMEOUT_MS,
+      controlTimeoutMs: CONTROL_TIMEOUT_MS,
+      ...options,
+      baseUrl: options.baseUrl.replace(/\/+$/, ''),
+    }
+  }
+
+  /** Vrai si l'adresse est celle de l'API : le jeton n'est jamais envoyé ailleurs. */
+  isApiUrl(url: string): boolean {
+    return url.startsWith(`${this.options.baseUrl}/`)
+  }
+
+  async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+    const url = `${this.options.baseUrl}${path}${buildQuery(options.query)}`
+    const headers = new Headers({ Accept: 'application/json' })
+    const token = this.options.getToken()
+    if (token && this.isApiUrl(url)) {
+      headers.set('Authorization', `Bearer ${token}`)
+    }
+    let body: BodyInit | undefined
+    if (options.form) {
+      body = options.form
+    } else if (options.json !== undefined) {
+      headers.set('Content-Type', 'application/json')
+      body = JSON.stringify(options.json)
+    }
+
+    // Une demande déjà annulée par l'écran ne part pas.
+    if (options.signal?.aborted) {
+      throw new ApiError('aborted', MESSAGES.aborted, null, null)
+    }
+
+    // Un délai propre à la demande, et l'annulation demandée par l'écran.
+    const controller = new AbortController()
+    let timedOut = false
+    const timeoutMs = options.control ? this.options.controlTimeoutMs : this.options.readTimeoutMs
+    const timer = setTimeout(() => {
+      timedOut = true
+      controller.abort()
+    }, timeoutMs)
+    const onCallerAbort = () => controller.abort()
+    options.signal?.addEventListener('abort', onCallerAbort)
+
+    let response: Response
+    try {
+      response = await this.options.transport(url, {
+        method,
+        headers,
+        body,
+        signal: controller.signal,
+        // Aucun cookie vers l'API : le jeton voyage seulement dans l'en-tête (ADR 0004).
+        credentials: 'omit',
+      })
+    } catch {
+      if (timedOut) {
+        const message = options.control ? MESSAGES.controlTimeout : MESSAGES.timeout
+        throw new ApiError('timeout', message, null, null)
+      }
+      if (controller.signal.aborted) {
+        throw new ApiError('aborted', MESSAGES.aborted, null, null)
+      }
+      throw new ApiError('network', MESSAGES.network, null, null)
+    } finally {
+      clearTimeout(timer)
+      options.signal?.removeEventListener('abort', onCallerAbort)
+    }
+
+    if (!response.ok) {
+      const error = errorFromResponse(response.status, await readJson(response))
+      if (error.kind === 'unauthenticated' && !options.login) {
+        this.options.onUnauthenticated?.()
+      }
+      throw error
+    }
+    if (response.status === 204) {
+      return undefined as T
+    }
+    const data = await readJson(response)
+    if (data === null) {
+      throw new ApiError('unexpected', MESSAGES.unexpected, response.status, null)
+    }
+    return data as T
+  }
+}

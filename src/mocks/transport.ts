@@ -1,0 +1,425 @@
+/**
+ * Le faux transport : il remplace le réseau, pas le code. Il reçoit les mêmes demandes
+ * que `fetch` et rend de vraies réponses HTTP (statut, en-têtes, JSON), fabriquées à
+ * partir des données fictives. Le client de l'API ne sait pas qu'il parle à un faux.
+ *
+ * Il simule aussi ce que fera le serveur, pour que les écrans soient essayés dans les
+ * mêmes conditions : jeton exigé (401), droit vérifié (403), visibilité selon le profil
+ * (pas d'alertes « Développeur » pour un project manager), pagination bornée (422).
+ * Ce filtrage vit ici, jamais dans les écrans.
+ */
+import type { Transport } from '@/api/client'
+import type { RunResult, Violation } from '@/api/types'
+import type { AccessType } from '@/auth/access'
+import { HEALTH, RULES } from '@/mocks/fixtures/rules'
+import {
+  DATASET_RUNS,
+  DATASETS,
+  MY_VIOLATIONS,
+  RUN_ENTRIES,
+  RUN_SUMMARIES,
+  RUN_VIOLATIONS,
+  RUNS,
+} from '@/mocks/fixtures/runs'
+import { MOCK_MARKER, MOCK_MARKER_HEADER } from '@/mocks/marker'
+import { accessFromFakeToken, FAKE_ADMIN_EMAIL, fakeMe, fakeToken } from '@/mocks/session'
+
+/** Une réponse du faux serveur. */
+export interface FakeReply {
+  status: number
+  body?: unknown
+  /** Corps brut, par exemple une page HTML de nginx. */
+  rawBody?: string
+  contentType?: string
+}
+
+/** Ce que voit un gestionnaire de route. */
+export interface FakeRequest {
+  method: string
+  path: string
+  params: Record<string, string>
+  query: URLSearchParams
+  access: AccessType | null
+  json: unknown
+  form: FormData | null
+}
+
+type Handler = (request: FakeRequest) => FakeReply
+
+export interface FakeTransportOptions {
+  /** L'adresse de l'API (config.apiBaseUrl) : son chemin éventuel (« /api ») est retiré. */
+  baseUrl?: string
+  /** Latence simulée, en millisecondes (0 dans les tests). */
+  delayMs?: number
+  /**
+   * Réponses imposées, par « MÉTHODE /chemin » exact (sans la requête) : pour provoquer
+   * une erreur dans un test, par exemple `{ 'GET /runs/42': { status: 503, … } }`.
+   */
+  overrides?: Record<string, FakeReply | Handler>
+}
+
+const json = (status: number, body: unknown): FakeReply => ({ status, body })
+const detail = (status: number, text: string): FakeReply => json(status, { detail: text })
+
+const UNAUTHENTICATED = detail(401, 'Jeton absent, invalide ou expiré.')
+const FORBIDDEN = detail(403, 'Droit insuffisant pour cette action.')
+
+/** Une erreur de validation à la façon de FastAPI, qui recopie la valeur reçue (`input`). */
+function validationError(field: string, input: unknown): FakeReply {
+  return json(422, {
+    detail: [
+      { loc: ['query', field], msg: 'Input should be a valid value', type: 'value_error', input },
+    ],
+  })
+}
+
+/** Lit `limit` et `offset` comme le serveur : bornés, sinon 422. */
+function pageOf(query: URLSearchParams): { limit: number; offset: number } | FakeReply {
+  const limit = Number(query.get('limit') ?? 500)
+  const offset = Number(query.get('offset') ?? 0)
+  if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
+    return validationError('limit', query.get('limit'))
+  }
+  if (!Number.isInteger(offset) || offset < 0 || offset > 1_000_000_000) {
+    return validationError('offset', query.get('offset'))
+  }
+  return { limit, offset }
+}
+
+function isReply(value: unknown): value is FakeReply {
+  return typeof value === 'object' && value !== null && 'status' in value
+}
+
+/** Les alertes qu'un profil voit : le project manager ne voit pas celles du développeur (D4). */
+function visibleViolations(violations: Violation[], access: AccessType | null): Violation[] {
+  if (access === 'admin') {
+    return violations
+  }
+  const developerRules = new Set(
+    RULES.filter((r) => r.recipient === 'Développeur').map((r) => r.code),
+  )
+  return violations.filter((v) => !developerRules.has(v.rule))
+}
+
+/** Le résultat d'un contrôle lancé : un nouveau contrôle fictif, de la forme du contrat. */
+function launchedRun(dataset: string, entryId: string | null): RunResult {
+  const run = RUNS[42]!
+  return {
+    run_id: 60,
+    dataset,
+    campaign: 'Campagne démo',
+    entry_id: entryId,
+    capabilities: run.capabilities,
+    tracks: run.tracks,
+    keyframes: run.keyframes,
+    violations: 4,
+    // Toutes les règles du contrôle 42 sont au catalogue fictif.
+    rules: run.rules.map((rule) => {
+      const { description, recommendation } = RULES.find((r) => r.code === rule.code)!
+      return { ...rule, description, recommendation }
+    }),
+    scope: {
+      entries_total: 22,
+      entries_controlled: 5,
+      entries_by_stage: { review: 5, annotate: 17 },
+    },
+    warnings: [],
+    notes: null,
+    comparison: {
+      previous_run_id: 42,
+      previous: 7,
+      fixed: 5,
+      persisting: 2,
+      new: 2,
+      summary:
+        '7 signalement(s) au passage précédent : 5 corrigé(s), 2 persistant(s), 2 nouveau(x)',
+    },
+  }
+}
+
+/** Les routes du faux serveur : « MÉTHODE /chemin », avec des paramètres « :nom ». */
+const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly AccessType[] }][] = [
+  ['GET', '/health', () => json(200, HEALTH), { open: true }],
+
+  [
+    'POST',
+    '/auth/login',
+    ({ json: body }) => {
+      const { email, password } = (body ?? {}) as { email?: unknown; password?: unknown }
+      if (typeof email !== 'string' || typeof password !== 'string') {
+        return json(422, {
+          detail: [{ loc: ['body', 'email'], msg: 'Field required', type: 'missing' }],
+        })
+      }
+      if (email.trim().toLowerCase() === FAKE_ADMIN_EMAIL && password !== '') {
+        return json(200, {
+          access_token: fakeToken('admin'),
+          token_type: 'bearer',
+          expires_in: 28800,
+        })
+      }
+      return detail(401, 'E-mail ou mot de passe incorrect')
+    },
+    { open: true },
+  ],
+
+  ['GET', '/auth/me', ({ access }) => json(200, fakeMe(access!)), {}],
+
+  ['GET', '/rules', () => json(200, RULES), {}],
+
+  [
+    'GET',
+    '/runs',
+    ({ query }) => {
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      const dataset = query.get('dataset')
+      const runs = RUN_SUMMARIES.filter((r) => !dataset || r.dataset === dataset)
+      return json(200, {
+        total: runs.length,
+        ...page,
+        runs: runs.slice(page.offset, page.offset + page.limit),
+      })
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/runs/:runId',
+    ({ params }) => {
+      const run = RUNS[Number(params.runId)]
+      return run ? json(200, run) : detail(404, `Run ${params.runId} inconnu`)
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/runs/:runId/entries',
+    ({ params, query }) => {
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      const entries = RUN_ENTRIES[Number(params.runId)]
+      if (!entries) return detail(404, `Run ${params.runId} inconnu`)
+      return json(200, {
+        run_id: Number(params.runId),
+        total: entries.length,
+        ...page,
+        entries: entries.slice(page.offset, page.offset + page.limit),
+      })
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/runs/:runId/violations',
+    ({ params, query, access }) => {
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      const rule = query.get('rule')
+      const entryId = query.get('entry_id')
+      // Écart connu du contrat : un run inconnu répond 200 avec une liste vide.
+      const all = visibleViolations(RUN_VIOLATIONS[Number(params.runId)] ?? [], access)
+      const filtered = all.filter(
+        (v) => (!rule || v.rule === rule) && (!entryId || v.entry_id === entryId),
+      )
+      return json(200, {
+        run_id: Number(params.runId),
+        total: filtered.length,
+        ...page,
+        violations: filtered.slice(page.offset, page.offset + page.limit),
+      })
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/datasets/:dataset/runs',
+    // Écart connu du contrat : un nom inconnu répond 200 avec une liste vide.
+    ({ params }) =>
+      json(200, DATASET_RUNS[params.dataset!] ?? { dataset: params.dataset, runs: [] }),
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/datasets',
+    ({ query }) => {
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      return json(200, { ...page, datasets: DATASETS.slice(page.offset, page.offset + page.limit) })
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/me/violations',
+    ({ query }) => {
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      const state = query.get('state') ?? 'todo'
+      const mine = MY_VIOLATIONS.filter(
+        (v) => state === 'all' || v.note === null || v.note.status === 'open',
+      )
+      return json(200, {
+        total: mine.length,
+        ...page,
+        violations: mine.slice(page.offset, page.offset + page.limit),
+      })
+    },
+    { allowed: ['operator'] },
+  ],
+
+  [
+    'POST',
+    '/runs/dataset',
+    ({ json: body }) => {
+      const datasetId = (body as { dataset_id?: unknown } | null)?.dataset_id
+      if (datasetId === 'sans-campagne') {
+        return detail(
+          422,
+          'Aucune campagne ne correspond à ce lot. Déclarez sa campagne en base avant de le contrôler.',
+        )
+      }
+      return typeof datasetId === 'string' && datasetId !== ''
+        ? json(201, launchedRun('LOT_DEMO_01', null))
+        : validationError('dataset_id', datasetId)
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'POST',
+    '/runs/entry',
+    ({ json: body }) => {
+      const { entry_id: entryId } = (body ?? {}) as { entry_id?: unknown }
+      return typeof entryId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(entryId)
+        ? json(201, launchedRun('LOT_DEMO_01', entryId))
+        : validationError('entry_id', entryId)
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'POST',
+    '/runs/file',
+    ({ json: body }) => {
+      const path = (body as { path?: unknown } | null)?.path
+      return path === 'lot_demo_01.upd'
+        ? json(201, launchedRun('LOT_DEMO_01', null))
+        : detail(404, 'Lot introuvable dans le dossier des lots')
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'POST',
+    '/runs/upload',
+    ({ form }) =>
+      form?.get('file')
+        ? json(201, launchedRun('LOT_DEMO_01', null))
+        : detail(422, "Le fichier envoyé n'est pas un export .upd"),
+    { allowed: ['admin'] },
+  ],
+]
+
+/** « /runs/:runId » reconnaît « /runs/42 » et rend { runId: '42' }. */
+function matchPath(pattern: string, path: string): Record<string, string> | null {
+  const patternParts = pattern.split('/')
+  const pathParts = path.split('/')
+  if (patternParts.length !== pathParts.length) {
+    return null
+  }
+  const params: Record<string, string> = {}
+  for (const [index, part] of patternParts.entries()) {
+    const actual = pathParts[index]!
+    if (part.startsWith(':')) {
+      params[part.slice(1)] = decodeURIComponent(actual)
+    } else if (part !== actual) {
+      return null
+    }
+  }
+  return params
+}
+
+function toResponse(reply: FakeReply): Response {
+  const headers = new Headers({ [MOCK_MARKER_HEADER]: MOCK_MARKER })
+  if (reply.rawBody !== undefined) {
+    headers.set('Content-Type', reply.contentType ?? 'text/html')
+    return new Response(reply.rawBody, { status: reply.status, headers })
+  }
+  if (reply.body === undefined) {
+    return new Response(null, { status: reply.status, headers })
+  }
+  headers.set('Content-Type', 'application/json')
+  return new Response(JSON.stringify(reply.body), { status: reply.status, headers })
+}
+
+function wait(delayMs: number, signal: AbortSignal | null | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(new DOMException('Demande interrompue', 'AbortError'))
+    if (signal?.aborted) {
+      abort()
+      return
+    }
+    const timer = setTimeout(resolve, delayMs)
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer)
+      abort()
+    })
+  })
+}
+
+export function createFakeTransport(options: FakeTransportOptions = {}): Transport {
+  // Le chemin de l'adresse de l'API (« /api » ou vide), retiré pour retrouver la route.
+  const basePath = new URL(options.baseUrl ?? '/', 'http://api.invalid').pathname.replace(
+    /\/+$/,
+    '',
+  )
+  return async (url, init) => {
+    await wait(options.delayMs ?? 0, init.signal)
+    const parsed = new URL(url, 'http://api.invalid')
+    const path =
+      basePath && parsed.pathname.startsWith(`${basePath}/`)
+        ? parsed.pathname.slice(basePath.length)
+        : parsed.pathname
+    const method = (init.method ?? 'GET').toUpperCase()
+    const headers = new Headers(init.headers)
+    const token = headers.get('Authorization')?.replace(/^Bearer /, '') ?? null
+    const access = accessFromFakeToken(token)
+    const body = init.body
+    const request: FakeRequest = {
+      method,
+      path,
+      params: {},
+      query: parsed.searchParams,
+      access,
+      json: typeof body === 'string' ? JSON.parse(body) : null,
+      form: body instanceof FormData ? body : null,
+    }
+
+    const override = options.overrides?.[`${method} ${path}`]
+    if (override) {
+      return toResponse(typeof override === 'function' ? override(request) : override)
+    }
+
+    for (const [routeMethod, pattern, handler, rules] of ROUTES) {
+      const params = routeMethod === method ? matchPath(pattern, path) : null
+      if (!params) {
+        continue
+      }
+      if (!rules.open && access === null) {
+        return toResponse(UNAUTHENTICATED)
+      }
+      if (rules.allowed && (access === null || !rules.allowed.includes(access))) {
+        return toResponse(FORBIDDEN)
+      }
+      return toResponse(handler({ ...request, params }))
+    }
+    return toResponse(detail(404, 'Not Found'))
+  }
+}
