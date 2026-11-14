@@ -1,0 +1,39 @@
+#!/usr/bin/env node
+// Écrit les directives `add_header` de nginx à partir de securite/en-tetes.json.
+//
+//     node scripts/en-tetes-nginx.mjs https://api.exemple.test
+//
+// Pour le serveur qui sert dist/ en production (docs/plans/deploiement.md) : les en-têtes
+// ne sont jamais recopiés à la main, ils viennent du même fichier que ceux de
+// `vite preview`. L'argument est la valeur de VITE_API_BASE_URL utilisée au build ; elle
+// doit être en HTTPS, puisque le jeton y passe. Les en-têtes propres à HTTPS (HSTS) sont
+// inclus.
+
+import { pathToFileURL } from 'node:url'
+
+import { enTetesPour, origineApi } from '../securite/en-tetes.mjs'
+
+export function directivesNginx(baseUrlApi) {
+  const origine = origineApi(baseUrlApi)
+  if (origine && !origine.startsWith('https://')) {
+    throw new Error(`En production, l'API se joint en HTTPS : ${origine} refusé`)
+  }
+  return Object.entries(enTetesPour(baseUrlApi, { https: true })).map(([nom, valeur]) => {
+    if (/["\\\n]/.test(valeur)) {
+      throw new Error(`Valeur d'en-tête non transcrite telle quelle dans nginx : ${nom}`)
+    }
+    return `add_header ${nom} "${valeur}" always;`
+  })
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  try {
+    if (process.argv.length !== 3) {
+      throw new Error('Usage : node scripts/en-tetes-nginx.mjs <VITE_API_BASE_URL>')
+    }
+    console.log(directivesNginx(process.argv[2]).join('\n'))
+  } catch (erreur) {
+    console.error(erreur.message)
+    process.exitCode = 1
+  }
+}
