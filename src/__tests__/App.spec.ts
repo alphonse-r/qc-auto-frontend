@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest'
+
+import App from '@/App.vue'
+import type { AccessType } from '@/auth/access'
+import { useSessionStore } from '@/auth/session'
+import { fakeMe } from '@/mocks/session'
+import { mountAs } from '../../tests/support/mountAs'
+
+/**
+ * Un test par type d'accès (docs/qa/strategie.md, section 3) : ce que la coquille montre,
+ * ce qu'elle cache, et le refus affiché sur place.
+ */
+const SCREENS: { path: string; open: readonly AccessType[] }[] = [
+  { path: '/lots', open: ['projectManager', 'admin'] },
+  { path: '/lots/LOT_DEMO_01', open: ['projectManager', 'admin'] },
+  { path: '/controles/42', open: ['projectManager', 'admin'] },
+  { path: '/controles/42/alertes', open: ['projectManager', 'admin'] },
+  { path: '/mes-alertes', open: ['operator'] },
+  { path: '/lancer', open: ['admin'] },
+  { path: '/campagnes', open: ['projectManager', 'admin'] },
+  { path: '/campagnes/3', open: ['projectManager', 'admin'] },
+]
+
+const MENUS: Record<AccessType, string[]> = {
+  operator: ['Mes alertes'],
+  projectManager: ['Lots', 'Campagnes'],
+  admin: ['Lots', 'Campagnes', 'Lancer un contrôle'],
+}
+
+describe.each<AccessType>(['operator', 'projectManager', 'admin'])('accès %s', (access) => {
+  it('voit son menu, et seulement lui', async () => {
+    const { wrapper } = await mountAs(access, App, '/')
+    const links = wrapper.findAll('nav[aria-label="Navigation principale"] a').map((a) => a.text())
+    expect(links).toEqual(MENUS[access])
+  })
+
+  it.each(SCREENS)(
+    '$path : écran ou « Accès refusé » à la même adresse',
+    async ({ path, open }) => {
+      const { wrapper, router } = await mountAs(access, App, path)
+      const denied = !open.includes(access)
+      expect(wrapper.find('main h1').text() === 'Accès refusé').toBe(denied)
+      expect(wrapper.text().includes('Votre accès')).toBe(denied)
+      expect(router.currentRoute.value.fullPath).toBe(path)
+    },
+  )
+
+  it("n'affiche aucun e-mail, ni dans l'en-tête ni dans le titre de l'onglet", async () => {
+    const { wrapper } = await mountAs(access, App, '/')
+    expect(wrapper.text()).not.toContain('@')
+    expect(document.title).not.toContain('@')
+  })
+})
+
+describe('la coquille', () => {
+  it('commence par le lien « Aller au contenu », qui mène à la zone principale', async () => {
+    const { wrapper } = await mountAs('admin', App, '/lots')
+    const first = wrapper.find('a')
+    expect(first.text()).toBe('Aller au contenu')
+    expect(first.attributes('href')).toBe('#contenu')
+    expect(wrapper.find('main#contenu').exists()).toBe(true)
+  })
+
+  it("l'accès refusé nomme les accès autorisés et propose l'écran d'arrivée", async () => {
+    const { wrapper } = await mountAs('operator', App, '/lots')
+    expect(wrapper.text()).toContain('Cette page est réservée aux project managers et aux admins.')
+    expect(wrapper.text()).toContain('Votre accès : Opérateur.')
+    expect(wrapper.find('main a').text()).toBe('Voir mes alertes')
+  })
+
+  it('marque la rubrique courante dans le menu', async () => {
+    const { wrapper } = await mountAs('admin', App, '/lots/LOT_DEMO_01')
+    const lots = wrapper.findAll('nav a').find((a) => a.text() === 'Lots')
+    expect(lots?.attributes('aria-current')).toBe('true')
+  })
+
+  it("sans type d'accès prévu (profil client), aucun écran n'est ouvert", async () => {
+    const { wrapper } = await mountAs('admin', App, '/lots')
+    useSessionStore().setMe({ ...fakeMe('operator'), profile: 'client' })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('main h1').text()).toBe('Accès non prévu')
+  })
+
+  it('donne le focus au titre de la page après une navigation', async () => {
+    const { router } = await mountAs('admin', App, '/lots')
+    await router.push('/campagnes')
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(document.activeElement?.tagName).toBe('H1')
+    expect(document.activeElement?.textContent).toBe('Campagnes')
+    expect(document.title).toBe('Campagnes · QC-auto')
+  })
+
+  it('se déconnecter oublie la personne et ramène à la connexion', async () => {
+    const { wrapper, router } = await mountAs('admin', App, '/lots')
+    await wrapper.find('header button').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(useSessionStore().me).toBeNull()
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(wrapper.find('header').exists()).toBe(false)
+  })
+
+  it("n'injecte aucun bloc <style> dans le document (CSP stricte)", async () => {
+    await mountAs('admin', App, '/lots')
+    expect(document.querySelectorAll('style')).toHaveLength(0)
+  })
+})

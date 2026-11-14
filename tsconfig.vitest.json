@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.app.json",
+
+  // Les tests, et les déclarations de src/ (types des routes) qu'aucun fichier n'importe.
+  // Le code de l'application que les tests importent est inclus de lui-même.
+  "include": ["src/**/__tests__/*", "src/**/*.d.ts", "tests/**/*", "env.d.ts"],
+  "exclude": [],
+
+  "compilerOptions": {
+    // Les tests tournent sous Node, avec le DOM simulé par jsdom (types fournis par
+    // @types/jsdom). ES2024 pour les fonctions récentes du langage, comme replaceAll.
+    "lib": ["ES2024"],
+    "types": ["node", "jsdom"],
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.vitest.tsbuildinfo"
+  }
+}

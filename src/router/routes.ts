@@ -1,0 +1,93 @@
+import type { RouteRecordRaw } from 'vue-router'
+
+import { ACCESS_TYPES, landingRoute, type AccessType } from '@/auth/access'
+import { useSessionStore } from '@/auth/session'
+import PlaceholderView from '@/views/PlaceholderView.vue'
+import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
+import NotFoundView from '@/views/states/NotFoundView.vue'
+
+const PM_AND_ADMIN: readonly AccessType[] = ['projectManager', 'admin']
+
+/**
+ * Les écrans, leur adresse et à qui ils sont ouverts (docs/ux/parcours.md, section 4).
+ * Les écrans encore à construire affichent PlaceholderView ; chaque tâche remplace le sien.
+ */
+export const routes: RouteRecordRaw[] = [
+  {
+    path: '/connexion',
+    name: 'login',
+    component: PlaceholderView,
+    meta: { title: 'Connexion', public: true },
+  },
+  {
+    // L'écran d'arrivée dépend du type d'accès (regles.md, section 10).
+    path: '/',
+    name: 'home',
+    redirect: () => {
+      const access = useSessionStore().access
+      return access ? landingRoute(access) : { name: 'lots' }
+    },
+  },
+  {
+    path: '/lots',
+    name: 'lots',
+    component: PlaceholderView,
+    meta: { title: 'Lots', access: PM_AND_ADMIN, section: 'lots' },
+  },
+  {
+    path: '/lots/:dataset',
+    name: 'lot',
+    component: PlaceholderView,
+    meta: { title: 'Historique du lot', access: PM_AND_ADMIN, section: 'lots' },
+  },
+  {
+    path: '/controles/:runId(\\d+)',
+    name: 'run',
+    component: PlaceholderView,
+    meta: { title: 'Détail du contrôle', access: PM_AND_ADMIN, section: 'lots' },
+  },
+  {
+    path: '/controles/:runId(\\d+)/alertes',
+    name: 'run-violations',
+    component: PlaceholderView,
+    meta: { title: 'Alertes du contrôle', access: PM_AND_ADMIN, section: 'lots' },
+  },
+  {
+    // Réservé à l'opérateur : GET /me/violations ne désigne personne d'autre que l'appelant.
+    path: '/mes-alertes',
+    name: 'my-violations',
+    component: PlaceholderView,
+    meta: { title: 'Mes alertes', access: ['operator'], section: 'my-violations' },
+  },
+  {
+    path: '/lancer',
+    name: 'launch',
+    component: PlaceholderView,
+    meta: { title: 'Lancer un contrôle', access: ['admin'], section: 'launch' },
+  },
+  {
+    path: '/campagnes',
+    name: 'campaigns',
+    component: PlaceholderView,
+    meta: { title: 'Campagnes', access: PM_AND_ADMIN, section: 'campaigns' },
+  },
+  {
+    path: '/campagnes/:campaignId(\\d+)',
+    name: 'campaign',
+    component: PlaceholderView,
+    meta: { title: 'Configuration de la campagne', access: PM_AND_ADMIN, section: 'campaigns' },
+  },
+  {
+    // Repli seulement : un écran refusé affiche « Accès refusé » à sa propre adresse.
+    path: '/acces-refuse',
+    name: 'access-denied',
+    component: AccessDeniedView,
+    meta: { title: 'Accès refusé', access: ACCESS_TYPES },
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: NotFoundView,
+    meta: { title: 'Page introuvable', access: ACCESS_TYPES },
+  },
+]

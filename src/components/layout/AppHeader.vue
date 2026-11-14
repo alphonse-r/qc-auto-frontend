@@ -1,0 +1,107 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { RouterLink, useRoute, useRouter, type RouteMeta } from 'vue-router'
+
+import type { AccessType } from '@/auth/access'
+import { useSessionStore } from '@/auth/session'
+import BaseButton from '@/components/base/BaseButton.vue'
+
+interface NavLink {
+  label: string
+  name: string
+  section: NonNullable<RouteMeta['section']>
+}
+
+/** Le menu de chaque type d'accès (regles.md, section 10). */
+const NAVIGATION: Record<AccessType, NavLink[]> = {
+  operator: [{ label: 'Mes alertes', name: 'my-violations', section: 'my-violations' }],
+  projectManager: [
+    { label: 'Lots', name: 'lots', section: 'lots' },
+    { label: 'Campagnes', name: 'campaigns', section: 'campaigns' },
+  ],
+  admin: [
+    { label: 'Lots', name: 'lots', section: 'lots' },
+    { label: 'Campagnes', name: 'campaigns', section: 'campaigns' },
+    { label: 'Lancer un contrôle', name: 'launch', section: 'launch' },
+  ],
+}
+
+const session = useSessionStore()
+const route = useRoute()
+const router = useRouter()
+
+const links = computed(() => (session.access ? NAVIGATION[session.access] : []))
+
+/** « page » sur l'écran du lien lui-même, « true » ailleurs dans sa rubrique. */
+function ariaCurrent(link: NavLink): 'page' | 'true' | undefined {
+  if (route.name === link.name) {
+    return 'page'
+  }
+  return route.meta.section === link.section ? 'true' : undefined
+}
+
+async function signOut(): Promise<void> {
+  session.signOut()
+  await router.push({ name: 'login' })
+}
+</script>
+
+<template>
+  <header class="app-header">
+    <span class="app-name">QC-auto</span>
+    <nav aria-label="Navigation principale">
+      <RouterLink
+        v-for="link in links"
+        :key="link.name"
+        v-slot="{ href, navigate }"
+        :to="{ name: link.name }"
+        custom
+      >
+        <a :href="href" :aria-current="ariaCurrent(link)" @click="navigate">{{ link.label }}</a>
+      </RouterLink>
+    </nav>
+    <span class="me">
+      <span data-test="display-name">{{ session.displayName }}</span>
+      <BaseButton @click="signOut">Se déconnecter</BaseButton>
+    </span>
+  </header>
+</template>
+
+<style scoped>
+.app-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 10px 20px;
+  background: var(--color-header-background);
+  color: var(--color-header-text);
+}
+
+.app-name {
+  font-weight: 700;
+}
+
+nav a {
+  color: var(--color-header-text);
+  margin-right: 16px;
+  text-decoration: none;
+}
+
+nav a[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+nav a:focus-visible {
+  outline-color: var(--color-header-text);
+}
+
+.me {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-size-small);
+}
+</style>
