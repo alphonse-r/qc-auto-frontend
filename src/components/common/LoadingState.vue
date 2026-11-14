@@ -4,6 +4,10 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 /**
  * Une zone qui charge (regles.md, section 7) : un squelette gris, jamais une page blanche,
  * et un texte annoncé aux lecteurs d'écran. Au-delà de 10 secondes, le texte le dit.
+ *
+ * Pas d'`aria-busy` autour du message : plusieurs lecteurs d'écran retiennent les annonces
+ * d'une zone occupée jusqu'à la fin du chargement, et « C'est plus long que d'habitude »
+ * ne serait jamais lu (revue de F-1).
  */
 const props = withDefaults(defineProps<{ label?: string; slowAfterMs?: number }>(), {
   label: 'Chargement…',
@@ -25,7 +29,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="loading" aria-busy="true">
+  <div class="loading">
     <p role="status" aria-live="polite">
       {{ label }}<template v-if="slow"> C'est plus long que d'habitude.</template>
     </p>

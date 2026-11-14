@@ -21,6 +21,11 @@ describe('LoadingState', () => {
     await vi.advanceTimersByTimeAsync(10_000)
     expect(status.text()).toBe("Chargement des alertes… C'est plus long que d'habitude.")
   })
+
+  it("n'entoure pas son message d'une zone occupée, qui en retiendrait l'annonce", () => {
+    const wrapper = mount(LoadingState)
+    expect(wrapper.find('[aria-busy]').exists()).toBe(false)
+  })
 })
 
 describe('ErrorState', () => {

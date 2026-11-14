@@ -15,9 +15,9 @@ const ADMIN_EMAIL = 'admin.demo@exemple.test'
 
 /**
  * Les seules clés permises dans le stockage de l'onglet (regles.md, section 6), plus celle
- * que Vue Router 5 pose lui-même pour les positions de défilement (« vue-router:scroll » :
- * des positions rangées par adresse de page, sans donnée personnelle). Cette dernière est
- * en attente de confirmation par ux-designer et qa. Une autre clé fait échouer le test.
+ * que Vue Router 5 pose lui-même pour les positions de défilement (« vue-router:scroll »),
+ * acceptée par ux-designer, qa et architect tant qu'elle reste vide : c'est vérifié dans
+ * src/router/__tests__/routes.spec.ts. Une autre clé fait échouer le test.
  */
 const ALLOWED_SESSION_KEYS = [TOKEN_STORAGE_KEY, 'qc-auto.derniers-lots', 'vue-router:scroll']
 

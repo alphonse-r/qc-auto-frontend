@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
+import { createMemoryHistory, createWebHistory } from 'vue-router'
 
 import type { AccessType } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
@@ -118,5 +118,32 @@ describe('le focus après une navigation', () => {
     expect(isNewPage(at('/controles/42/alertes?regle=TRK_KEYFRAME_SPACING'), alerts)).toBe(false)
     expect(isNewPage(at('/controles/42/alertes?page=2'), alerts)).toBe(true)
     expect(isNewPage(at('/controles/43/alertes'), alerts)).toBe(true)
+  })
+})
+
+describe("la clé « vue-router:scroll » du stockage de l'onglet", () => {
+  /**
+   * Vue Router 5 la pose lui-même. Acceptée comme clé de bibliothèque (regles.md, section
+   * 6 ; architect, revue de F-3) tant qu'elle reste vide : sans scrollBehavior, aucune
+   * position n'y est rangée. Avec un scrollBehavior, elle contiendrait des adresses de
+   * pages, donc des noms de lots : ce test échouerait, et la décision serait à reprendre.
+   *
+   * La garde qui compte est l'absence de scrollBehavior : jsdom n'a pas de
+   * `history.scrollRestoration`, et n'y range jamais de position, même avec un
+   * scrollBehavior (vérifié). La valeur lue ensuite ne prouve donc rien sous jsdom ; elle
+   * a été vérifiée à « {} » dans Chrome par ux-designer.
+   */
+  it("reste vide : le routeur n'a pas de scrollBehavior", async () => {
+    setActivePinia(createPinia())
+    useSessionStore().setMe(fakeMe('admin'))
+    const router = createAppRouter(createWebHistory())
+    expect(router.options.scrollBehavior).toBeUndefined()
+    await router.push('/lots')
+    await router.push('/lots/LOT_DEMO_01')
+    await router.push('/controles/42/alertes?regle=TRK_KEYFRAME_SPACING')
+    router.back()
+    await new Promise((resolve) => setTimeout(resolve))
+    const value = sessionStorage.getItem('vue-router:scroll')
+    expect(value === null || value === '{}', `valeur rangée : ${value}`).toBe(true)
   })
 })

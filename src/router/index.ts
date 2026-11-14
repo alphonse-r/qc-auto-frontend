@@ -13,6 +13,11 @@ import { routes } from '@/router/routes'
  * Après une navigation, le focus va au titre de la nouvelle page (regles.md, section 9) :
  * un lecteur d'écran annonce ainsi la page, et la tabulation repart de son contenu.
  */
+/** Le titre de l'onglet : « Lots · QC-auto », ou « QC-auto » seul. */
+export function tabTitle(pageName: string | undefined): string {
+  return [pageName, 'QC-auto'].filter(Boolean).join(' · ')
+}
+
 export function focusMainHeading(): void {
   document.querySelector<HTMLElement>('main h1')?.focus()
 }
@@ -42,7 +47,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
     if (failure) {
       return
     }
-    document.title = [to.meta.title, 'QC-auto'].filter(Boolean).join(' · ')
+    document.title = tabTitle(to.meta.title)
     // Au premier chargement, le focus reste en haut de la page, sur « Aller au contenu ».
     if (from.matched.length > 0 && isNewPage(to, from)) {
       void nextTick(focusMainHeading)
