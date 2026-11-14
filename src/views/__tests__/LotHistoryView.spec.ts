@@ -50,6 +50,16 @@ describe("E3 Historique d'un lot", () => {
     expect(router.currentRoute.value.query.portee).toBeUndefined()
   })
 
+  it('garde le focus sur le choix de portée : les options se parcourent aux flèches', async () => {
+    const { wrapper } = await openLot()
+    const radio = wrapper.findAll('input[name="portee"]')[1]!
+    ;(radio.element as HTMLInputElement).focus()
+    await radio.setValue(true)
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(document.activeElement).toBe(radio.element)
+  })
+
   it('ouvre directement une adresse filtrée, et retire une portée inconnue', async () => {
     expect(rowIds((await openLot('/lots/LOT_DEMO_01?portee=video')).wrapper)).toEqual(['n° 43'])
     const unknown = await openLot('/lots/LOT_DEMO_01?portee=nimporte')

@@ -127,13 +127,48 @@ describe("E5 Alertes d'un contrôle", () => {
     expect(wrapper.find('.active-filters li').text()).toContain('Vidéo : video_demo_002.mp4')
   })
 
-  it('« Tout effacer » retire tous les filtres', async () => {
+  it('« Tout effacer » retire tous les filtres, et rend le focus au premier filtre', async () => {
     const { wrapper, router } = await openAlerts(
       `/controles/42/alertes?regle=TRK_KEYFRAME_SPACING&video=${ENTRY_1}`,
     )
     await wrapper.findAll('.active-filters .link-button')[0]!.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({})
+    expect(document.activeElement).toBe(wrapper.find('#filtre-regle').element)
+  })
+
+  it("après le retrait d'un filtre, donne le focus au filtre suivant, à « Tout effacer », ou au premier filtre", async () => {
+    const { wrapper } = await openAlerts(
+      `/controles/42/alertes?regle=TRK_KEYFRAME_SPACING&video=${ENTRY_1}`,
+    )
+    const focusedLabel = () => document.activeElement?.getAttribute('aria-label')
+    // Le premier retiré : le focus va au filtre qui le suivait.
+    await wrapper.find('[aria-label^="Retirer le filtre Règle"]').trigger('click')
+    await flushPromises()
+    expect(focusedLabel()).toBe('Retirer le filtre Vidéo : video_demo_001.mp4')
+    // Le dernier retiré : plus aucun filtre actif, le focus va au premier filtre.
+    await wrapper.find('[aria-label^="Retirer le filtre Vidéo"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.find('#filtre-regle').element)
+  })
+
+  it('après le retrait du dernier filtre de la liste, donne le focus à « Tout effacer »', async () => {
+    const { wrapper } = await openAlerts(
+      `/controles/42/alertes?regle=TRK_KEYFRAME_SPACING&video=${ENTRY_1}`,
+    )
+    await wrapper.find('[aria-label^="Retirer le filtre Vidéo"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement?.textContent?.trim()).toBe('Tout effacer')
+  })
+
+  it('garde le focus sur la liste quand le filtre change', async () => {
+    const { wrapper, router } = await openAlerts()
+    const select = wrapper.find('#filtre-regle')
+    ;(select.element as HTMLSelectElement).focus()
+    await select.setValue('TRK_KEYFRAME_SPACING')
+    await flushPromises()
+    expect(router.currentRoute.value.query.regle).toBe('TRK_KEYFRAME_SPACING')
+    expect(document.activeElement).toBe(select.element)
   })
 
   it('dit quand les filtres ne laissent rien, et permet de les retirer', async () => {

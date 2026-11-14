@@ -5,7 +5,7 @@ import { createMemoryHistory } from 'vue-router'
 import type { AccessType } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
 import { fakeMe } from '@/mocks/session'
-import { createAppRouter } from '@/router'
+import { createAppRouter, isNewPage } from '@/router'
 import { routes } from '@/router/routes'
 
 async function routerAs(access: AccessType | null, path: string) {
@@ -101,5 +101,22 @@ describe('le garde de navigation', () => {
     const route = await routerAs('admin', '/adresse/inconnue')
     expect(route.name).toBe('not-found')
     expect(route.fullPath).toBe('/adresse/inconnue')
+  })
+})
+
+describe('le focus après une navigation', () => {
+  it("ne compte comme une nouvelle page qu'un autre écran, d'autres paramètres ou une autre page du tableau", async () => {
+    setActivePinia(createPinia())
+    useSessionStore().setMe(fakeMe('admin'))
+    const router = createAppRouter(createMemoryHistory())
+    const at = (path: string) => router.resolve(path)
+    const lot = at('/lots/LOT_DEMO_01')
+    expect(isNewPage(at('/lots/LOT_DEMO_01?portee=lot'), lot)).toBe(false)
+    expect(isNewPage(at('/lots/LOT_DEMO_02'), lot)).toBe(true)
+    expect(isNewPage(at('/lots'), lot)).toBe(true)
+    const alerts = at('/controles/42/alertes')
+    expect(isNewPage(at('/controles/42/alertes?regle=TRK_KEYFRAME_SPACING'), alerts)).toBe(false)
+    expect(isNewPage(at('/controles/42/alertes?page=2'), alerts)).toBe(true)
+    expect(isNewPage(at('/controles/43/alertes'), alerts)).toBe(true)
   })
 })

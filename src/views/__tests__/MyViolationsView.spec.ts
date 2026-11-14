@@ -71,6 +71,16 @@ describe('E6 Mes alertes', () => {
     expect(router.currentRoute.value.query.afficher).toBeUndefined()
   })
 
+  it('garde le focus sur le choix « À corriger » ou « Tout » quand il change', async () => {
+    const { wrapper } = await openMine()
+    const all = wrapper.findAll('input[name="afficher"]')[1]!
+    ;(all.element as HTMLInputElement).focus()
+    await all.setValue(true)
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(document.activeElement).toBe(all.element)
+  })
+
   it('affiche une réponse de la personne connectée « Vous », jamais un e-mail', async () => {
     const { wrapper } = await openMine()
     const details = wrapper.find('article.alert details')

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useApi } from '@/api'
@@ -151,9 +151,29 @@ const activeFilters = computed(() => {
   return active
 })
 
-function clearFilters(): void {
+const ruleSelect = useTemplateRef<HTMLSelectElement>('ruleSelect')
+const activeFiltersList = useTemplateRef<HTMLUListElement>('activeFiltersList')
+
+/**
+ * Retirer un filtre fait disparaître son bouton : le focus irait sur la page entière. Il va
+ * donc au filtre actif suivant, à « Tout effacer » s'il n'y en a pas de suivant, ou au
+ * premier filtre quand il n'en reste aucun (revue de ux-designer, F-5).
+ */
+async function removeFilter(name: 'regle' | 'video'): Promise<void> {
+  const index = activeFilters.value.findIndex((filter) => filter.name === name)
+  await setFilter(name, '')
+  await nextTick()
+  const buttons = activeFiltersList.value?.querySelectorAll<HTMLButtonElement>('button') ?? []
+  const target =
+    buttons.length > 0 ? buttons[Math.min(index, buttons.length - 1)] : ruleSelect.value
+  target?.focus()
+}
+
+async function clearFilters(): Promise<void> {
   invalidFilter.value = false
-  void dropFilters(['regle', 'video'])
+  await dropFilters(['regle', 'video'])
+  await nextTick()
+  ruleSelect.value?.focus()
 }
 
 function scopeOf(current: Run): string {
@@ -226,6 +246,7 @@ function detailSummary(violation: Violation): string {
         <label for="filtre-regle">Règle</label>
         <select
           id="filtre-regle"
+          ref="ruleSelect"
           :value="rule ?? ''"
           @change="setFilter('regle', ($event.target as HTMLSelectElement).value)"
         >
@@ -265,13 +286,13 @@ function detailSummary(violation: Violation): string {
         }}<template v-if="activeFilters.length > 0"> · filtres actifs :</template>
       </template>
     </p>
-    <ul v-if="activeFilters.length > 0" class="active-filters">
+    <ul v-if="activeFilters.length > 0" ref="activeFiltersList" class="active-filters">
       <li v-for="filter in activeFilters" :key="filter.name">
         {{ filter.label }}
         <button
           type="button"
           :aria-label="`Retirer le filtre ${filter.label}`"
-          @click="setFilter(filter.name, '')"
+          @click="removeFilter(filter.name)"
         >
           ✕
         </button>

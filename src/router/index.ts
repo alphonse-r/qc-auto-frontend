@@ -1,5 +1,10 @@
 import { nextTick } from 'vue'
-import { createRouter, createWebHistory, type RouterHistory } from 'vue-router'
+import {
+  createRouter,
+  createWebHistory,
+  type RouteLocationNormalized,
+  type RouterHistory,
+} from 'vue-router'
 
 import { installGuard } from '@/auth/guard'
 import { routes } from '@/router/routes'
@@ -12,6 +17,24 @@ export function focusMainHeading(): void {
   document.querySelector<HTMLElement>('main h1')?.focus()
 }
 
+/**
+ * Vrai si la navigation mène à une autre page : un autre écran, d'autres paramètres
+ * (un autre lot, un autre contrôle), ou une autre page d'un tableau. Un filtre qui change
+ * seul dans l'adresse n'en est pas une : le focus reste sur le filtre (regles.md,
+ * section 9), sinon on ne pourrait pas parcourir les options aux flèches.
+ */
+interface PageLocation extends Pick<RouteLocationNormalized, 'params' | 'query'> {
+  name?: RouteLocationNormalized['name'] | null
+}
+
+export function isNewPage(to: PageLocation, from: PageLocation): boolean {
+  if (to.name !== from.name || to.query.page !== from.query.page) {
+    return true
+  }
+  const names = new Set([...Object.keys(to.params), ...Object.keys(from.params)])
+  return [...names].some((name) => String(to.params[name]) !== String(from.params[name]))
+}
+
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({ history, routes })
   installGuard(router)
@@ -21,7 +44,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
     }
     document.title = [to.meta.title, 'QC-auto'].filter(Boolean).join(' · ')
     // Au premier chargement, le focus reste en haut de la page, sur « Aller au contenu ».
-    if (from.matched.length > 0) {
+    if (from.matched.length > 0 && isNewPage(to, from)) {
       void nextTick(focusMainHeading)
     }
   })
