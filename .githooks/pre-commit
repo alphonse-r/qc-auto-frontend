@@ -1,0 +1,29 @@
+#!/bin/sh
+# Bloque un commit qui contient un secret ou une erreur de lint.
+#
+# Gitleaks lit ce qui est sur le point d'être commité (ce qui a été ajouté avec
+# `git add`) et refuse le commit s'il y trouve une clé, un mot de passe ou un jeton.
+# Puis `npm run lint` (ESLint et Prettier) refuse un code en erreur, dont les règles de
+# sécurité (pas de v-html). Quelques secondes ; les contrôles plus longs tournent avant
+# chaque push (pre-push). Activation, une fois par copie du dépôt :
+#
+#     git config core.hooksPath .githooks
+#
+# Sur un poste où Node n'est pas installé dans le système, lancer git à travers
+# l'enveloppe qui fournit Node, pour que le hook le trouve :
+#
+#     <dossier de travail>/.outils/avec-node git commit …
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+    echo "pre-commit : gitleaks est introuvable, commit refusé." >&2
+    echo "Installation selon votre système : https://github.com/gitleaks/gitleaks#installing" >&2
+    exit 1
+fi
+if ! command -v npm >/dev/null 2>&1; then
+    echo "pre-commit : npm est introuvable, commit refusé." >&2
+    echo "Lancez git avec Node dans le PATH, par exemple : .outils/avec-node git commit …" >&2
+    exit 1
+fi
+
+gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml . || exit 1
+npm run lint
