@@ -439,6 +439,7 @@ export const RUN_SUMMARIES: RunSummary[] = [
     violations: 1,
     entry_id: ENTRY_1,
     media: 'video_demo_001.mp4',
+    closed_without_fix: 0,
   },
   {
     run_id: 42,
@@ -449,6 +450,7 @@ export const RUN_SUMMARIES: RunSummary[] = [
     violations: 7,
     entry_id: null,
     media: null,
+    closed_without_fix: 1,
   },
   {
     run_id: 37,

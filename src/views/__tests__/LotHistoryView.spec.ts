@@ -1,0 +1,143 @@
+import { flushPromises } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+
+import App from '@/App.vue'
+import { RECENT_LOTS_STORAGE_KEY } from '@/stores/recentLots'
+import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
+
+async function openLot(
+  path = '/lots/LOT_DEMO_01',
+  access: 'admin' | 'projectManager' = 'admin',
+  options: MountAsOptions = {},
+) {
+  const mounted = await mountAs(access, App, path, options)
+  await flushPromises()
+  return mounted
+}
+
+const rowIds = (wrapper: Awaited<ReturnType<typeof openLot>>['wrapper']) =>
+  wrapper.findAll('tbody tr').map((row) => row.find('td').text())
+
+describe("E3 Historique d'un lot", () => {
+  it("montre le fil d'Ariane, le lot, sa campagne et ses contrôles, du plus récent au plus ancien", async () => {
+    const { wrapper } = await openLot()
+    const crumbs = wrapper.findAll('nav[aria-label="Fil d\'Ariane"] li')
+    expect(crumbs.map((li) => li.text())).toEqual(['Lots', 'LOT_DEMO_01'])
+    expect(crumbs[1]!.find('[aria-current="page"]').exists()).toBe(true)
+    expect(wrapper.find('nav[aria-label="Fil d\'Ariane"] a').attributes('href')).toBe('/lots')
+    expect(wrapper.find('main h1').text()).toBe('LOT_DEMO_01')
+    expect(wrapper.find('.subtitle').text()).toBe(
+      'Campagne démo · 3 contrôles, du plus récent au plus ancien.',
+    )
+    expect(rowIds(wrapper)).toEqual(['n° 43', 'n° 42', 'n° 37'])
+    const first = wrapper.findAll('tbody tr')[0]!
+    expect(first.findAll('td')[2]!.text()).toBe('une vidéo · video_demo_001.mp4')
+    expect(first.find('a').attributes('href')).toBe('/controles/43')
+  })
+
+  it("filtre par portée, dans l'adresse", async () => {
+    const { wrapper, router } = await openLot()
+    const radios = wrapper.findAll('input[name="portee"]')
+    await radios[1]!.setValue(true)
+    await flushPromises()
+    expect(router.currentRoute.value.query.portee).toBe('lot')
+    expect(rowIds(wrapper)).toEqual(['n° 42', 'n° 37'])
+    await radios[2]!.setValue(true)
+    await flushPromises()
+    expect(rowIds(wrapper)).toEqual(['n° 43'])
+    await radios[0]!.setValue(true)
+    await flushPromises()
+    expect(router.currentRoute.value.query.portee).toBeUndefined()
+  })
+
+  it('ouvre directement une adresse filtrée, et retire une portée inconnue', async () => {
+    expect(rowIds((await openLot('/lots/LOT_DEMO_01?portee=video')).wrapper)).toEqual(['n° 43'])
+    const unknown = await openLot('/lots/LOT_DEMO_01?portee=nimporte')
+    expect(unknown.router.currentRoute.value.query.portee).toBeUndefined()
+  })
+
+  it('dit quand le filtre ne laisse rien, et permet de le retirer', async () => {
+    const { wrapper, router } = await openLot('/lots/LOT_DEMO_02?portee=video')
+    expect(wrapper.text()).toContain("Aucun contrôle d'une vidéo sur ce lot.")
+    await wrapper.find('.link-button').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.portee).toBeUndefined()
+    expect(rowIds(wrapper)).toEqual(['n° 50'])
+    const lotOnly = await openLot('/lots/LOT_DEMO_01?portee=lot')
+    expect(rowIds(lotOnly.wrapper)).toEqual(['n° 42', 'n° 37'])
+  })
+
+  it("dit qu'un lot inconnu n'a aucun contrôle, sans le retenir dans les derniers lots", async () => {
+    const { wrapper } = await openLot('/lots/LOT_INCONNU')
+    expect(wrapper.text()).toContain(
+      'Aucun contrôle enregistré pour « LOT_INCONNU ». Vérifiez le nom du lot : il doit être exact.',
+    )
+    expect(sessionStorage.getItem(RECENT_LOTS_STORAGE_KEY)).toBeNull()
+  })
+
+  it('retient un lot consulté dans les derniers lots', async () => {
+    await openLot()
+    expect(JSON.parse(sessionStorage.getItem(RECENT_LOTS_STORAGE_KEY)!)).toEqual(['LOT_DEMO_01'])
+  })
+
+  it('encode le nom du lot : un caractère spécial ne change pas la route appelée', async () => {
+    const { wrapper } = await openLot('/lots/LOT%2FDEMO%3Fx')
+    expect(wrapper.find('main h1').text()).toBe('LOT/DEMO?x')
+    expect(wrapper.text()).toContain('Aucun contrôle enregistré pour « LOT/DEMO?x »')
+  })
+
+  it("recharge l'historique quand on passe d'un lot à l'autre sans quitter l'écran", async () => {
+    const { wrapper, router } = await openLot()
+    await router.push('/lots/LOT_DEMO_02')
+    await flushPromises()
+    expect(wrapper.find('main h1').text()).toBe('LOT_DEMO_02')
+    expect(rowIds(wrapper)).toEqual(['n° 50'])
+  })
+
+  it("écrit « une vidéo » quand le nom de la vidéo n'est pas encore fourni", async () => {
+    const { wrapper } = await openLot('/lots/LOT_DEMO_01', 'admin', {
+      fake: {
+        overrides: {
+          'GET /datasets/LOT_DEMO_01/runs': {
+            status: 200,
+            body: {
+              dataset: 'LOT_DEMO_01',
+              runs: [
+                {
+                  run_id: 9,
+                  started_at: '2026-11-14T10:00:00+00:00',
+                  origin: 'idah',
+                  violations: 0,
+                  entry_id: 'demo_court_01',
+                },
+              ],
+            },
+          },
+        },
+      },
+    })
+    expect(wrapper.findAll('tbody tr')[0]!.findAll('td')[2]!.text()).toBe('une vidéo')
+    expect(wrapper.find('.subtitle').text()).toBe('1 contrôle, du plus récent au plus ancien.')
+  })
+
+  it("propose « Contrôler ce lot » à l'admin, prérempli avec le nom du lot", async () => {
+    const admin = await openLot()
+    expect(admin.wrapper.find('main a.action-link').attributes('href')).toBe(
+      '/lancer?source=dataset&lot=LOT_DEMO_01',
+    )
+    const pm = await openLot('/lots/LOT_DEMO_01', 'projectManager')
+    expect(pm.wrapper.find('main a.action-link').exists()).toBe(false)
+  })
+
+  it('dit quand le lot est refusé, et propose « Réessayer » si le service est indisponible', async () => {
+    const forbidden = await openLot('/lots/LOT_DEMO_01', 'projectManager', {
+      fake: { overrides: { 'GET /datasets/LOT_DEMO_01/runs': { status: 403 } } },
+    })
+    expect(forbidden.wrapper.text()).toContain("Vous n'avez pas accès à ce lot.")
+    expect(forbidden.wrapper.find('main a[href="/lots"]').exists()).toBe(true)
+    const down = await openLot('/lots/LOT_DEMO_01', 'admin', {
+      fake: { overrides: { 'GET /datasets/LOT_DEMO_01/runs': { status: 503 } } },
+    })
+    expect(down.wrapper.find('[role="alert"] button').text()).toBe('Réessayer')
+  })
+})

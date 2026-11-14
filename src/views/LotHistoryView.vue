@@ -1,0 +1,230 @@
+<script setup lang="ts">
+import { computed, onMounted, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+
+import { useApi } from '@/api'
+import type { DatasetRun } from '@/api/types'
+import { landingLabel, landingRoute } from '@/auth/access'
+import { useSessionStore } from '@/auth/session'
+import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
+import DateTime from '@/components/common/DateTime.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
+import LoadingState from '@/components/common/LoadingState.vue'
+import { useResource } from '@/composables/useResource'
+import { originLabel } from '@/labels'
+import { formatNumber, plural } from '@/labels/format'
+import { rememberLot } from '@/stores/recentLots'
+
+/**
+ * E3 Historique d'un lot (maquette e3-historique-lot.html) : les contrôles d'un lot,
+ * désigné par son nom, du plus récent au plus ancien. Le filtre de portée vit dans
+ * l'adresse (`?portee=lot` ou `?portee=video`) et s'applique sur la liste reçue, qui
+ * n'est pas paginée.
+ *
+ * Écart connu du contrat : un nom inconnu répond par une liste vide, pas par un 404.
+ */
+type Scope = 'all' | 'lot' | 'video'
+
+const api = useApi()
+const session = useSessionStore()
+const route = useRoute()
+const router = useRouter()
+
+const dataset = computed(() => String(route.params.dataset))
+const history = useResource((signal) => api.listDatasetRuns(dataset.value, signal))
+
+onMounted(() => void history.reload())
+watch(dataset, () => void history.reload())
+
+watch(
+  () => history.data.value,
+  (data) => {
+    if (data && data.runs.length > 0) {
+      rememberLot(dataset.value)
+    }
+  },
+)
+
+const scope = computed<Scope>({
+  get: () =>
+    route.query.portee === 'lot' || route.query.portee === 'video' ? route.query.portee : 'all',
+  set: (value) => {
+    const query = { ...route.query }
+    if (value === 'all') {
+      delete query.portee
+    } else {
+      query.portee = value
+    }
+    void router.replace({ query })
+  },
+})
+
+// Une portée inconnue dans l'adresse est retirée, pas signalée comme une erreur.
+if (route.query.portee !== undefined && scope.value === 'all') {
+  scope.value = 'all'
+}
+
+const runs = computed(() => history.data.value?.runs ?? [])
+const shown = computed(() =>
+  runs.value.filter(
+    (run) =>
+      scope.value === 'all' ||
+      (scope.value === 'lot' ? run.entry_id === null : run.entry_id !== null),
+  ),
+)
+const campaign = computed(() => runs.value.find((run) => run.campaign)?.campaign ?? null)
+
+/** « Campagne démo · 3 contrôles, du plus récent au plus ancien. » */
+const subtitle = computed(() =>
+  [
+    campaign.value,
+    `${plural(runs.value.length, 'contrôle', 'contrôles')}, du plus récent au plus ancien.`,
+  ]
+    .filter(Boolean)
+    .join(' · '),
+)
+
+function scopeOf(run: DatasetRun): string {
+  return run.entry_id === null ? 'lot entier' : run.media ? `une vidéo · ${run.media}` : 'une vidéo'
+}
+
+const SCOPE_CHOICES: { value: Scope; label: string }[] = [
+  { value: 'all', label: 'Tous les contrôles' },
+  { value: 'lot', label: 'Lot entier' },
+  { value: 'video', label: 'Une vidéo' },
+]
+</script>
+
+<template>
+  <BreadcrumbNav :items="[{ label: 'Lots', to: { name: 'lots' } }, { label: dataset }]" />
+  <div class="heading">
+    <div>
+      <h1 tabindex="-1">{{ dataset }}</h1>
+      <p v-if="runs.length > 0" class="subtitle" aria-live="polite">
+        {{ subtitle }}
+      </p>
+    </div>
+    <RouterLink
+      v-if="session.allows('run.launch')"
+      :to="{ name: 'launch', query: { source: 'dataset', lot: dataset } }"
+      class="action-link"
+    >
+      Contrôler ce lot
+    </RouterLink>
+  </div>
+
+  <LoadingState v-if="history.loading.value" label="Chargement de l'historique…" />
+
+  <template v-else-if="history.error.value">
+    <template v-if="history.error.value.kind === 'forbidden'">
+      <p>Vous n'avez pas accès à ce lot.</p>
+      <p v-if="session.access">
+        <RouterLink :to="landingRoute(session.access)">{{
+          landingLabel(session.access)
+        }}</RouterLink>
+      </p>
+    </template>
+    <ErrorState
+      v-else
+      :message="history.error.value.message"
+      :retryable="history.error.value.retryable"
+      @retry="history.reload"
+    />
+  </template>
+
+  <template v-else-if="history.data.value">
+    <EmptyState v-if="runs.length === 0">
+      Aucun contrôle enregistré pour « {{ dataset }} ». Vérifiez le nom du lot : il doit être exact.
+    </EmptyState>
+
+    <template v-else>
+      <fieldset class="scope">
+        <legend>Portée</legend>
+        <label v-for="choice in SCOPE_CHOICES" :key="choice.value">
+          <input v-model="scope" type="radio" name="portee" :value="choice.value" />
+          {{ choice.label }}
+        </label>
+      </fieldset>
+
+      <EmptyState v-if="shown.length === 0">
+        {{
+          scope === 'video'
+            ? "Aucun contrôle d'une vidéo sur ce lot."
+            : 'Aucun contrôle du lot entier sur ce lot.'
+        }}
+        <template #action>
+          <button type="button" class="link-button" @click="scope = 'all'">
+            Voir tous les contrôles
+          </button>
+        </template>
+      </EmptyState>
+
+      <table v-else class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Contrôle</th>
+            <th scope="col">Date</th>
+            <th scope="col">Portée</th>
+            <th scope="col">Origine</th>
+            <th scope="col" class="num">Alertes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="run in shown" :key="run.run_id">
+            <td>
+              <RouterLink :to="{ name: 'run', params: { runId: run.run_id } }"
+                >n° {{ run.run_id }}</RouterLink
+              >
+            </td>
+            <td><DateTime :value="run.started_at" /></td>
+            <td>{{ scopeOf(run) }}</td>
+            <td>{{ originLabel(run.origin).text }}</td>
+            <td class="num">{{ formatNumber(run.violations) }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p class="help">La comparaison de chaque contrôle au précédent s'affiche dans son détail.</p>
+    </template>
+  </template>
+</template>
+
+<style scoped>
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.scope {
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.scope legend {
+  font-weight: 600;
+  font-size: var(--font-size-small);
+  margin-bottom: 4px;
+}
+
+.link-button {
+  font: inherit;
+  color: var(--color-action);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.help {
+  font-size: var(--font-size-min);
+  color: var(--color-text-muted);
+}
+</style>
