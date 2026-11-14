@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import App from '@/App.vue'
 import { RUNS } from '@/mocks/fixtures/runs'
@@ -207,15 +207,20 @@ describe("E4 Détail d'un contrôle", () => {
         },
       },
     })
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    await flushPromises()
     const videos = () => wrapper.findAll('section')[2]!
-    expect(videos().find('tbody a').text()).toBe('demo_0')
+    // Attendre l'état plutôt qu'une durée fixe : sous la mesure de couverture, la machine
+    // est plus lente, et une attente fixe rendait ce test instable.
+    await vi.waitFor(() => expect(videos().find('tbody a').text()).toBe('demo_0'), {
+      timeout: 2000,
+      interval: 10,
+    })
     expect(videos().find('[data-page-count]').text()).toBe('Vidéos 1 à 50 sur 80')
     await videos().findAll('nav[aria-label="Pagination"] button')[1]!.trigger('click')
-    await flushPromises()
+    await vi.waitFor(() => expect(videos().text()).toContain('Chargement des vidéos…'), {
+      timeout: 2000,
+      interval: 5,
+    })
     expect(router.currentRoute.value.query.page).toBe('2')
-    expect(videos().text()).toContain('Chargement des vidéos…')
     // Les boutons ont disparu avec le tableau : le focus est sur la ligne de compte, qui
     // reste affichée pendant le chargement (revue de ux-designer).
     const count = videos().find('[data-page-count]')
