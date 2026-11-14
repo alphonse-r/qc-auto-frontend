@@ -179,7 +179,11 @@ function scopeLine(current: Run): string {
 
       <p v-if="totalOf(data) > 0">
         <RouterLink :to="{ name: 'run-violations', params: { runId: data.run_id } }">
-          Voir les {{ plural(totalOf(data), 'alerte', 'alertes') }}
+          {{
+            totalOf(data) === 1
+              ? "Voir l'alerte"
+              : `Voir les ${plural(totalOf(data), 'alerte', 'alertes')}`
+          }}
         </RouterLink>
       </p>
       <EmptyState v-else-if="nothingChecked(data)">

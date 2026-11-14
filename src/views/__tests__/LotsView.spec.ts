@@ -23,6 +23,8 @@ describe('E2 Lots', () => {
     const { wrapper } = await openLots()
     const rows = wrapper.findAll('tbody tr')
     expect(rows).toHaveLength(4)
+    // Une ligne par contrôle : la colonne dit la date de ce contrôle, pas « le dernier ».
+    expect(wrapper.findAll('thead th').map((th) => th.text())).toContain('Date du contrôle')
     const first = rows[0]!.findAll('td').map((cell) => cell.text())
     expect(first[0]).toBe('LOT_DEMO_01')
     expect(first[2]).toBe('une vidéo · video_demo_001.mp4')

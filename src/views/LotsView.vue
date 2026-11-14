@@ -142,7 +142,7 @@ function scopeOf(run: RunSummary): string {
           <thead>
             <tr>
               <th scope="col">Lot</th>
-              <th scope="col">Dernier contrôle</th>
+              <th scope="col">Date du contrôle</th>
               <th scope="col">Portée</th>
               <th scope="col">Origine</th>
               <th scope="col" class="num">Alertes</th>

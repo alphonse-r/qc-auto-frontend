@@ -49,7 +49,7 @@ describe('E6 Mes alertes', () => {
       'Intervalle 60→72 : 12 images entre deux images-clés (consigne : 5)',
     )
     expect(alert.find('.todo').text()).toBe(
-      "À faire : ajouter une image-clé dans cet intervalle pour respecter l'écart demandé.",
+      "À faire : Ajouter une image-clé dans cet intervalle pour respecter l'écart demandé.",
     )
     expect(alert.find('.meta').text()).toContain('◇ Moyenne')
     expect(alert.find('.meta').text()).toContain('– Pas de note')
@@ -65,7 +65,8 @@ describe('E6 Mes alertes', () => {
     expect(wrapper.find('.subtitle').text()).toBe(
       '3 alertes sur 2 vidéos, au dernier contrôle de chaque vidéo.',
     )
-    expect(wrapper.text()).toContain('✓ Résolue')
+    // Sur une carte, sans en-tête de colonne : « Note résolue », pas « Résolue » seul.
+    expect(wrapper.text()).toContain('✓ Note résolue')
     await wrapper.findAll('input[name="afficher"]')[0]!.setValue(true)
     await flushPromises()
     expect(router.currentRoute.value.query.afficher).toBeUndefined()
@@ -132,10 +133,14 @@ describe('E6 Mes alertes', () => {
   it("dit quand il ne reste rien à corriger, et quand rien n'a d'alerte", async () => {
     const empty = await openMine('/mes-alertes', mineReply([]))
     expect(empty.wrapper.text()).toContain(
-      "Aucune alerte à corriger. Vos dernières vidéos contrôlées n'ont aucune alerte ouverte.",
+      'Aucune alerte à corriger. Les vidéos que vous soumettez dans IDAH sont contrôlées ' +
+        'automatiquement ; leurs alertes apparaissent ici.',
     )
     const all = await openMine('/mes-alertes?afficher=tout', mineReply([]))
-    expect(all.wrapper.text()).toContain('Aucune alerte sur vos vidéos contrôlées.')
+    expect(all.wrapper.text()).toContain(
+      'Aucune alerte sur vos vidéos. Les vidéos que vous soumettez dans IDAH sont contrôlées ' +
+        'automatiquement ; leurs alertes apparaissent ici.',
+    )
     expect(all.wrapper.find('.subtitle').exists()).toBe(false)
   })
 

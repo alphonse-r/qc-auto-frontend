@@ -42,6 +42,10 @@ describe("E3 Historique d'un lot", () => {
     await flushPromises()
     expect(router.currentRoute.value.query.portee).toBe('lot')
     expect(rowIds(wrapper)).toEqual(['n° 42', 'n° 37'])
+    // Le nombre annoncé est celui qui reste affiché.
+    expect(wrapper.find('.subtitle').text()).toBe(
+      'Campagne démo · 2 contrôles sur 3, du plus récent au plus ancien.',
+    )
     await radios[2]!.setValue(true)
     await flushPromises()
     expect(rowIds(wrapper)).toEqual(['n° 43'])

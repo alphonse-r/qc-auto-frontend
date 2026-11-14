@@ -24,6 +24,7 @@ const cells = (wrapper: Wrapper, index: number) => rows(wrapper)[index]!.findAll
 describe("E5 Alertes d'un contrôle", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.useRealTimers()
   })
 
   it("montre le fil d'Ariane, le titre et le contexte du contrôle", async () => {
@@ -340,8 +341,30 @@ describe("E5 Alertes d'un contrôle", () => {
     )
   })
 
-  it("copie l'identifiant de l'objet quand le navigateur le permet, et l'annonce", async () => {
+  it("copie l'identifiant de l'objet, dit « Copié » à côté du bouton, puis l'efface", async () => {
     const writeText = vi.fn(async () => {})
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const { wrapper } = await openAlerts()
+    vi.useFakeTimers()
+    const copy = cells(wrapper, 4)[1]!
+      .findAll('details button')
+      .find((button) => button.text() === 'Copier')!
+    await copy.trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('trk-demo-0001')
+    const status = copy.element.nextElementSibling!
+    expect(status.getAttribute('role')).toBe('status')
+    expect(status.textContent).toBe('Copié')
+    // Les autres lignes ne disent rien.
+    expect(wrapper.findAll('.copy-feedback').filter((span) => span.text() !== '')).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(status.textContent).toBe('')
+  })
+
+  it('dit quand le navigateur refuse la copie, et comment faire', async () => {
+    const writeText = vi.fn(async () => {
+      throw new DOMException('Refusé', 'NotAllowedError')
+    })
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     const { wrapper } = await openAlerts()
     const copy = cells(wrapper, 4)[1]!
@@ -349,8 +372,9 @@ describe("E5 Alertes d'un contrôle", () => {
       .find((button) => button.text() === 'Copier')!
     await copy.trigger('click')
     await flushPromises()
-    expect(writeText).toHaveBeenCalledWith('trk-demo-0001')
-    expect(wrapper.text()).toContain('Identifiant copié : trk-demo-0001')
+    expect(copy.element.nextElementSibling!.textContent).toBe(
+      "Copie impossible : sélectionnez l'identifiant",
+    )
   })
 
   it('referme une alerte dépliée avec Échap et rend le focus à son résumé', async () => {

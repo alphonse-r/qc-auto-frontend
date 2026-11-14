@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useApi } from '@/api'
@@ -184,12 +184,36 @@ function scopeOf(current: Run): string {
 
 /** Copier l'identifiant de l'objet, quand le navigateur le permet. */
 const canCopy = typeof navigator !== 'undefined' && navigator.clipboard !== undefined
-const copied = ref<string | null>(null)
+/** Combien de temps « Copié » reste affiché. */
+const COPIED_VISIBLE_MS = 4000
 
-async function copyTrack(trackId: string): Promise<void> {
-  await navigator.clipboard.writeText(trackId)
-  copied.value = trackId
+/**
+ * Le retour de « Copier », à côté du bouton de la ligne copiée, dans une zone annoncée
+ * (role="status") : « Copié », qui s'efface après quelques secondes, ou le refus du
+ * navigateur, qui reste jusqu'à la copie suivante (revue de F-5).
+ */
+const copyFeedback = ref<{ row: number; ok: boolean } | null>(null)
+let copyTimer: ReturnType<typeof setTimeout> | undefined
+
+async function copyTrack(row: number, trackId: string): Promise<void> {
+  clearTimeout(copyTimer)
+  try {
+    await navigator.clipboard.writeText(trackId)
+    copyFeedback.value = { row, ok: true }
+    copyTimer = setTimeout(() => (copyFeedback.value = null), COPIED_VISIBLE_MS)
+  } catch {
+    copyFeedback.value = { row, ok: false }
+  }
 }
+
+function copyFeedbackText(row: number): string {
+  if (copyFeedback.value?.row !== row) {
+    return ''
+  }
+  return copyFeedback.value.ok ? 'Copié' : "Copie impossible : sélectionnez l'identifiant"
+}
+
+onBeforeUnmount(() => clearTimeout(copyTimer))
 
 function detailSummary(violation: Violation): string {
   const replies = violation.note?.replies.length ?? 0
@@ -374,14 +398,18 @@ function detailSummary(violation: Violation): string {
                     <li v-if="violation.category">Catégorie : {{ violation.category }}</li>
                     <li v-if="violation.track_id">
                       Identifiant de l'objet : <code>{{ violation.track_id }}</code>
-                      <button
-                        v-if="canCopy"
-                        type="button"
-                        class="link-button"
-                        @click="copyTrack(violation.track_id)"
-                      >
-                        Copier
-                      </button>
+                      <template v-if="canCopy">
+                        <button
+                          type="button"
+                          class="link-button"
+                          @click="copyTrack(index, violation.track_id)"
+                        >
+                          Copier
+                        </button>
+                        <span role="status" class="copy-feedback">{{
+                          copyFeedbackText(index)
+                        }}</span>
+                      </template>
                     </li>
                     <li v-if="violation.annotator">Auteur : {{ violation.annotator }}</li>
                     <li>
@@ -407,9 +435,6 @@ function detailSummary(violation: Violation): string {
             </tr>
           </tbody>
         </table>
-        <p class="visually-hidden" aria-live="polite">
-          {{ copied ? `Identifiant copié : ${copied}` : '' }}
-        </p>
         <PaginationBar
           :offset="violations.data.value.offset"
           :limit="violations.data.value.limit"
@@ -535,6 +560,11 @@ details summary {
 .meta li + li::before {
   content: '·';
   margin: 0 6px;
+}
+
+.copy-feedback:not(:empty) {
+  margin-left: 6px;
+  font-weight: 600;
 }
 
 .link-button {
