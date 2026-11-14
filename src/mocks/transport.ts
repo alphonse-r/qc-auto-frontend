@@ -431,7 +431,12 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
 
     const override = options.overrides?.[`${method} ${path}`]
     if (override) {
-      return toResponse(typeof override === 'function' ? override(request) : override)
+      const reply = typeof override === 'function' ? override(request) : override
+      // Comme fetch avec `redirect: 'error'` : une redirection devient une erreur de réseau.
+      if (init.redirect === 'error' && reply.status >= 300 && reply.status < 400) {
+        throw new TypeError('Failed to fetch')
+      }
+      return toResponse(reply)
     }
 
     for (const [routeMethod, pattern, handler, rules] of ROUTES) {
