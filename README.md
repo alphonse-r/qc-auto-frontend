@@ -96,8 +96,34 @@ tests/          aides de test (mountAs) et réglages de Vitest
 - Le fichier de verrouillage des dépendances (`package-lock.json`) sera commité : il
   fige les versions pour toute l'équipe et pour l'intégration continue.
 
-Les contrôles automatiques (lint, tests, build, analyse des dépendances, recherche de
-secrets) arriveront avec l'intégration continue du dépôt.
+## Contrôles
+
+`npm run check` enchaîne tous les contrôles, comme `tools/check.py` côté backend : lint
+(ESLint et Prettier), types (vue-tsc), tests et couverture (Vitest), build de production,
+vérification du build (`scripts/verifier-dist.mjs`), audits des dépendances et de leurs
+signatures. Tout doit être vert avant de proposer une branche.
+
+- **Vérification du build** : `scripts/verifier-dist.mjs` refuse un build qui embarque les
+  données fictives, du script ou du style en ligne dans le HTML, ou des cartes des
+  sources. Il refuse aussi une politique de sécurité du contenu (CSP) assouplie dans
+  `securite/en-tetes.json`. Ses propres tests : `node --test scripts/verifier-dist.essai.mjs`.
+- **En-têtes de sécurité** : définis une seule fois, dans `securite/en-tetes.json`, et
+  servis tels quels par `vite preview` comme par le serveur de production
+  (`scripts/en-tetes-nginx.mjs`). La CSP n'autorise que les scripts et les styles de
+  l'application, et des connexions vers la seule adresse de l'API.
+- **Hooks Git**, à activer une fois par copie du dépôt : `git config core.hooksPath .githooks`.
+  Avant chaque commit : Gitleaks sur ce qui est indexé, puis `npm run lint`. Avant chaque
+  push : `npm run check`. Ne jamais les contourner (`--no-verify`). Il faut Gitleaks
+  (https://github.com/gitleaks/gitleaks#installing) et Node dans le `PATH` ; sur un poste
+  où Node n'est pas installé dans le système, lancer git à travers l'enveloppe qui le
+  fournit (par exemple `.outils/avec-node git commit …` dans le dossier de travail de
+  l'équipe).
+- **Intégration continue** (`.github/workflows/ci.yml`, contrôle « controles ») : relance
+  tout sur chaque pull request et sur `main`, avec Gitleaks sur tout l'historique et sur
+  le build. Chaque lundi, les audits des dépendances tournent seuls. Les actions sont
+  épinglées par l'empreinte de leur commit, le workflow ne lit que le dépôt et n'utilise
+  aucun secret.
+- **Version de Node** : celle de `.nvmrc`, exacte, la même en local et en CI.
 
 ## Publication
 
@@ -112,7 +138,8 @@ propriétaire le publie lui-même, une fois :
    git push -u origin main
    ```
 
-3. Protéger `main` sur GitHub (pull request obligatoire), comme pour le backend.
+3. Protéger `main` sur GitHub (pull request obligatoire, coche `controles` verte et
+   branche à jour), comme pour le backend.
 
 Ensuite, chaque branche prête est poussée par le propriétaire, qui ouvre la pull request
 et fusionne.
