@@ -105,8 +105,10 @@ signatures. Tout doit être vert avant de proposer une branche.
 
 - **Vérification du build** : `scripts/verifier-dist.mjs` refuse un build qui embarque les
   données fictives, du script ou du style en ligne dans le HTML, ou des cartes des
-  sources. Il refuse aussi une politique de sécurité du contenu (CSP) assouplie dans
-  `securite/en-tetes.json`. Ses propres tests : `node --test scripts/verifier-dist.essai.mjs`.
+  sources. Il refuse aussi une politique de sécurité du contenu (CSP) assouplie, ou un
+  en-tête non prévu, dans `securite/en-tetes.json`, et toute variable au nom de secret
+  dans `.env.example` (une variable `VITE_…` finit dans le navigateur). Ses propres tests :
+  `node --test scripts/verifier-dist.essai.mjs`.
 - **En-têtes de sécurité** : définis une seule fois, dans `securite/en-tetes.json`, et
   servis tels quels par `vite preview` comme par le serveur de production
   (`scripts/en-tetes-nginx.mjs`). La CSP n'autorise que les scripts et les styles de
