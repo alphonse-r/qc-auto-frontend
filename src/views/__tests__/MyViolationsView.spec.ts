@@ -1,0 +1,208 @@
+import { flushPromises } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+
+import App from '@/App.vue'
+import type { MyViolation } from '@/api/types'
+import { MY_VIOLATIONS } from '@/mocks/fixtures/runs'
+import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
+
+async function openMine(path = '/mes-alertes', options: MountAsOptions = {}) {
+  const mounted = await mountAs('operator', App, path, options)
+  await flushPromises()
+  return mounted
+}
+
+const mineReply = (violations: MyViolation[]) => ({
+  fake: {
+    overrides: {
+      'GET /me/violations': {
+        status: 200,
+        body: { total: violations.length, limit: 50, offset: 0, violations },
+      },
+    },
+  },
+})
+
+describe('E6 Mes alertes', () => {
+  it('résume ce qui reste à corriger, regroupé par vidéo', async () => {
+    const { wrapper } = await openMine()
+    expect(wrapper.find('main h1').text()).toBe('Mes alertes')
+    expect(wrapper.find('.subtitle').text()).toBe(
+      '2 alertes à corriger sur 2 vidéos, au dernier contrôle de chaque vidéo.',
+    )
+    const videos = wrapper.findAll('section.video')
+    expect(videos.map((video) => video.find('h2').text())).toEqual([
+      'video_demo_001.mp4',
+      'video_demo_004.mp4',
+    ])
+    expect(videos[0]!.find('header p').text()).toMatch(
+      /^LOT_DEMO_01 · contrôlée le 14 nov\. 2026, \d{2}:\d{2} · 1 alerte$/,
+    )
+  })
+
+  it("donne chaque alerte dans l'ordre de lecture : titre, objet, image, message, « À faire »", async () => {
+    const { wrapper } = await openMine()
+    const alert = wrapper.find('article.alert')
+    expect(alert.find('.title').text()).toBe('Images-clés trop espacées')
+    expect(alert.find('.object').text()).toBe('Voiture-1a2b3c4d5e6f · image 61')
+    expect(alert.find('.message').text()).toBe(
+      'Intervalle 60→72 : 12 images entre deux images-clés (consigne : 5)',
+    )
+    expect(alert.find('.todo').text()).toBe(
+      "À faire : ajouter une image-clé dans cet intervalle pour respecter l'écart demandé.",
+    )
+    expect(alert.find('.meta').text()).toContain('◇ Moyenne')
+    expect(alert.find('.meta').text()).toContain('– Pas de note')
+    expect(alert.find('.meta code').text()).toBe('TRK_KEYFRAME_SPACING')
+  })
+
+  it("montre tout, notes résolues comprises, sur demande, dans l'adresse", async () => {
+    const { wrapper, router } = await openMine()
+    await wrapper.findAll('input[name="afficher"]')[1]!.setValue(true)
+    await flushPromises()
+    expect(router.currentRoute.value.query.afficher).toBe('tout')
+    expect(wrapper.findAll('article.alert')).toHaveLength(3)
+    expect(wrapper.find('.subtitle').text()).toBe(
+      '3 alertes sur 2 vidéos, au dernier contrôle de chaque vidéo.',
+    )
+    expect(wrapper.text()).toContain('✓ Résolue')
+    await wrapper.findAll('input[name="afficher"]')[0]!.setValue(true)
+    await flushPromises()
+    expect(router.currentRoute.value.query.afficher).toBeUndefined()
+  })
+
+  it('affiche une réponse de la personne connectée « Vous », jamais un e-mail', async () => {
+    const { wrapper } = await openMine()
+    const details = wrapper.find('article.alert details')
+    expect(details.find('summary').text()).toBe('1 réponse sous la note')
+    expect(details.find('.reply-meta').text()).toMatch(/^Vous · 14 nov\. 2026/)
+    expect(details.text()).toContain('Corrigé sur ma copie,')
+    expect(wrapper.find('main').text()).not.toContain('@')
+  })
+
+  it("ne montre pas l'e-mail d'une autre personne qui a répondu, et affiche sa réponse comme du texte", async () => {
+    const other: MyViolation = {
+      ...MY_VIOLATIONS[1]!,
+      note: {
+        ...MY_VIOLATIONS[1]!.note!,
+        replies: [
+          {
+            author: 'relecteur.demo@exemple.test',
+            written_at: null,
+            text: '<img src=x onerror=alert(1)> À revoir',
+          },
+        ],
+      },
+    }
+    const { wrapper } = await openMine('/mes-alertes', mineReply([other]))
+    const reply = wrapper.find('.reply')
+    expect(reply.find('.reply-meta').text()).toBe('Une autre personne')
+    expect(reply.text()).toContain('<img src=x onerror=alert(1)> À revoir')
+    expect(wrapper.find('main img').exists()).toBe(false)
+    expect(wrapper.find('main').text()).not.toContain('@')
+  })
+
+  it("prend la description de la règle quand la note n'a pas de titre, et dit « lot entier » sans image", async () => {
+    const withoutTitle: MyViolation = {
+      ...MY_VIOLATIONS[0]!,
+      note_title: null,
+      note_action: null,
+      frame: null,
+      idah_name: null,
+    }
+    const { wrapper } = await openMine('/mes-alertes', mineReply([withoutTitle]))
+    const alert = wrapper.find('article.alert')
+    expect(alert.find('.title').text()).toBe(
+      "Vérifie l'écart entre deux images-clés d'un même objet.",
+    )
+    expect(alert.find('.object').text()).toBe('lot entier')
+    expect(alert.find('.todo').exists()).toBe(false)
+  })
+
+  it("dit quand il ne reste rien à corriger, et quand rien n'a d'alerte", async () => {
+    const empty = await openMine('/mes-alertes', mineReply([]))
+    expect(empty.wrapper.text()).toContain(
+      "Aucune alerte à corriger. Vos dernières vidéos contrôlées n'ont aucune alerte ouverte.",
+    )
+    const all = await openMine('/mes-alertes?afficher=tout', mineReply([]))
+    expect(all.wrapper.text()).toContain('Aucune alerte sur vos vidéos contrôlées.')
+    expect(all.wrapper.find('.subtitle').exists()).toBe(false)
+  })
+
+  it('reste lisible sans le catalogue des règles : code à la place du titre, gravité inconnue', async () => {
+    const withoutTitle: MyViolation = { ...MY_VIOLATIONS[0]!, note_title: null }
+    const { wrapper } = await openMine('/mes-alertes', {
+      fake: {
+        overrides: {
+          'GET /rules': { status: 503 },
+          'GET /me/violations': {
+            status: 200,
+            body: { total: 1, limit: 50, offset: 0, violations: [withoutTitle] },
+          },
+        },
+      },
+    })
+    expect(wrapper.find('article.alert .title').text()).toBe('TRK_KEYFRAME_SPACING')
+    expect(wrapper.find('article.alert .meta').text()).toContain('–')
+  })
+
+  it('nomme une vidéo sans nom par son identifiant, et une alerte de lot par le nom du lot', async () => {
+    const noName: MyViolation = { ...MY_VIOLATIONS[0]!, media: null }
+    const lotLevel: MyViolation = {
+      ...MY_VIOLATIONS[0]!,
+      run_id: 40,
+      entry_id: null,
+      media: null,
+      frame: null,
+    }
+    const { wrapper } = await openMine('/mes-alertes', mineReply([noName, lotLevel]))
+    expect(wrapper.findAll('section.video h2').map((h2) => h2.text())).toEqual([
+      '0190a0b1-0000-7000-8000-000000000001',
+      'LOT_DEMO_01',
+    ])
+  })
+
+  it('propose « Réessayer » quand ses alertes ne peuvent pas être chargées', async () => {
+    const { wrapper } = await openMine('/mes-alertes', {
+      fake: { overrides: { 'GET /me/violations': { status: 503 } } },
+    })
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.text()).toContain('Impossible de charger vos alertes pour le moment.')
+    expect(alert.find('button').text()).toBe('Réessayer')
+  })
+
+  it("n'annonce pas de nombre de vidéos quand les alertes tiennent sur plusieurs pages", async () => {
+    const { wrapper } = await openMine('/mes-alertes', {
+      fake: {
+        overrides: {
+          'GET /me/violations': {
+            status: 200,
+            body: { total: 120, limit: 50, offset: 0, violations: [MY_VIOLATIONS[0]] },
+          },
+        },
+      },
+    })
+    expect(wrapper.find('.subtitle').text()).toBe(
+      '120 alertes à corriger, au dernier contrôle de chaque vidéo.',
+    )
+  })
+
+  it('referme une réponse dépliée avec Échap', async () => {
+    const { wrapper } = await openMine()
+    const details = wrapper.find('article.alert details')
+    ;(details.element as HTMLDetailsElement).open = true
+    await details.trigger('keydown', { key: 'Escape' })
+    expect((details.element as HTMLDetailsElement).open).toBe(false)
+    await details.trigger('keydown', { key: 'Escape' })
+    expect((details.element as HTMLDetailsElement).open).toBe(false)
+  })
+
+  it("est réservé aux annotateurs : le project manager et l'admin voient « Accès refusé »", async () => {
+    for (const access of ['projectManager', 'admin'] as const) {
+      const { wrapper } = await mountAs(access, App, '/mes-alertes')
+      await flushPromises()
+      expect(wrapper.find('main h1').text()).toBe('Accès refusé')
+      expect(wrapper.text()).toContain('Cette page est réservée aux annotateurs.')
+    }
+  })
+})

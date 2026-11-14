@@ -14,9 +14,12 @@ export const ACCESS_LABELS: Record<AccessType, string> = {
   admin: 'Admin',
 }
 
-/** Le pluriel, pour « Cette page est réservée aux … ». */
+/**
+ * Le pluriel, pour « Cette page est réservée aux … ». Dans les textes, on écrit
+ * « annotateurs » : « opérateur » ne nomme que le type d'accès (regles.md, section 2).
+ */
 const ACCESS_PLURALS: Record<AccessType, string> = {
-  operator: 'aux opérateurs',
+  operator: 'aux annotateurs',
   projectManager: 'aux project managers',
   admin: 'aux admins',
 }

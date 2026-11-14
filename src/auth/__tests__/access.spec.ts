@@ -60,7 +60,7 @@ describe('textes', () => {
     )
     expect(allowedAccessPhrase(['admin'])).toBe('aux admins')
     expect(allowedAccessPhrase(['operator', 'projectManager', 'admin'])).toBe(
-      'aux opérateurs, aux project managers et aux admins',
+      'aux annotateurs, aux project managers et aux admins',
     )
   })
 

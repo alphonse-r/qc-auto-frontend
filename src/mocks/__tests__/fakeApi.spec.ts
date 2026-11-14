@@ -83,6 +83,16 @@ describe("ce que voit chaque type d'accès (simulé par le faux serveur, jamais 
     expect(pm.total).toBe(admin.total - 1)
   })
 
+  it('le journal du contrôle et son total ne comptent pas non plus les règles du développeur pour le PM', async () => {
+    const admin = await createTestApi('admin').api.getRun(42)
+    const pm = await createTestApi('projectManager').api.getRun(42)
+    expect(admin.rules.some((rule) => rule.code === 'STR_EXPORT_INCOHERENT')).toBe(true)
+    expect(pm.rules.some((rule) => rule.code === 'STR_EXPORT_INCOHERENT')).toBe(false)
+    expect(pm.violations).toBe(admin.violations! - 1)
+    const old = await createTestApi('projectManager').api.getRun(37)
+    expect(old.violations).toBeUndefined()
+  })
+
   it("l'opérateur ne lit que ses alertes : les autres lectures lui sont refusées", async () => {
     const { api } = createTestApi('operator')
     expect((await api.listMyViolations('all', PAGE)).total).toBe(3)

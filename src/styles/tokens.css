@@ -22,6 +22,9 @@
   --color-error-background: #fdebe4;
   --color-warning-background: #fdf5f1;
 
+  /* Fond du texte « À faire » d'une alerte (maquette E6) */
+  --color-todo-background: #f4f7fc;
+
   /* Réussite (corrigées, contrôle enregistré) */
   --color-success-text: #1d6b3a;
   --color-success-background: #e6f4ea;
