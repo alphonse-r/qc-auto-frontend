@@ -1,18 +1,25 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
+import type { ApiError } from '@/api/errors'
 import type { Me } from '@/api/types'
 import { ACCESS_LABELS, accessType, type AccessType } from '@/auth/access'
 import { can, type Action } from '@/auth/permissions'
 
+/** setTimeout n'accepte pas plus de 2^31 - 1 millisecondes (environ 24 jours). */
+const MAX_TIMER_MS = 2_147_483_647
+
 /**
- * La personne connectée, telle que GET /auth/me la décrit.
- *
- * Socle (F-1) : l'identité vient des données fictives. La connexion admin (F-3) la
- * remplira depuis l'API, et le jeton sera gardé à part, dans src/auth/token.ts.
+ * La personne connectée, telle que GET /auth/me la décrit. Le jeton, lui, est gardé à
+ * part (src/auth/token.ts) ; ce qui relie les deux est dans src/auth/sessionFlow.ts.
  */
 export const useSessionStore = defineStore('session', () => {
   const me = ref<Me | null>(null)
+  /** Vrai après une session expirée : l'écran de connexion le dit. */
+  const expired = ref(false)
+  /** Une erreur au démarrage (service injoignable), qui empêche de savoir qui est connecté. */
+  const startupError = ref<ApiError | null>(null)
+  let expiryTimer: ReturnType<typeof setTimeout> | undefined
 
   const access = computed<AccessType | null>(() => (me.value ? accessType(me.value) : null))
 
@@ -30,17 +37,52 @@ export const useSessionStore = defineStore('session', () => {
     return name ? `${label} · ${name}` : label
   })
 
+  function cancelExpiry(): void {
+    clearTimeout(expiryTimer)
+    expiryTimer = undefined
+  }
+
   function setMe(value: Me | null): void {
     me.value = value
   }
 
-  function signOut(): void {
+  /**
+   * Ouvre la session, et programme sa fin à `expires_at` : le frontend renvoie à la
+   * connexion sans attendre qu'un appel échoue. Le 401 reste le filet de sécurité
+   * (horloge du poste décalée, jeton refusé pour une autre raison).
+   */
+  function startSession(value: Me, onExpire: () => void): void {
+    cancelExpiry()
+    me.value = value
+    expired.value = false
+    startupError.value = null
+    const remaining = Date.parse(value.expires_at) - Date.now()
+    if (Number.isNaN(remaining)) {
+      return
+    }
+    expiryTimer = setTimeout(onExpire, Math.min(Math.max(remaining, 0), MAX_TIMER_MS))
+  }
+
+  /** Ferme la session. `wasExpired` : l'écran de connexion dira que la session a expiré. */
+  function endSession(wasExpired = false): void {
+    cancelExpiry()
     me.value = null
+    expired.value = wasExpired
   }
 
   function allows(action: Action): boolean {
     return can(access.value, action)
   }
 
-  return { me, access, displayName, setMe, signOut, allows }
+  return {
+    me,
+    expired,
+    startupError,
+    access,
+    displayName,
+    setMe,
+    startSession,
+    endSession,
+    allows,
+  }
 })

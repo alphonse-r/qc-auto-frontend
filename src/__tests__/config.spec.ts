@@ -13,7 +13,7 @@ describe('readConfig', () => {
     const result = readConfig({ VITE_API_BASE_URL: 'http://127.0.0.1:8010/' }, false)
     expect(result).toEqual({
       ok: true,
-      config: { apiBaseUrl: 'http://127.0.0.1:8010', apiMock: false, mockAccess: 'admin' },
+      config: { apiBaseUrl: 'http://127.0.0.1:8010', apiMock: false, mockAccess: null },
     })
   })
 
@@ -40,7 +40,14 @@ describe('readConfig', () => {
     const env = { VITE_API_BASE_URL: '/api', VITE_MOCK_ACCESS: 'nimporte' }
     expect(readConfig(env, false)).toEqual({
       ok: true,
-      config: { apiBaseUrl: '/api', apiMock: false, mockAccess: 'admin' },
+      config: { apiBaseUrl: '/api', apiMock: false, mockAccess: null },
+    })
+  })
+
+  it("sans type d'accès simulé, personne n'est connecté d'office : l'écran de connexion s'affiche", () => {
+    expect(readConfig({ VITE_API_BASE_URL: '/api', VITE_MOCK_ACCESS: '' }, true)).toEqual({
+      ok: true,
+      config: { apiBaseUrl: '/api', apiMock: true, mockAccess: null },
     })
   })
 

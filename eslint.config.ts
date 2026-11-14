@@ -55,6 +55,9 @@ export default defineConfigWithVueTs(
       // Aucune trace dans la console du navigateur (e-mails, jetons, réponses de l'API).
       'no-console': 'error',
       'vue/no-console': 'error',
+      // Un libellé relié à son champ par for/id suffit (WCAG) : pas besoin de l'imbriquer
+      // en plus. La règle exige les deux par défaut.
+      'vuejs-accessibility/label-has-for': ['error', { required: { some: ['nesting', 'id'] } }],
       'no-restricted-globals': [
         'error',
         { name: 'localStorage', message: STORAGE_MESSAGE },

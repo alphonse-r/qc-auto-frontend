@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink, useRoute, useRouter, type RouteMeta } from 'vue-router'
+import { RouterLink, useRoute, type RouteMeta } from 'vue-router'
 
 import type { AccessType } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
+import { useSessionFlow } from '@/auth/sessionFlow'
 import BaseButton from '@/components/base/BaseButton.vue'
 
 interface NavLink {
@@ -28,7 +29,7 @@ const NAVIGATION: Record<AccessType, NavLink[]> = {
 
 const session = useSessionStore()
 const route = useRoute()
-const router = useRouter()
+const flow = useSessionFlow()
 
 const links = computed(() => (session.access ? NAVIGATION[session.access] : []))
 
@@ -40,16 +41,16 @@ function ariaCurrent(link: NavLink): 'page' | 'true' | undefined {
   return route.meta.section === link.section ? 'true' : undefined
 }
 
+/** Se déconnecter : oublier le jeton, sans appel à l'API (ADR 0004). */
 async function signOut(): Promise<void> {
-  session.signOut()
-  await router.push({ name: 'login' })
+  await flow.signOut()
 }
 </script>
 
 <template>
   <header class="app-header">
     <span class="app-name">QC-auto</span>
-    <nav aria-label="Navigation principale">
+    <nav v-if="links.length > 0" aria-label="Navigation principale">
       <RouterLink
         v-for="link in links"
         :key="link.name"
@@ -60,7 +61,7 @@ async function signOut(): Promise<void> {
         <a :href="href" :aria-current="ariaCurrent(link)" @click="navigate">{{ link.label }}</a>
       </RouterLink>
     </nav>
-    <span class="me">
+    <span v-if="session.me" class="me">
       <span data-test="display-name">{{ session.displayName }}</span>
       <BaseButton @click="signOut">Se déconnecter</BaseButton>
     </span>

@@ -19,7 +19,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
     if (failure) {
       return
     }
-    document.title = to.meta.title ? `${to.meta.title} · QC-auto` : 'QC-auto'
+    document.title = [to.meta.title, 'QC-auto'].filter(Boolean).join(' · ')
     // Au premier chargement, le focus reste en haut de la page, sur « Aller au contenu ».
     if (from.matched.length > 0) {
       void nextTick(focusMainHeading)

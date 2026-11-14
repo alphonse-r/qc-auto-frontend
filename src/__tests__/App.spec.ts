@@ -96,7 +96,7 @@ describe('la coquille', () => {
     await new Promise((resolve) => setTimeout(resolve))
     expect(useSessionStore().me).toBeNull()
     expect(router.currentRoute.value.name).toBe('login')
-    expect(wrapper.find('header').exists()).toBe(false)
+    expect(wrapper.find('header').text()).toBe('QC-auto')
   })
 
   it("n'injecte aucun bloc <style> dans le document (CSP stricte)", async () => {

@@ -1,8 +1,20 @@
 import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, beforeEach, vi } from 'vitest'
 
+import { clearToken } from '@/auth/token'
+
 // Les composants montés dans le document sont démontés après chaque test.
 enableAutoUnmount(afterEach)
+
+// Le jeton et le stockage du navigateur ne passent jamais d'un test à l'autre.
+afterEach(() => {
+  clearToken()
+  // Les tests qui tournent sous Node (configuration de Vite) n'ont pas de stockage.
+  if (typeof sessionStorage !== 'undefined') {
+    sessionStorage.clear()
+    localStorage.clear()
+  }
+})
 
 /**
  * Aucune trace dans la console du navigateur : un test qui fait écrire l'application dans

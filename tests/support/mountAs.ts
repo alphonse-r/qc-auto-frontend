@@ -4,10 +4,13 @@ import type { Component } from 'vue'
 import { createMemoryHistory, type Router } from 'vue-router'
 
 import { API_KEY } from '@/api'
+import type { ApiClient } from '@/api/client'
 import type { Api } from '@/api/endpoints'
 import type { AccessType } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
-import { fakeMe } from '@/mocks/session'
+import { createSessionFlow, SESSION_FLOW_KEY, type SessionFlow } from '@/auth/sessionFlow'
+import { readToken, saveToken } from '@/auth/token'
+import { fakeMe, fakeToken } from '@/mocks/session'
 import type { FakeTransportOptions } from '@/mocks/transport'
 import { createAppRouter } from '@/router'
 import { createTestApi } from './api'
@@ -21,31 +24,49 @@ export interface MountAsOptions {
   fake?: FakeTransportOptions
 }
 
+export interface Mounted {
+  wrapper: VueWrapper
+  router: Router
+  api: Api
+  client: ApiClient
+  flow: SessionFlow
+}
+
 /**
  * Monte un composant comme le verrait une personne de ce type d'accès, à cette adresse
- * (aide proposée par qa : `monterEnTantQue` dans docs/qa/strategie.md). La session vient
- * des données fictives, le routeur est le vrai, avec un historique en mémoire, et l'API
- * est branchée sur le faux transport avec le jeton fictif de ce type d'accès.
+ * (aide proposée par qa : `monterEnTantQue` dans docs/qa/strategie.md).
+ *
+ * Comme dans l'application : le jeton fictif du type d'accès est gardé dans l'onglet, la
+ * session est ouverte, le vrai routeur tourne avec un historique en mémoire, l'API passe
+ * par le faux transport avec ce jeton, et un 401 renvoie à la connexion.
  */
 export async function mountAs(
   access: TestAccess,
   component: Component,
   path = '/',
   options: MountAsOptions = {},
-): Promise<{ wrapper: VueWrapper; router: Router; api: Api }> {
+): Promise<Mounted> {
   const pinia = createPinia()
   setActivePinia(pinia)
   if (access !== null) {
-    useSessionStore().setMe(fakeMe(access))
+    saveToken(fakeToken(access))
   }
-  const { api } = createTestApi(access, options.fake)
+  const { api, client } = createTestApi(access, options.fake, { getToken: readToken })
   const router = createAppRouter(createMemoryHistory())
+  const flow = createSessionFlow(api, router)
+  if (access !== null) {
+    useSessionStore().startSession(fakeMe(access), () => void flow.expire())
+  }
+  client.setOnUnauthenticated(() => void flow.expire())
   await router.push(path)
   await router.isReady()
   const wrapper = mount(component, {
     props: options.props ?? {},
     attachTo: document.body,
-    global: { plugins: [pinia, router], provide: { [API_KEY as symbol]: api } },
+    global: {
+      plugins: [pinia, router],
+      provide: { [API_KEY as symbol]: api, [SESSION_FLOW_KEY as symbol]: flow },
+    },
   })
-  return { wrapper, router, api }
+  return { wrapper, router, api, client, flow }
 }

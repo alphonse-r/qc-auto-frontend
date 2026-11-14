@@ -22,6 +22,11 @@ export function installGuard(router: Router): void {
       }
       return true
     }
+    // Service injoignable au démarrage : on ne sait pas encore qui est connecté. L'adresse
+    // reste en place, et l'écran propose de réessayer (App.vue).
+    if (session.startupError) {
+      return true
+    }
     if (session.me === null) {
       return { name: 'login', query: { retour: to.fullPath } }
     }
