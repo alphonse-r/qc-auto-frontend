@@ -1,6 +1,6 @@
 import { getCurrentScope, onScopeDispose, ref, shallowRef, type Ref, type ShallowRef } from 'vue'
 
-import { ApiError, isApiError, MESSAGES } from '@/api/errors'
+import { type ApiError, isApiError, toApiError } from '@/api/errors'
 
 export interface Resource<T> {
   data: ShallowRef<T | null>
@@ -37,9 +37,7 @@ export function useResource<T>(load: (signal: AbortSignal) => Promise<T>): Resou
       if (controller !== current || (isApiError(caught) && caught.kind === 'aborted')) {
         return
       }
-      error.value = isApiError(caught)
-        ? caught
-        : new ApiError('unexpected', MESSAGES.unexpected, null, null)
+      error.value = toApiError(caught)
     } finally {
       if (controller === current) {
         loading.value = false

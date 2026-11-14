@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { detailOf, errorFromResponse, MESSAGES } from '@/api/errors'
+import { detailOf, errorFromResponse, MESSAGES, toApiError } from '@/api/errors'
 
 describe('errorFromResponse : la table des erreurs (contrat, section 1 ; regles.md, section 7)', () => {
   it.each([
@@ -72,6 +72,17 @@ describe('errorFromResponse : la table des erreurs (contrat, section 1 ; regles.
     expect(errorFromResponse(502, null).retryable).toBe(true)
     expect(errorFromResponse(403, null).retryable).toBe(false)
     expect(errorFromResponse(422, null).retryable).toBe(false)
+  })
+})
+
+describe('toApiError', () => {
+  it('garde une ApiError telle quelle, et rend toute autre erreur « Réponse inattendue du serveur. »', () => {
+    const original = errorFromResponse(503, null)
+    expect(toApiError(original)).toBe(original)
+    const other = toApiError(new TypeError('message technique'))
+    expect(other.kind).toBe('unexpected')
+    expect(other.message).toBe(MESSAGES.unexpected)
+    expect(other.message).not.toContain('technique')
   })
 })
 
