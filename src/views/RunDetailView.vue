@@ -19,7 +19,7 @@ import SeverityBadge from '@/components/common/SeverityBadge.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { originLabel, ruleRan } from '@/labels'
-import { formatNumber, plural } from '@/labels/format'
+import { formatNumber, formatRange, plural } from '@/labels/format'
 
 /**
  * E4 Détail d'un contrôle (maquette e4-detail-controle.html) : résumé, comparaison au
@@ -250,6 +250,23 @@ function scopeLine(current: Run): string {
             ({{ formatNumber(entries.data.value.total) }})</template
           >
         </h2>
+        <!-- Cible du focus après un changement de page (focusPageCount) : elle reste affichée pendant le chargement. -->
+        <p
+          v-if="entries.data.value && entries.data.value.total > entries.data.value.limit"
+          class="page-count"
+          aria-live="polite"
+          data-page-count
+          tabindex="-1"
+        >
+          Vidéos
+          {{
+            formatRange(
+              entries.data.value.offset,
+              entries.data.value.entries.length,
+              entries.data.value.total,
+            )
+          }}
+        </p>
         <LoadingState v-if="entries.loading.value" label="Chargement des vidéos…" />
         <ErrorState
           v-else-if="entries.error.value"
@@ -361,5 +378,9 @@ function scopeLine(current: Run): string {
 .scope-line {
   font-size: var(--font-size-small);
   color: var(--color-text-muted);
+}
+.page-count {
+  font-size: var(--font-size-small);
+  margin: 6px 0;
 }
 </style>

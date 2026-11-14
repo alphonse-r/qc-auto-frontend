@@ -27,3 +27,13 @@ export function formatNumber(value: number): string {
 export function plural(count: number, singular: string, pluralForm: string): string {
   return `${formatNumber(count)} ${Math.abs(count) < 2 ? singular : pluralForm}`
 }
+
+/**
+ * L'étendue d'une page de tableau : « 51 à 100 sur 312 », ou « 51 à 100 » quand le total
+ * n'est pas connu. `count` est le nombre de lignes de la page affichée.
+ */
+export function formatRange(offset: number, count: number, total: number | null): string {
+  const first = count === 0 ? 0 : offset + 1
+  const range = `${formatNumber(first)} à ${formatNumber(offset + count)}`
+  return total === null ? range : `${range} sur ${formatNumber(total)}`
+}

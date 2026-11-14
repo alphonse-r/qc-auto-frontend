@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, wa
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useApi } from '@/api'
-import type { Rule, Run, Violation } from '@/api/types'
+import type { Rule, Run, RunViolations, Violation } from '@/api/types'
 import { landingLabel, landingRoute } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
@@ -19,7 +19,7 @@ import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { closeDetails } from '@/composables/closeDetails'
 import { useResource } from '@/composables/useResource'
 import { replyAuthorLabel } from '@/labels'
-import { formatNumber, plural } from '@/labels/format'
+import { formatNumber, formatRange, plural } from '@/labels/format'
 
 /**
  * E5 Alertes d'un contrôle (maquette e5-alertes.html), pour le project manager et l'admin.
@@ -216,6 +216,13 @@ function copyFeedbackText(row: number): string {
 
 onBeforeUnmount(() => clearTimeout(copyTimer))
 
+/** « 3 alertes » sur une seule page, « Alertes 51 à 100 sur 312 » sur plusieurs. */
+function countLine(page: RunViolations): string {
+  return page.total > page.limit
+    ? `Alertes ${formatRange(page.offset, page.violations.length, page.total)}`
+    : plural(page.total, 'alerte', 'alertes')
+}
+
 function detailSummary(violation: Violation): string {
   const replies = violation.note?.replies.length ?? 0
   return replies === 0 ? 'Détail' : `Détail et ${plural(replies, 'réponse', 'réponses')}`
@@ -305,9 +312,10 @@ function detailSummary(violation: Violation): string {
       </div>
     </div>
 
-    <p class="results" aria-live="polite">
+    <!-- Cible du focus après un changement de page (focusPageCount) : elle reste affichée pendant le chargement. -->
+    <p class="results" aria-live="polite" data-page-count tabindex="-1">
       <template v-if="violations.data.value">
-        {{ plural(violations.data.value.total, 'alerte', 'alertes')
+        {{ countLine(violations.data.value)
         }}<template v-if="activeFilters.length > 0"> · filtres actifs :</template>
       </template>
     </p>

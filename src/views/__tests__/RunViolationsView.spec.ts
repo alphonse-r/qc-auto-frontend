@@ -2,6 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import App from '@/App.vue'
+import { RUN_VIOLATIONS } from '@/mocks/fixtures/runs'
 import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
 
 const ENTRY_1 = '0190a0b1-0000-7000-8000-000000000001'
@@ -403,5 +404,42 @@ describe("E5 Alertes d'un contrôle", () => {
     })
     expect(seenOffset).toBe('50')
     expect(router.currentRoute.value.fullPath).not.toContain('@')
+  })
+
+  it('après un changement de page, donne le focus à la ligne de compte « Alertes 51 à 100 sur 120 »', async () => {
+    const page = (offset: number) => ({
+      run_id: 42,
+      total: 120,
+      limit: 50,
+      offset,
+      violations: Array.from({ length: 50 }, () => RUN_VIOLATIONS[42]![0]!),
+    })
+    const { wrapper, router } = await openAlerts('/controles/42/alertes', 'admin', {
+      fake: {
+        overrides: {
+          'GET /runs/42/violations': (request) => ({
+            status: 200,
+            body: page(Number(request.query.get('offset'))),
+          }),
+        },
+      },
+    })
+    const count = wrapper.find('[data-page-count]')
+    expect(count.text()).toBe('Alertes 1 à 50 sur 120')
+    await wrapper.findAll('nav[aria-label="Pagination"] button')[1]!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.page).toBe('2')
+    expect(document.activeElement).toBe(count.element)
+    expect(count.text()).toBe('Alertes 51 à 100 sur 120')
+  })
+
+  it('un filtre choisi sur la page 2 retire la page et garde le focus sur le filtre', async () => {
+    const { wrapper, router } = await openAlerts('/controles/42/alertes?page=2')
+    const select = wrapper.find('#filtre-regle')
+    ;(select.element as HTMLSelectElement).focus()
+    await select.setValue('TRK_KEYFRAME_SPACING')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ regle: 'TRK_KEYFRAME_SPACING' })
+    expect(document.activeElement).toBe(select.element)
   })
 })

@@ -5,7 +5,7 @@ import { createMemoryHistory, createWebHistory } from 'vue-router'
 import type { AccessType } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
 import { fakeMe } from '@/mocks/session'
-import { createAppRouter, isNewPage } from '@/router'
+import { createAppRouter, isNewPage, isPageChange } from '@/router'
 import { routes } from '@/router/routes'
 
 async function routerAs(access: AccessType | null, path: string) {
@@ -116,8 +116,37 @@ describe('le focus après une navigation', () => {
     expect(isNewPage(at('/lots'), lot)).toBe(true)
     const alerts = at('/controles/42/alertes')
     expect(isNewPage(at('/controles/42/alertes?regle=TRK_KEYFRAME_SPACING'), alerts)).toBe(false)
-    expect(isNewPage(at('/controles/42/alertes?page=2'), alerts)).toBe(true)
+    expect(isNewPage(at('/controles/42/alertes?page=2'), alerts)).toBe(false)
     expect(isNewPage(at('/controles/43/alertes'), alerts)).toBe(true)
+  })
+
+  it("ne compte comme un changement de page que la page qui change seule dans l'adresse", async () => {
+    setActivePinia(createPinia())
+    useSessionStore().setMe(fakeMe('admin'))
+    const router = createAppRouter(createMemoryHistory())
+    const at = (path: string) => router.resolve(path)
+    const filtered = at('/controles/42/alertes?regle=TRK_KEYFRAME_SPACING')
+    expect(
+      isPageChange(at('/controles/42/alertes?regle=TRK_KEYFRAME_SPACING&page=2'), filtered),
+    ).toBe(true)
+    // Un filtre qui retire la page : le focus reste sur le filtre.
+    expect(
+      isPageChange(
+        at('/controles/42/alertes?regle=GEO_OUT_OF_BOUNDS'),
+        at('/controles/42/alertes?page=2'),
+      ),
+    ).toBe(false)
+    expect(isPageChange(at('/controles/43/alertes?page=2'), at('/controles/42/alertes'))).toBe(
+      false,
+    )
+    expect(isPageChange(filtered, filtered)).toBe(false)
+    // L'ordre des paramètres ne compte pas.
+    expect(
+      isPageChange(
+        at('/controles/42/alertes?video=e-001&regle=TRK_KEYFRAME_SPACING&page=3'),
+        at('/controles/42/alertes?regle=TRK_KEYFRAME_SPACING&video=e-001'),
+      ),
+    ).toBe(true)
   })
 })
 

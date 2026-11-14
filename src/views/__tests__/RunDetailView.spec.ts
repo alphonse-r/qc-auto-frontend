@@ -211,12 +211,23 @@ describe("E4 Détail d'un contrôle", () => {
     await flushPromises()
     const videos = () => wrapper.findAll('section')[2]!
     expect(videos().find('tbody a').text()).toBe('demo_0')
+    expect(videos().find('[data-page-count]').text()).toBe('Vidéos 1 à 50 sur 80')
     await videos().findAll('nav[aria-label="Pagination"] button')[1]!.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.page).toBe('2')
     expect(videos().text()).toContain('Chargement des vidéos…')
+    // Les boutons ont disparu avec le tableau : le focus est sur la ligne de compte, qui
+    // reste affichée pendant le chargement (revue de ux-designer).
+    const count = videos().find('[data-page-count]')
+    expect(document.activeElement).toBe(count.element)
+    expect(count.attributes('tabindex')).toBe('-1')
     await new Promise((resolve) => setTimeout(resolve, 200))
     await flushPromises()
+  })
+
+  it("n'affiche pas de ligne de compte des vidéos quand elles tiennent sur une page", async () => {
+    const { wrapper } = await openRun()
+    expect(wrapper.findAll('section')[2]!.find('[data-page-count]').exists()).toBe(false)
   })
 
   it('nomme la vidéo visée par son identifiant quand son nom manque', async () => {
