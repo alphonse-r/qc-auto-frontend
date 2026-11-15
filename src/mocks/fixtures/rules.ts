@@ -17,7 +17,8 @@ export const RULES = [
     requires: [],
     note_title: 'Images-clés trop espacées',
     note_action: "Ajouter une image-clé dans cet intervalle pour respecter l'écart demandé.",
-    params: [{ name: 'spacing', default: 5 }],
+    // Contrat 0.18 : le vrai défaut est null (valeur déduite du lot), et non 5.
+    params: [{ name: 'spacing', default: null }],
   },
   {
     code: 'GEO_OUT_OF_BOUNDS',

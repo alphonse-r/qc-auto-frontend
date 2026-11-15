@@ -10,6 +10,7 @@
 import type {
   DatasetList,
   DatasetRuns,
+  LaunchedBy,
   MyViolation,
   Run,
   RunEntry,
@@ -23,10 +24,24 @@ const ENTRY_3 = '0190a0b1-0000-7000-8000-000000000003'
 const ENTRY_4 = '0190a0b1-0000-7000-8000-000000000004'
 const ENTRY_5 = '0190a0b1-0000-7000-8000-000000000005'
 
+/**
+ * Qui a lancé chaque run, tel qu'un admin le reçoit (contrat 0.20) : un compte admin avec
+ * son nom (42), une session d'IDAH sans nom (43), un jeton dont l'identité n'est pas gardée
+ * (50), et un run sans appelant connu (37, un ancien contrôle, d'avant l'étape 5). Le faux
+ * serveur rend `null` à qui n'est pas admin. Aucun e-mail.
+ */
+export const LAUNCHED_BY = {
+  42: { identity: 'compte-3', issuer: 'qc-auto', name: 'Admin Démo' },
+  43: { identity: 'idah-42', issuer: 'idah', name: null },
+  37: null,
+  50: { identity: null, issuer: 'qc-auto', name: null },
+} satisfies Record<number, LaunchedBy | null>
+
 /** GET /runs/{run_id}, par identifiant. */
 export const RUNS: Record<number, Run> = {
   42: {
     run_id: 42,
+    launched_by: LAUNCHED_BY[42],
     dataset: 'LOT_DEMO_01',
     campaign: 'Campagne démo',
     capabilities: ['MEDIA_DIMENSIONS', 'REFERENTIAL'],
@@ -106,6 +121,7 @@ export const RUNS: Record<number, Run> = {
   },
   43: {
     run_id: 43,
+    launched_by: LAUNCHED_BY[43],
     dataset: 'LOT_DEMO_01',
     campaign: 'Campagne démo',
     capabilities: ['MEDIA_DIMENSIONS', 'REFERENTIAL'],
@@ -150,6 +166,7 @@ export const RUNS: Record<number, Run> = {
   // Un ancien contrôle, enregistré avant les champs « à faire évoluer » : ils sont absents.
   37: {
     run_id: 37,
+    launched_by: LAUNCHED_BY[37],
     dataset: 'LOT_DEMO_01',
     campaign: 'Campagne démo',
     capabilities: ['MEDIA_DIMENSIONS', 'REFERENTIAL'],
@@ -191,6 +208,7 @@ export const RUNS: Record<number, Run> = {
   // Un contrôle de fichier sans campagne connue et sans alerte.
   50: {
     run_id: 50,
+    launched_by: LAUNCHED_BY[50],
     dataset: 'LOT_DEMO_02',
     campaign: null,
     capabilities: ['REFERENTIAL'],
@@ -388,6 +406,7 @@ export const DATASET_RUNS: Record<string, DatasetRuns> = {
     runs: [
       {
         run_id: 43,
+        launched_by: LAUNCHED_BY[43],
         started_at: '2026-11-14T11:30:00+00:00',
         origin: 'idah',
         violations: 1,
@@ -397,6 +416,7 @@ export const DATASET_RUNS: Record<string, DatasetRuns> = {
       },
       {
         run_id: 42,
+        launched_by: LAUNCHED_BY[42],
         started_at: '2026-11-14T10:00:00+00:00',
         origin: 'idah',
         violations: 7,
@@ -406,6 +426,7 @@ export const DATASET_RUNS: Record<string, DatasetRuns> = {
       },
       {
         run_id: 37,
+        launched_by: LAUNCHED_BY[37],
         started_at: '2026-11-13T16:00:00+00:00',
         origin: 'idah',
         violations: 12,
@@ -418,6 +439,7 @@ export const DATASET_RUNS: Record<string, DatasetRuns> = {
     runs: [
       {
         run_id: 50,
+        launched_by: LAUNCHED_BY[50],
         started_at: '2026-11-12T09:15:00+00:00',
         origin: 'api',
         violations: 0,
@@ -436,6 +458,7 @@ export const DATASET_RUNS: Record<string, DatasetRuns> = {
 export const RUN_SUMMARIES: RunSummary[] = [
   {
     run_id: 43,
+    launched_by: LAUNCHED_BY[43],
     dataset: 'LOT_DEMO_01',
     campaign: 'Campagne démo',
     started_at: '2026-11-14T11:30:00+00:00',
@@ -446,6 +469,7 @@ export const RUN_SUMMARIES: RunSummary[] = [
   },
   {
     run_id: 42,
+    launched_by: LAUNCHED_BY[42],
     dataset: 'LOT_DEMO_01',
     campaign: 'Campagne démo',
     started_at: '2026-11-14T10:00:00+00:00',
@@ -456,6 +480,7 @@ export const RUN_SUMMARIES: RunSummary[] = [
   },
   {
     run_id: 37,
+    launched_by: LAUNCHED_BY[37],
     dataset: 'LOT_DEMO_01',
     campaign: 'Campagne démo',
     started_at: '2026-11-13T16:00:00+00:00',
@@ -466,6 +491,7 @@ export const RUN_SUMMARIES: RunSummary[] = [
   },
   {
     run_id: 50,
+    launched_by: LAUNCHED_BY[50],
     dataset: 'LOT_DEMO_02',
     campaign: null,
     started_at: '2026-11-12T09:15:00+00:00',

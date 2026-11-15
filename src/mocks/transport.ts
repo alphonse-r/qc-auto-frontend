@@ -97,6 +97,17 @@ function isReply(value: unknown): value is FakeReply {
   return typeof value === 'object' && value !== null && 'status' in value
 }
 
+/**
+ * `launched_by` tel que le serveur le rend : la valeur pour un admin, `null` pour tout autre
+ * appelant (contrat 0.20). C'est le serveur qui retire, jamais l'écran.
+ */
+function withLaunchedByFor<T extends { launched_by?: unknown }>(
+  run: T,
+  access: AccessType | null,
+): T {
+  return access === 'admin' ? run : { ...run, launched_by: null }
+}
+
 /** Les alertes qu'un profil voit : le project manager ne voit pas celles du développeur (D4). */
 function visibleViolations(violations: Violation[], access: AccessType | null): Violation[] {
   if (access === 'admin') {
@@ -185,11 +196,13 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/runs',
-    ({ query }) => {
+    ({ query, access }) => {
       const page = pageOf(query)
       if (isReply(page)) return page
       const dataset = query.get('dataset')
-      const runs = RUN_SUMMARIES.filter((r) => !dataset || r.dataset === dataset)
+      const runs = RUN_SUMMARIES.filter((r) => !dataset || r.dataset === dataset).map((run) =>
+        withLaunchedByFor(run, access),
+      )
       return json(200, {
         total: runs.length,
         ...page,
@@ -220,7 +233,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         .filter((rule) => developerRules.has(rule.code))
         .reduce((sum, rule) => sum + rule.violations, 0)
       return json(200, {
-        ...run,
+        ...withLaunchedByFor(run, access),
         rules,
         ...(run.violations === undefined ? {} : { violations: run.violations - hidden }),
       })
@@ -274,12 +287,14 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     '/datasets/:dataset/runs',
     // Écart connu du contrat : un nom inconnu répond 200 avec une liste vide. Paginée
     // depuis le contrat 0.16, chaque run portant le nom de son lot.
-    ({ params, query }) => {
+    ({ params, query, access }) => {
       const page = pageOf(query)
       if (isReply(page)) return page
       const dataset = params.dataset!
       if (dataset.length > 256) return validationError('dataset', dataset)
-      const runs = (DATASET_RUNS[dataset]?.runs ?? []).map((run) => ({ ...run, dataset }))
+      const runs = (DATASET_RUNS[dataset]?.runs ?? []).map((run) =>
+        withLaunchedByFor({ ...run, dataset }, access),
+      )
       return json(200, {
         dataset,
         total: runs.length,
