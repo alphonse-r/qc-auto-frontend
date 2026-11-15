@@ -7,7 +7,7 @@ import NoteStatus from '@/components/common/NoteStatus.vue'
 const note = (over: Partial<Note> = {}): Note => ({
   id: 'note-demo',
   status: 'open',
-  checked_at: '2026-11-14T10:00:00+00:00',
+  checked_at: '2026-11-14T10:00:00Z',
   closed_without_fix: false,
   replies: [],
   ...over,
@@ -18,7 +18,15 @@ describe('NoteStatus', () => {
     const wrapper = mount(NoteStatus, { props: { note: note(), checked: true } })
     expect(wrapper.find('.note').text()).toBe('○ Ouverte')
     expect(wrapper.find('.checked').text()).toMatch(/^vue le 14 nov\./)
-    expect(wrapper.find('time').attributes('datetime')).toBe('2026-11-14T10:00:00+00:00')
+    expect(wrapper.find('time').attributes('datetime')).toBe('2026-11-14T10:00:00Z')
+  })
+
+  it('affiche le même texte pour la même date écrite en « Z » ou en « +00:00 » (contrat 0.31)', () => {
+    const shown = (checked_at: string) =>
+      mount(NoteStatus, { props: { note: note({ checked_at }), checked: true } })
+        .find('.checked')
+        .text()
+    expect(shown('2026-11-14T10:00:00Z')).toBe(shown('2026-11-14T10:00:00+00:00'))
   })
 
   it('sans demande, ne montre pas la date', () => {

@@ -162,3 +162,9 @@ describe('launchedByLabel, les cas de la maquette lance-par.html', () => {
     }
   })
 })
+
+describe('formatDate et le décalage horaire écrit de deux façons', () => {
+  it('donne le même texte pour « Z » et « +00:00 » : le serveur écrit les deux (contrat 0.31)', () => {
+    expect(formatDate('2026-11-14T09:40:00Z')).toBe(formatDate('2026-11-14T09:40:00+00:00'))
+  })
+})
