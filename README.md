@@ -44,6 +44,7 @@ npm run dev                               # http://localhost:5173
 | Commande             | Ce qu'elle fait                                                                     |
 | -------------------- | ----------------------------------------------------------------------------------- |
 | `npm run dev`        | serveur de développement, sur ce poste seulement                                    |
+| `npm run dev:api`    | le même, branché sur l'API locale au lieu des données fictives (voir plus bas)      |
 | `npm run build`      | build de production dans `dist/` (refusé avec `VITE_API_MOCK=true`)                 |
 | `npm run preview`    | sert `dist/` tel quel, avec les en-têtes de sécurité de production                  |
 | `npm run lint`       | ESLint, puis Prettier en vérification                                               |
@@ -51,10 +52,47 @@ npm run dev                               # http://localhost:5173
 | `npm run type-check` | vérifie les types, fichiers `.vue` compris                                          |
 | `npm run test`       | tests unitaires et de composants (Vitest) ; `npm run test:watch` en continu         |
 | `npm run check`      | tout ce qui précède, puis les audits des dépendances : à lancer avant chaque commit |
+| `npm run test:api`   | test de forme contre l'API locale, hors de `check` et de la CI (voir plus bas)      |
 
 Les variables sont décrites dans `.env.example`. Aucune n'a de valeur par défaut pour
 l'adresse de l'API. Sur le poste de l'équipe, l'API est sur `http://127.0.0.1:8010`,
 jamais sur le port 8000, pris par un autre backend.
+
+### Brancher sur l'API locale
+
+Par défaut, le développement tourne sur données fictives (`VITE_API_MOCK=true`), jusqu'à
+ce que l'opérateur et le project manager puissent se connecter (étape 3a du backend).
+Seul l'admin se connecte aujourd'hui pour de vrai.
+
+1. Lancer l'API de l'équipe par le script de devsecops, et seulement par lui. Il
+   l'exécute depuis une copie figée du backend, dans un environnement vide (aucun `.env`,
+   aucune variable d'IDAH), sur la base `qc_auto_frontend` du serveur de test et un lot
+   fictif. En arrière-plan, garder son numéro pour l'arrêter :
+
+   ```bash
+   sh ../infra/local/api-pour-frontend.sh & PID=$!
+   # …
+   kill $PID
+   ```
+
+2. `npm run dev:api` : l'interface sur `http://localhost:5173`, contre l'API. Le compte
+   est `admin.demo@exemple.test` ; son mot de passe est dans le fichier
+   `../worktrees/api-frontend/secrets/admin_demo_password`, à ne jamais afficher ni copier
+   dans un message.
+
+3. `npm run test:api` : le test de forme appelle les fonctions du client des écrans et
+   compare chaque réponse réelle à celle des données fictives. Il refuse de tourner
+   ailleurs que sur `http://127.0.0.1:8010`, et ne lance de contrôles que sur le lot
+   fictif. Il lit deux chemins :
+
+   ```bash
+   QC_API_MOT_DE_PASSE_FICHIER=../worktrees/api-frontend/secrets/admin_demo_password \
+   QC_API_LOT_FICTIF=../worktrees/api-frontend/lots-fictifs/LOT_SYNTHETIQUE.upd \
+     npm run test:api
+   ```
+
+`POST /runs/dataset` et `POST /runs/entry` lisent IDAH : on ne les appelle pas contre
+l'API locale, ni par l'écran ni par le test.
 
 ### Organisation
 
