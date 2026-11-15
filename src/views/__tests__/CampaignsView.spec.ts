@@ -3,12 +3,23 @@ import { describe, expect, it } from 'vitest'
 
 import App from '@/App.vue'
 import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
+import { expectServerRefusal, FORBIDDEN_REPLY } from '../../../tests/support/refusal'
 
 async function openList(options: MountAsOptions = {}) {
   const mounted = await mountAs('admin', App, '/campagnes', options)
   await flushPromises()
   return mounted
 }
+
+/** Une page pleine : 50 fois la même campagne. */
+const FIFTY = Array.from({ length: 50 }, () => ({
+  id: 3,
+  name: 'Campagne démo',
+  dataset_pattern: null,
+  created_at: '2026-11-01T08:00:00Z',
+  disabled_rules_count: 0,
+  thresholds_count: 0,
+}))
 
 const listReply = (campaigns: unknown[], total = campaigns.length) => ({
   fake: {
@@ -113,20 +124,37 @@ describe("E8 Campagnes, en lecture seule pour l'admin", () => {
   })
 
   it("annonce l'étendue de la page quand les campagnes tiennent sur plusieurs pages", async () => {
-    const one = {
-      id: 3,
-      name: 'Campagne démo',
-      dataset_pattern: null,
-      created_at: '2026-11-01T08:00:00Z',
-      disabled_rules_count: 0,
-      thresholds_count: 0,
-    }
-    const { wrapper } = await openList(
-      listReply(
-        Array.from({ length: 50 }, () => one),
-        120,
-      ),
-    )
+    const { wrapper } = await openList(listReply(FIFTY, 120))
     expect(wrapper.find('[data-page-count]').text()).toBe('Campagnes 1 à 50 sur 120')
+  })
+
+  it('dit « accès refusé » sous son titre quand le serveur refuse la liste (403)', async () => {
+    const { wrapper } = await openList({
+      fake: { overrides: { 'GET /campaigns': FORBIDDEN_REPLY } },
+    })
+    expectServerRefusal(wrapper, {
+      title: 'Campagnes',
+      access: 'Admin',
+      landing: { href: '/lots', label: 'Voir les lots' },
+    })
+    expect(wrapper.find('table').exists()).toBe(false)
+  })
+
+  it('tait la ligne de compte de la page précédente quand le serveur refuse la suivante', async () => {
+    const { wrapper, router } = await openList({
+      fake: {
+        overrides: {
+          'GET /campaigns': (request) =>
+            request.query.get('offset') === '50'
+              ? FORBIDDEN_REPLY
+              : { status: 200, body: { total: 120, limit: 50, offset: 0, campaigns: FIFTY } },
+        },
+      },
+    })
+    expect(wrapper.find('[data-page-count]').text()).toBe('Campagnes 1 à 50 sur 120')
+    await router.push('/campagnes?page=2')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Cette page ne vous est pas ouverte.')
+    expect(wrapper.find('[data-page-count]').text()).toBe('')
   })
 })

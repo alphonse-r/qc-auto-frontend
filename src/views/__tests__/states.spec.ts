@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import App from '@/App.vue'
+import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 import ConfigErrorView from '@/views/states/ConfigErrorView.vue'
 import { mountAs } from '../../../tests/support/mountAs'
 
@@ -21,6 +22,26 @@ describe('Accès refusé, adresse de repli', () => {
     expect(wrapper.find('main h1').text()).toBe('Accès refusé')
     expect(wrapper.text()).toContain('Cette page ne vous est pas ouverte.')
     expect(wrapper.text()).toContain('Votre accès : Opérateur.')
+  })
+})
+
+describe("Accès refusé par le serveur, sous le titre d'un écran", () => {
+  it('sans son propre titre quand `heading` est faux', async () => {
+    const { wrapper } = await mountAs('admin', AccessDeniedView, '/campagnes', {
+      props: { heading: false },
+    })
+    expect(wrapper.find('h1').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Cette page ne vous est pas ouverte.')
+    expect(wrapper.find('a').attributes('href')).toBe('/lots')
+  })
+
+  it("sans lien quand l'écran d'arrivée est l'écran affiché, avec lien sinon", async () => {
+    const here = await mountAs('operator', AccessDeniedView, '/mes-alertes')
+    expect(here.wrapper.text()).toContain('Votre accès : Opérateur.')
+    expect(here.wrapper.find('a').exists()).toBe(false)
+    const elsewhere = await mountAs('operator', AccessDeniedView, '/acces-refuse')
+    expect(elsewhere.wrapper.find('a').attributes('href')).toBe('/mes-alertes')
+    expect(elsewhere.wrapper.find('a').text()).toBe('Voir mes alertes')
   })
 })
 

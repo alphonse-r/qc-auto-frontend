@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useApi } from '@/api'
@@ -17,6 +17,7 @@ import { closeDetails } from '@/composables/closeDetails'
 import { useResource } from '@/composables/useResource'
 import { UNKNOWN_AUTHOR } from '@/labels'
 import { formatNumber, plural } from '@/labels/format'
+import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
  * E6 Mes alertes (maquette e6-mes-alertes.html) : l'écran d'arrivée de l'opérateur, et son
@@ -96,6 +97,25 @@ function groupsOf(violations: MyViolation[]): VideoGroup[] {
   return result
 }
 
+/**
+ * Le serveur refuse ces alertes (403) : le résumé et le choix « Afficher » disparaissent
+ * avec elles, puisqu'ils portent sur ce qui est refusé.
+ */
+const refused = computed(() => mine.error.value?.kind === 'forbidden')
+
+const heading = useTemplateRef<HTMLElement>('heading')
+const stateChoices = useTemplateRef<HTMLElement>('stateChoices')
+/**
+ * Un refus qui suit un changement de choix retire le bouton radio qui avait le focus : le
+ * focus va au titre. Ce guet tourne avant la mise à jour de la page, quand le choix est
+ * encore là pour dire s'il avait le focus.
+ */
+watch(refused, (now) => {
+  if (now && stateChoices.value?.contains(document.activeElement)) {
+    void nextTick(() => heading.value?.focus())
+  }
+})
+
 const summary = computed(() => {
   const data = mine.data.value
   if (!data || data.total === 0) {
@@ -157,10 +177,10 @@ const STATE_CHOICES: { value: State; label: string }[] = [
 </script>
 
 <template>
-  <h1 tabindex="-1">Mes alertes</h1>
-  <p v-if="summary" class="subtitle" aria-live="polite">{{ summary }}</p>
+  <h1 ref="heading" tabindex="-1">Mes alertes</h1>
+  <p v-if="summary && !refused" class="subtitle" aria-live="polite">{{ summary }}</p>
 
-  <fieldset class="state">
+  <fieldset v-if="!refused" ref="stateChoices" class="state">
     <legend>Afficher</legend>
     <label v-for="choice in STATE_CHOICES" :key="choice.value">
       <input v-model="state" type="radio" name="afficher" :value="choice.value" />
@@ -169,6 +189,9 @@ const STATE_CHOICES: { value: State; label: string }[] = [
   </fieldset>
 
   <LoadingState v-if="mine.loading.value" label="Chargement de vos alertes…" />
+
+  <!-- 403 du serveur : « accès refusé » sous le titre (regles.md, section 7). -->
+  <AccessDeniedView v-else-if="refused" :heading="false" />
 
   <ErrorState
     v-else-if="mine.error.value"

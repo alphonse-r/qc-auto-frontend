@@ -8,6 +8,7 @@ import type { RunResult } from '@/api/types'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
 import { formatNumber, plural } from '@/labels/format'
+import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
  * E7 Lancer un contrôle (maquette e7-lancer-controle.html), admin seulement.
@@ -45,6 +46,13 @@ const failure = ref<ApiError | null>(null)
 const result = ref<RunResult | null>(null)
 /** Le titre du résultat, qui reçoit le focus après un lancement réussi (revue de F-4). */
 const successTitle = useTemplateRef<HTMLElement>('successTitle')
+/** Le titre de l'écran, qui reçoit le focus quand le formulaire laisse place au refus. */
+const heading = useTemplateRef<HTMLElement>('heading')
+/**
+ * Le serveur refuse le lancement (403) : l'écran entier est refusé à cette session. Le
+ * formulaire laisse place à « accès refusé » (regles.md, section 7).
+ */
+const refused = computed(() => failure.value?.kind === 'forbidden')
 const busy = ref(false)
 const slow = ref(false)
 let slowTimer: ReturnType<typeof setTimeout> | undefined
@@ -135,7 +143,11 @@ async function submit(): Promise<void> {
     successTitle.value?.focus()
   } catch (caught) {
     failure.value = toApiError(caught)
-    if (failure.value.kind === 'notFound') {
+    if (failure.value.kind === 'forbidden') {
+      // Le bouton qui avait le focus disparaît avec le formulaire : le focus va au titre.
+      await nextTick()
+      heading.value?.focus()
+    } else if (failure.value.kind === 'notFound') {
       // Saisie conservée, focus sur le champ en cause (maquette).
       await nextTick()
       if (source.value === 'file') fileField.value?.focus()
@@ -168,7 +180,7 @@ const waitingText = computed(() => {
 </script>
 
 <template>
-  <h1 tabindex="-1">Lancer un contrôle</h1>
+  <h1 ref="heading" tabindex="-1">Lancer un contrôle</h1>
   <p class="subtitle">
     Pour tester. En production, les contrôles se lancent depuis IDAH quand un annotateur soumet une
     vidéo.
@@ -200,7 +212,12 @@ const waitingText = computed(() => {
     </p>
   </div>
 
-  <div v-if="failure" class="failure" role="alert">
+  <!-- Le refus suit un envoi : annoncé comme le bloc d'échec qu'il remplace. -->
+  <div v-if="refused" role="alert">
+    <AccessDeniedView :heading="false" />
+  </div>
+
+  <div v-if="failure && !refused" class="failure" role="alert">
     <p class="api-text">{{ failure.message }}</p>
     <p v-if="failure.kind === 'invalid'">
       <RouterLink :to="{ name: 'campaigns' }">Voir les campagnes</RouterLink>
@@ -214,7 +231,7 @@ const waitingText = computed(() => {
     </p>
   </div>
 
-  <form novalidate :aria-busy="busy ? 'true' : undefined" @submit.prevent="submit">
+  <form v-if="!refused" novalidate :aria-busy="busy ? 'true' : undefined" @submit.prevent="submit">
     <fieldset class="sources">
       <legend>Que contrôler ?</legend>
       <label v-for="choice in SOURCES" :key="choice.value">

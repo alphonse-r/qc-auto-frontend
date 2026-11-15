@@ -5,6 +5,7 @@ import App from '@/App.vue'
 import type { MyViolation } from '@/api/types'
 import { MY_VIOLATIONS } from '@/mocks/fixtures/runs'
 import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
+import { expectServerRefusal, FORBIDDEN_REPLY } from '../../../tests/support/refusal'
 
 async function openMine(path = '/mes-alertes', options: MountAsOptions = {}) {
   const mounted = await mountAs('operator', App, path, options)
@@ -184,6 +185,46 @@ describe('E6 Mes alertes', () => {
     const alert = wrapper.find('[role="alert"]')
     expect(alert.text()).toContain('Impossible de charger vos alertes pour le moment.')
     expect(alert.find('button').text()).toBe('Réessayer')
+  })
+
+  it('dit « accès refusé » sous son titre quand le serveur refuse ses alertes (403)', async () => {
+    const { wrapper } = await openMine('/mes-alertes', {
+      fake: { overrides: { 'GET /me/violations': FORBIDDEN_REPLY } },
+    })
+    // Pas de lien : l'écran d'arrivée de l'opérateur est celui-ci.
+    expectServerRefusal(wrapper, { title: 'Mes alertes', access: 'Opérateur', landing: null })
+    expect(wrapper.find('fieldset').exists()).toBe(false)
+    expect(wrapper.find('.subtitle').exists()).toBe(false)
+    // Aucun texte ne comble le vide : la déconnexion reste atteignable dans l'en-tête.
+    const signOut = wrapper.findAll('header button').find((b) => b.text() === 'Se déconnecter')
+    expect(signOut?.isVisible()).toBe(true)
+    expect(signOut?.attributes('disabled')).toBeUndefined()
+  })
+
+  it('remet le focus au titre quand un refus suit un changement de choix', async () => {
+    const { wrapper } = await openMine('/mes-alertes', {
+      fake: {
+        overrides: {
+          'GET /me/violations': (request) =>
+            request.query.get('state') === 'all'
+              ? FORBIDDEN_REPLY
+              : {
+                  status: 200,
+                  body: { total: 1, limit: 50, offset: 0, violations: [MY_VIOLATIONS[0]] },
+                },
+        },
+      },
+    })
+    expect(wrapper.find('.subtitle').exists()).toBe(true)
+    const all = wrapper.findAll('input[name="afficher"]')[1]!
+    ;(all.element as HTMLInputElement).focus()
+    await all.setValue(true)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Cette page ne vous est pas ouverte.')
+    // Le résumé de la réponse précédente se tait, et le choix disparaît avec le contenu.
+    expect(wrapper.find('.subtitle').exists()).toBe(false)
+    expect(wrapper.find('fieldset').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.find('main h1').element)
   })
 
   it("n'annonce pas de nombre de vidéos quand les alertes tiennent sur plusieurs pages", async () => {
