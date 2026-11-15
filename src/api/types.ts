@@ -62,14 +62,12 @@ export interface LaunchedBy {
 }
 
 /**
- * `launched_by` sur un run. Le contrat le dit toujours présent : `null` pour qui n'est pas
- * admin, et pour un run sans appelant connu. Facultatif ici par transition seulement,
- * parce que l'API locale figée sur un ancien commit ne le rend pas encore : il devient
- * obligatoire au plus tard avec son affichage (temps 2). D'ici là, aucun code ne traite
- * « absent » autrement que `null`.
+ * `launched_by` sur un run, toujours présent (contrat 0.20) : `null` pour qui n'est pas
+ * admin, et pour un run sans appelant connu. Pour qui n'est pas admin, `null` ne dit pas
+ * « personne » : il dit « pas à vous ».
  */
 export interface WithLaunchedBy {
-  launched_by?: LaunchedBy | null
+  launched_by: LaunchedBy | null
 }
 
 /** Une entrée de GET /rules (section 3). */

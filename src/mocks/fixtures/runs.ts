@@ -30,12 +30,12 @@ const ENTRY_5 = '0190a0b1-0000-7000-8000-000000000005'
  * son nom, une session d'IDAH sans nom, un jeton dont l'identité n'est pas gardée, et un
  * run sans appelant connu. Le faux serveur rend `null` à qui n'est pas admin. Aucun e-mail.
  */
-export const LAUNCHED_BY: Record<number, LaunchedBy | null> = {
+export const LAUNCHED_BY = {
   42: { identity: 'compte-3', issuer: 'qc-auto', name: 'Admin Démo' },
   43: { identity: 'idah-42', issuer: 'idah', name: null },
   37: { identity: null, issuer: 'qc-auto', name: null },
   50: null,
-}
+} satisfies Record<number, LaunchedBy | null>
 
 export const RUNS: Record<number, Run> = {
   42: {
