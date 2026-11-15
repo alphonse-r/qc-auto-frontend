@@ -27,6 +27,8 @@ describe('NoteStatus', () => {
         .find('.checked')
         .text()
     expect(shown('2026-11-14T10:00:00Z')).toBe(shown('2026-11-14T10:00:00+00:00'))
+    // Le même instant avec un décalage non nul (le serveur peut l'écrire, mesuré par architect).
+    expect(shown('2026-11-14T13:00:00+03:00')).toBe(shown('2026-11-14T10:00:00Z'))
   })
 
   it('sans demande, ne montre pas la date', () => {

@@ -164,7 +164,10 @@ describe('launchedByLabel, les cas de la maquette lance-par.html', () => {
 })
 
 describe('formatDate et le décalage horaire écrit de deux façons', () => {
-  it('donne le même texte pour « Z » et « +00:00 » : le serveur écrit les deux (contrat 0.31)', () => {
+  it('donne le même texte pour le même instant, quel que soit le décalage écrit (contrat 0.31)', () => {
     expect(formatDate('2026-11-14T09:40:00Z')).toBe(formatDate('2026-11-14T09:40:00+00:00'))
+    // Un décalage non nul, que le serveur écrit quand sa base n'est pas réglée en UTC : une
+    // lecture qui ignorerait le décalage donnerait ici un autre texte, sur n'importe quel poste.
+    expect(formatDate('2026-11-14T12:40:00+03:00')).toBe(formatDate('2026-11-14T09:40:00Z'))
   })
 })
