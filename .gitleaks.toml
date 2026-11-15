@@ -1,0 +1,15 @@
+# Configuration de Gitleaks : détection des secrets dans le dépôt du frontend.
+#
+# Mêmes règles que le backend : celles de Gitleaks, plus la clé d'API d'IDAH, que les
+# règles par défaut ne reconnaissent que si un mot comme `api_key` la précède.
+
+title = "QC-auto frontend"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "idah-api-key"
+description = "Clé d'API de la plateforme IDAH"
+regex = '''IDAH_[0-9a-fA-F]{32,}'''
+keywords = ["idah_"]

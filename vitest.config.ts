@@ -1,0 +1,36 @@
+import { fileURLToPath } from 'node:url'
+
+import { configDefaults, defineConfig, mergeConfig } from 'vitest/config'
+
+import viteConfig from './vite.config.ts'
+
+export default defineConfig((env) =>
+  mergeConfig(
+    viteConfig(env),
+    defineConfig({
+      test: {
+        // Le DOM est simulé par jsdom : le plus fidèle aux standards pour les formulaires,
+        // le focus et les attributs ARIA que nos tests vérifient.
+        environment: 'jsdom',
+        include: ['src/**/__tests__/*.spec.ts', 'tests/**/*.spec.ts'],
+        exclude: [...configDefaults.exclude],
+        root: fileURLToPath(new URL('./', import.meta.url)),
+        // Un test qui écrit dans la console fait échouer la suite (voir tests/setup.ts).
+        setupFiles: ['tests/setup.ts'],
+        coverage: {
+          provider: 'v8',
+          include: ['src/**/*.{ts,vue}'],
+          exclude: ['src/main.ts', 'src/**/__tests__/**'],
+          // Seuil à cliquet, comme COVERAGE_MIN au backend : on le relève quand la
+          // couverture dépasse l'entier suivant, on ne le baisse jamais.
+          thresholds: {
+            statements: 95,
+            branches: 95,
+            functions: 95,
+            lines: 95,
+          },
+        },
+      },
+    }),
+  ),
+)

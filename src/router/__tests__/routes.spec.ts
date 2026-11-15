@@ -1,0 +1,84 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { createMemoryHistory } from 'vue-router'
+
+import type { AccessType } from '@/auth/access'
+import { useSessionStore } from '@/auth/session'
+import { fakeMe } from '@/mocks/session'
+import { createAppRouter } from '@/router'
+import { routes } from '@/router/routes'
+
+async function routerAs(access: AccessType | null, path: string) {
+  setActivePinia(createPinia())
+  if (access !== null) {
+    useSessionStore().setMe(fakeMe(access))
+  }
+  const router = createAppRouter(createMemoryHistory())
+  await router.push(path)
+  return router.currentRoute.value
+}
+
+describe('déclaration « ouvert à qui »', () => {
+  it('chaque écran déclare à qui il est ouvert, ou se dit public', () => {
+    for (const route of routes) {
+      if (route.redirect) {
+        continue
+      }
+      const declared = route.meta?.public === true || (route.meta?.access?.length ?? 0) > 0
+      expect(declared, `la route ${String(route.name)} ne déclare aucun accès`).toBe(true)
+    }
+  })
+
+  it('seule la connexion est publique', () => {
+    const publicRoutes = routes.filter((r) => r.meta?.public).map((r) => r.name)
+    expect(publicRoutes).toEqual(['login'])
+  })
+
+  it("chaque écran a un titre d'onglet", () => {
+    for (const route of routes.filter((r) => !r.redirect)) {
+      expect(route.meta?.title, String(route.name)).toBeTruthy()
+    }
+  })
+})
+
+describe('le garde de navigation', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it("sans session, renvoie à la connexion avec l'adresse demandée", async () => {
+    const route = await routerAs(null, '/controles/128/alertes?regle=TRK_KEYFRAME_SPACING')
+    expect(route.name).toBe('login')
+    expect(route.query.retour).toBe('/controles/128/alertes?regle=TRK_KEYFRAME_SPACING')
+  })
+
+  it.each<[AccessType, string]>([
+    ['operator', 'my-violations'],
+    ['projectManager', 'lots'],
+    ['admin', 'lots'],
+  ])("%s arrive sur son écran d'arrivée", async (access, expected) => {
+    expect((await routerAs(access, '/')).name).toBe(expected)
+  })
+
+  it.each<AccessType>(['operator', 'projectManager', 'admin'])(
+    "%s connecté qui ouvre la connexion va à son écran d'arrivée",
+    async (access) => {
+      expect((await routerAs(access, '/connexion')).name).not.toBe('login')
+    },
+  )
+
+  it.each<AccessType>(['operator', 'projectManager', 'admin'])(
+    "%s n'est jamais redirigé hors de l'adresse demandée : le refus s'affiche sur place",
+    async (access) => {
+      for (const path of ['/lots', '/mes-alertes', '/lancer', '/campagnes/3']) {
+        expect((await routerAs(access, path)).fullPath).toBe(path)
+      }
+    },
+  )
+
+  it("une adresse inconnue mène à « Page introuvable », sans changer d'adresse", async () => {
+    const route = await routerAs('admin', '/adresse/inconnue')
+    expect(route.name).toBe('not-found')
+    expect(route.fullPath).toBe('/adresse/inconnue')
+  })
+})

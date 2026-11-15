@@ -1,0 +1,17 @@
+#!/bin/sh
+# Bloque un push tant qu'un contrôle du dépôt échoue.
+#
+# Lance `npm run check` : lint, types, tests et couverture, build, vérification du
+# build, audits des dépendances. C'est au push que le code quitte le poste, d'où sa
+# place ici plutôt qu'avant chaque commit. Le script vérifie la copie de travail :
+# commitez tout avant de pousser. Activé avec les autres hooks :
+#
+#     git config core.hooksPath .githooks
+
+if ! command -v npm >/dev/null 2>&1; then
+    echo "pre-push : npm est introuvable, push refusé." >&2
+    echo "Lancez git avec Node dans le PATH, par exemple : .outils/avec-node git push …" >&2
+    exit 1
+fi
+
+npm run check

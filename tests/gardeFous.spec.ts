@@ -1,0 +1,100 @@
+// @vitest-environment node
+/**
+ * Les garde-fous du lint, éprouvés : chaque façon connue d'écrire du HTML brut dans la
+ * page, ou de toucher au stockage du navigateur hors des deux modules permis, doit être
+ * refusée par ESLint. Ces tests passent du code fictif à ESLint, avec la configuration
+ * du dépôt, et regardent les règles qui se déclenchent : une règle qu'on croit active
+ * mais qui laisse passer une variante ne protège rien.
+ *
+ * `it.fails` marque une variante que la configuration laisse encore passer : le test
+ * échoue comme prévu tant que la règle manque, puis fait échouer la suite dès qu'elle
+ * existe. Le marqueur doit alors être retiré.
+ */
+import { fileURLToPath } from 'node:url'
+
+import { ESLint } from 'eslint'
+import { describe, expect, it } from 'vitest'
+
+const racine = fileURLToPath(new URL('../', import.meta.url))
+const eslint = new ESLint({ cwd: racine })
+
+/** Les règles qu'ESLint déclenche en erreur sur ce code, écrit dans ce fichier fictif. */
+async function erreurs(code: string, fichier: string): Promise<string[]> {
+  const resultats = await eslint.lintText(code, { filePath: `${racine}${fichier}` })
+  const messages = resultats[0]?.messages ?? []
+  return messages.filter((m) => m.severity === 2).map((m) => m.ruleId ?? 'syntaxe')
+}
+
+function composant(gabarit: string): string {
+  return [
+    '<script setup lang="ts">',
+    'defineProps<{ texte: string }>()',
+    '</script>',
+    '',
+    '<template>',
+    `  ${gabarit}`,
+    '</template>',
+    '',
+  ].join('\n')
+}
+
+function script(ligne: string): string {
+  return `export function sonde(): unknown {\n  return ${ligne}\n}\n`
+}
+
+describe('les témoins', () => {
+  // Sans eux, une erreur sans rapport (un nom de composant, une faute de syntaxe) ferait
+  // passer chaque test « refuse … » pour une mauvaise raison.
+  it('un gabarit qui affiche le texte avec {{ }} ne lève aucune erreur', async () => {
+    expect(await erreurs(composant('<p>{{ texte }}</p>'), 'src/SondeGabarit.vue')).toEqual([])
+  })
+
+  it('un module ordinaire ne lève aucune erreur', async () => {
+    expect(await erreurs(script('1'), 'src/sonde.ts')).toEqual([])
+  })
+})
+
+describe('aucun HTML brut dans la page', () => {
+  it('refuse v-html', async () => {
+    expect(await erreurs(composant('<p v-html="texte"></p>'), 'src/SondeGabarit.vue')).not.toEqual(
+      [],
+    )
+  })
+
+  it('refuse innerHTML dans le code', async () => {
+    const code = 'export function sonde(e: HTMLElement, t: string): void {\n  e.innerHTML = t\n}\n'
+    expect(await erreurs(code, 'src/sonde.ts')).not.toEqual([])
+  })
+
+  it.fails('refuse :innerHTML dans un gabarit, qui vaut v-html', async () => {
+    expect(
+      await erreurs(composant('<p :innerHTML="texte"></p>'), 'src/SondeGabarit.vue'),
+    ).not.toEqual([])
+  })
+
+  it.fails('refuse :outerHTML dans un gabarit', async () => {
+    expect(
+      await erreurs(composant('<p :outerHTML="texte"></p>'), 'src/SondeGabarit.vue'),
+    ).not.toEqual([])
+  })
+})
+
+describe('le stockage du navigateur, seulement là où il est permis', () => {
+  it('refuse localStorage et window.sessionStorage hors des modules permis', async () => {
+    expect(await erreurs(script('localStorage'), 'src/sonde.ts')).not.toEqual([])
+    expect(await erreurs(script('window.sessionStorage'), 'src/sonde.ts')).not.toEqual([])
+  })
+
+  it.fails('refuse globalThis.localStorage', async () => {
+    expect(await erreurs(script('globalThis.localStorage'), 'src/sonde.ts')).not.toEqual([])
+  })
+
+  it.fails('refuse self.sessionStorage', async () => {
+    expect(await erreurs(script('self.sessionStorage'), 'src/sonde.ts')).not.toEqual([])
+  })
+
+  it('permet sessionStorage dans le module du jeton, jamais localStorage', async () => {
+    expect(await erreurs(script('sessionStorage'), 'src/auth/token.ts')).toEqual([])
+    expect(await erreurs(script('localStorage'), 'src/auth/token.ts')).not.toEqual([])
+  })
+})

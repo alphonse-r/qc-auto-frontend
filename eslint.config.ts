@@ -1,0 +1,110 @@
+import pluginVitest from '@vitest/eslint-plugin'
+import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript'
+import skipFormatting from 'eslint-config-prettier/flat'
+import pluginVue from 'eslint-plugin-vue'
+import pluginVueA11y from 'eslint-plugin-vuejs-accessibility'
+import { globalIgnores } from 'eslint/config'
+
+/** Les seuls fichiers autorisés à toucher au stockage de l'onglet (regles.md §6, ADR 0004). */
+const SESSION_STORAGE_FILES = ['src/auth/token.ts', 'src/stores/recentLots.ts']
+
+/** Écrire du HTML brut dans la page ouvre la porte à l'injection de script. */
+const RAW_HTML_SYNTAX = [
+  {
+    selector: 'MemberExpression[property.name=/^(innerHTML|outerHTML)$/]',
+    message: "Pas d'innerHTML ni d'outerHTML : afficher le texte avec {{ }}, jamais comme du HTML.",
+  },
+  {
+    selector: "CallExpression[callee.property.name='insertAdjacentHTML']",
+    message: "Pas d'insertAdjacentHTML : afficher le texte avec {{ }}, jamais comme du HTML.",
+  },
+  {
+    selector: "CallExpression[callee.object.name='document'][callee.property.name='write']",
+    message: 'Pas de document.write.',
+  },
+]
+
+const STORAGE_MESSAGE =
+  'Stockage du navigateur interdit ici : jamais localStorage, et sessionStorage seulement ' +
+  'dans src/auth/token.ts et src/stores/recentLots.ts (regles.md §6).'
+
+export default defineConfigWithVueTs(
+  {
+    name: 'app/files-to-lint',
+    files: ['**/*.{ts,mts,vue}'],
+  },
+
+  globalIgnores(['**/dist/**', '**/coverage/**']),
+
+  pluginVue.configs['flat/recommended'],
+  vueTsConfigs.recommended,
+  ...pluginVueA11y.configs['flat/recommended'],
+
+  {
+    name: 'app/security',
+    rules: {
+      // Tout texte venu de l'API s'affiche comme du texte, jamais comme du HTML.
+      'vue/no-v-html': 'error',
+      'vue/no-v-text-v-html-on-component': 'error',
+      // Un style="…" écrit en dur deviendrait un style en ligne, bloqué par la CSP stricte.
+      'vue/no-static-inline-styles': 'error',
+      'no-restricted-syntax': ['error', ...RAW_HTML_SYNTAX],
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      'no-new-func': 'error',
+      // Aucune trace dans la console du navigateur (e-mails, jetons, réponses de l'API).
+      'no-console': 'error',
+      'vue/no-console': 'error',
+      'no-restricted-globals': [
+        'error',
+        { name: 'localStorage', message: STORAGE_MESSAGE },
+        { name: 'sessionStorage', message: STORAGE_MESSAGE },
+      ],
+      'no-restricted-properties': [
+        'error',
+        { object: 'window', property: 'localStorage', message: STORAGE_MESSAGE },
+        { object: 'window', property: 'sessionStorage', message: STORAGE_MESSAGE },
+      ],
+    },
+  },
+
+  {
+    name: 'app/session-storage-allowed',
+    files: SESSION_STORAGE_FILES,
+    rules: {
+      'no-restricted-globals': ['error', { name: 'localStorage', message: STORAGE_MESSAGE }],
+      'no-restricted-properties': [
+        'error',
+        { object: 'window', property: 'localStorage', message: STORAGE_MESSAGE },
+      ],
+    },
+  },
+
+  {
+    ...pluginVitest.configs.recommended,
+    files: ['src/**/__tests__/*', 'tests/**/*'],
+  },
+
+  {
+    // Les tests vérifient justement le stockage : ils peuvent le lire.
+    name: 'app/tests',
+    files: ['src/**/__tests__/*', 'tests/**/*'],
+    rules: {
+      'no-restricted-globals': 'off',
+      'no-restricted-properties': 'off',
+      // `expect(valeur, message)` : Vitest accepte un message en second argument.
+      'vitest/valid-expect': ['error', { maxArgs: 2 }],
+    },
+  },
+
+  {
+    // Le garde qui interdit la console aux tests doit, lui, la surveiller.
+    name: 'app/console-guard',
+    files: ['tests/setup.ts'],
+    rules: {
+      'no-console': 'off',
+    },
+  },
+
+  skipFormatting,
+)

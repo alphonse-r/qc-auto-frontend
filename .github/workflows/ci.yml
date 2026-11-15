@@ -1,0 +1,107 @@
+# Les contrôles du frontend, relancés par GitHub à chaque pull request et à chaque
+# arrivée sur main : ils ne dépendent plus du poste de chacun (docs/plans/frontend-ci.md
+# du dossier de travail). Plus, chaque lundi, les seuls audits des dépendances : une
+# vulnérabilité publiée entre deux pull requests se voit quand même.
+name: Controles
+
+# Jamais pull_request_target : il exécuterait le code d'une pull request avec les droits
+# du dépôt. Ce workflow n'utilise aucun secret.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 6 * * 1' # chaque lundi à 6 h 17 (UTC)
+
+# Lecture seule : ce workflow lit le dépôt, il n'écrit nulle part.
+permissions:
+  contents: read
+
+jobs:
+  # Le nom « controles » est celui du backend : la protection de main exige la même coche.
+  controles:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Chaque action est épinglée par l'empreinte de son commit, pas par son étiquette :
+      # une étiquette peut être déplacée vers un autre code.
+      - name: Récupérer le dépôt et tout son historique
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Gitleaks lit tout l'historique
+          persist-credentials: false
+
+      - name: Installer Node, à la version exacte de .nvmrc
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Installer Gitleaks (version et empreinte vérifiées)
+        run: |
+          curl -sSfL -o gitleaks.tar.gz \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          sudo mv gitleaks /usr/local/bin/
+          rm gitleaks.tar.gz
+
+      - name: Secrets dans l'historique
+        run: gitleaks git . --redact --no-banner --config .gitleaks.toml
+
+      # Exactement les versions du verrou, et aucun script d'installation de paquet
+      # exécuté (en plus du .npmrc, au cas où une pull request le modifierait).
+      - name: Installer les dépendances
+        run: npm ci --ignore-scripts
+
+      - name: Tous les contrôles (npm run check)
+        run: npm run check
+
+      # Une variable VITE_… est recopiée dans le code envoyé au navigateur : un secret
+      # mis là par erreur se verrait ici.
+      - name: Secrets dans le build
+        run: gitleaks dir dist --redact --no-banner --config .gitleaks.toml
+
+      - name: Garder le rapport de couverture en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: couverture
+          path: coverage/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Chaque lundi : les audits seuls, sur main. Chaque étape tourne même si la précédente
+  # a échoué, pour tout voir d'un coup.
+  audits:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Installer Node, à la version exacte de .nvmrc
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci --ignore-scripts
+
+      - name: Vulnérabilités des dépendances d'exécution (la moindre fait échouer)
+        run: npm audit --omit=dev
+
+      # Le rapport affiche aussi les alertes sous le seuil : elles se relisent à chaque
+      # montée de version.
+      - name: Vulnérabilités des outils de développement (hautes et critiques)
+        if: ${{ !cancelled() }}
+        run: npm audit --audit-level=high
+
+      - name: Signatures du registre et attestations de provenance
+        if: ${{ !cancelled() }}
+        run: npm audit signatures
