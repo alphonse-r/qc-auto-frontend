@@ -7,8 +7,8 @@ import {
   RUN_VIOLATIONS,
   RUNS,
 } from '@/mocks/fixtures/runs'
-import { countThresholds } from '@/mocks/fixtures/campaigns'
-import { createFakeTransport } from '@/mocks/transport'
+import { CAMPAIGNS, countThresholds } from '@/mocks/fixtures/campaigns'
+import { createFakeTransport, UNREADABLE_REFERENTIAL_LOT } from '@/mocks/transport'
 import { createTestApi, TEST_API_BASE_URL } from '../../../tests/support/api'
 
 /** Les cas limites du faux serveur, pour qu'il refuse comme le vrai. */
@@ -218,5 +218,37 @@ describe('le faux serveur, campagnes', () => {
     await expect(api.listCampaigns({ limit: 0, offset: 0 })).rejects.toMatchObject({
       kind: 'invalid',
     })
+  })
+})
+
+/** Le référentiel de campagne illisible (contrat 0.39). */
+describe('le faux serveur, référentiel de campagne illisible', () => {
+  /** La phrase du contrat, recopiée telle quelle. */
+  const PHRASE =
+    'La campagne de ce lot déclare un référentiel illisible : corrigez-le en base avant de ' +
+    'contrôler ce lot. Le nom de la campagne est dans les journaux du serveur.'
+
+  it("refuse en 422, avec la phrase du contrat, le contrôle du lot ou d'une de ses vidéos", async () => {
+    const { api } = createTestApi('admin')
+    await expect(api.launchDatasetRun(UNREADABLE_REFERENTIAL_LOT)).rejects.toMatchObject({
+      kind: 'invalid',
+      status: 422,
+      message: PHRASE,
+    })
+    await expect(
+      api.launchEntryRun(UNREADABLE_REFERENTIAL_LOT, 'demo_court_01'),
+    ).rejects.toMatchObject({ kind: 'invalid', status: 422, message: PHRASE })
+    // Un corps mal formé est refusé avant : la campagne n'est pas lue.
+    await expect(
+      api.launchEntryRun(UNREADABLE_REFERENTIAL_LOT, 'pas valide !'),
+    ).rejects.toMatchObject({ kind: 'invalid', detail: null })
+  })
+
+  it('désigne un lot de la campagne n° 7, illisible, sans interpréter son motif', () => {
+    const campaign = CAMPAIGNS.find((candidate) => candidate.id === 7)!
+    expect(campaign.referential_status).toBe('unreadable')
+    // Comparaison littérale : le motif tel qu'écrit, puis sa partie fixe, « LOT_ESSAI_ ».
+    expect(campaign.dataset_pattern).toBe('LOT\\_ESSAI\\_%')
+    expect(UNREADABLE_REFERENTIAL_LOT.startsWith('LOT_ESSAI_')).toBe(true)
   })
 })

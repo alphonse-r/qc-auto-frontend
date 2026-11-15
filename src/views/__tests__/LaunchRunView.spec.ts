@@ -144,6 +144,19 @@ describe('E7 Lancer un contrôle', () => {
     expect(document.activeElement).toBe(wrapper.find('main h1').element)
   })
 
+  it("affiche le refus d'un référentiel illisible comme les autres 422, avec le lien vers les campagnes", async () => {
+    const { wrapper } = await openLaunch('/lancer?lot=LOT_ESSAI_01')
+    await submit(wrapper)
+    const alert = wrapper.find('[role="alert"]')
+    // La phrase du contrat 0.39, en entier : la campagne fautive se trouve par le lien.
+    expect(alert.find('.api-text').text()).toBe(
+      'La campagne de ce lot déclare un référentiel illisible : corrigez-le en base avant de ' +
+        'contrôler ce lot. Le nom de la campagne est dans les journaux du serveur.',
+    )
+    expect(alert.find('a').attributes('href')).toBe('/campagnes')
+    expect(alert.find('a').text()).toBe('Voir les campagnes')
+  })
+
   it('garde la saisie et met le focus sur le champ quand le fichier est introuvable (404)', async () => {
     const { wrapper } = await openLaunch('/lancer?source=file')
     const input = wrapper.find('main form input[type="text"]')
