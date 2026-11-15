@@ -137,6 +137,13 @@ describe('launchedByLabel, les cas de la maquette lance-par.html', () => {
     }
   })
 
+  it("cas limite de la maquette : un compte dont le nom manque s'affiche comme un jeton, sans lire le préfixe", () => {
+    // L'écran ne lit pas le préfixe « compte- » : sans nom, c'est un jeton admin.
+    const label = launchedByLabel({ identity: 'compte-7', issuer: 'qc-auto', name: null })
+    expect([label.who, label.kind]).toEqual(['compte-7', 'jeton admin'])
+    expect(label.whoIsIdentifier).toBe(true)
+  })
+
   it("un émetteur que l'écran ne connaît pas : sa valeur telle quelle", () => {
     expect(pick({ identity: 'x-7', issuer: 'cvat', name: null })).toEqual([
       'x-7',
