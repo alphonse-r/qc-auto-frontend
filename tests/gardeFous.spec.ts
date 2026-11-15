@@ -66,16 +66,28 @@ describe('aucun HTML brut dans la page', () => {
     expect(await erreurs(code, 'src/sonde.ts')).not.toEqual([])
   })
 
-  it.fails('refuse :innerHTML dans un gabarit, qui vaut v-html', async () => {
+  it('refuse :innerHTML dans un gabarit, qui vaut v-html', async () => {
     expect(
       await erreurs(composant('<p :innerHTML="texte"></p>'), 'src/SondeGabarit.vue'),
     ).not.toEqual([])
   })
 
-  it.fails('refuse :outerHTML dans un gabarit', async () => {
+  it('refuse :outerHTML dans un gabarit', async () => {
     expect(
       await erreurs(composant('<p :outerHTML="texte"></p>'), 'src/SondeGabarit.vue'),
     ).not.toEqual([])
+  })
+
+  it('refuse les autres écritures de la même liaison', async () => {
+    for (const gabarit of [
+      '<p .innerHTML="texte"></p>',
+      '<p :inner-html="texte"></p>',
+      '<p v-bind:innerHTML="texte"></p>',
+      '<p v-bind="{ innerHTML: texte }"></p>',
+      `<p v-bind="{ 'outerHTML': texte }"></p>`,
+    ]) {
+      expect(await erreurs(composant(gabarit), 'src/SondeGabarit.vue'), gabarit).not.toEqual([])
+    }
   })
 })
 
@@ -85,16 +97,23 @@ describe('le stockage du navigateur, seulement là où il est permis', () => {
     expect(await erreurs(script('window.sessionStorage'), 'src/sonde.ts')).not.toEqual([])
   })
 
-  it.fails('refuse globalThis.localStorage', async () => {
+  it('refuse globalThis.localStorage', async () => {
     expect(await erreurs(script('globalThis.localStorage'), 'src/sonde.ts')).not.toEqual([])
   })
 
-  it.fails('refuse self.sessionStorage', async () => {
+  it('refuse self.sessionStorage', async () => {
     expect(await erreurs(script('self.sessionStorage'), 'src/sonde.ts')).not.toEqual([])
+  })
+
+  it('refuse globalThis.sessionStorage et self.localStorage', async () => {
+    expect(await erreurs(script('globalThis.sessionStorage'), 'src/sonde.ts')).not.toEqual([])
+    expect(await erreurs(script('self.localStorage'), 'src/sonde.ts')).not.toEqual([])
   })
 
   it('permet sessionStorage dans le module du jeton, jamais localStorage', async () => {
     expect(await erreurs(script('sessionStorage'), 'src/auth/token.ts')).toEqual([])
     expect(await erreurs(script('localStorage'), 'src/auth/token.ts')).not.toEqual([])
+    expect(await erreurs(script('globalThis.localStorage'), 'src/auth/token.ts')).not.toEqual([])
+    expect(await erreurs(script('self.localStorage'), 'src/auth/token.ts')).not.toEqual([])
   })
 })

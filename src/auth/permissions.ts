@@ -21,6 +21,10 @@ export const PERMISSIONS = {
    * E9 : seuils et règles désactivées. Le project manager seulement pour une campagne en
    * préparation et hors des règles destinées au développeur : ces conditions sont
    * vérifiées par le serveur, et l'écran les reflète.
+   *
+   * D1, à confirmer par le propriétaire : le droit « gestionnaire » du project manager,
+   * pris par délégation, modifie une décision de la passation. S'il est renversé, cette
+   * ligne redevient ['admin'].
    */
   'campaign.editThresholds': ['projectManager', 'admin'],
   /** E9 : les règles destinées au développeur, en lecture seule pour le project manager. */

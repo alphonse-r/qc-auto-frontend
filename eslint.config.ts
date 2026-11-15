@@ -24,6 +24,18 @@ const RAW_HTML_SYNTAX = [
   },
 ]
 
+const RAW_HTML_BINDING_MESSAGE =
+  'Pas de liaison à innerHTML ni à outerHTML : elle vaut v-html. Afficher le texte avec {{ }}.'
+
+/** Dans un gabarit, `v-bind="{ innerHTML: … }"` écrit aussi du HTML brut. */
+const RAW_HTML_OBJECT_KEYS = [
+  {
+    selector:
+      'Property[key.name=/^(innerHTML|outerHTML)$/], Property[key.value=/^(innerHTML|outerHTML)$/]',
+    message: RAW_HTML_BINDING_MESSAGE,
+  },
+]
+
 const STORAGE_MESSAGE =
   'Stockage du navigateur interdit ici : jamais localStorage, et sessionStorage seulement ' +
   'dans src/auth/token.ts et src/stores/recentLots.ts (regles.md §6).'
@@ -46,6 +58,13 @@ export default defineConfigWithVueTs(
       // Tout texte venu de l'API s'affiche comme du texte, jamais comme du HTML.
       'vue/no-v-html': 'error',
       'vue/no-v-text-v-html-on-component': 'error',
+      // `:innerHTML="…"` vaut v-html, sans que vue/no-v-html le voie : refusé aussi, sous
+      // toutes ses écritures (`.innerHTML`, `:inner-html`, objet passé à v-bind).
+      'vue/no-restricted-v-bind': [
+        'error',
+        { argument: '/^(inner|outer)-?h-?t-?m-?l$/i', message: RAW_HTML_BINDING_MESSAGE },
+      ],
+      'vue/no-restricted-syntax': ['error', ...RAW_HTML_SYNTAX, ...RAW_HTML_OBJECT_KEYS],
       // Un style="…" écrit en dur deviendrait un style en ligne, bloqué par la CSP stricte.
       'vue/no-static-inline-styles': 'error',
       'no-restricted-syntax': ['error', ...RAW_HTML_SYNTAX],
@@ -64,6 +83,10 @@ export default defineConfigWithVueTs(
         'error',
         { object: 'window', property: 'localStorage', message: STORAGE_MESSAGE },
         { object: 'window', property: 'sessionStorage', message: STORAGE_MESSAGE },
+        { object: 'globalThis', property: 'localStorage', message: STORAGE_MESSAGE },
+        { object: 'globalThis', property: 'sessionStorage', message: STORAGE_MESSAGE },
+        { object: 'self', property: 'localStorage', message: STORAGE_MESSAGE },
+        { object: 'self', property: 'sessionStorage', message: STORAGE_MESSAGE },
       ],
     },
   },
@@ -76,6 +99,8 @@ export default defineConfigWithVueTs(
       'no-restricted-properties': [
         'error',
         { object: 'window', property: 'localStorage', message: STORAGE_MESSAGE },
+        { object: 'globalThis', property: 'localStorage', message: STORAGE_MESSAGE },
+        { object: 'self', property: 'localStorage', message: STORAGE_MESSAGE },
       ],
     },
   },
