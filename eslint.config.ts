@@ -22,6 +22,21 @@ const RAW_HTML_SYNTAX = [
     selector: "CallExpression[callee.object.name='document'][callee.property.name='write']",
     message: 'Pas de document.write.',
   },
+  {
+    // L'accès calculé, el['innerHTML'] ou el[`innerHTML`], que le premier sélecteur ne voit pas.
+    selector:
+      'MemberExpression[property.value=/^(innerHTML|outerHTML)$/], ' +
+      'MemberExpression[property.quasis.length=1][property.quasis.0.value.cooked=/^(innerHTML|outerHTML)$/]',
+    message: "Pas d'innerHTML ni d'outerHTML : afficher le texte avec {{ }}, jamais comme du HTML.",
+  },
+  {
+    selector: "CallExpression[callee.property.name='parseFromString']",
+    message: "Pas de DOMParser.parseFromString : il fabrique des éléments à partir d'un texte.",
+  },
+  {
+    selector: "CallExpression[callee.property.name='createContextualFragment']",
+    message: "Pas de createContextualFragment : il fabrique des éléments à partir d'un texte.",
+  },
 ]
 
 const RAW_HTML_BINDING_MESSAGE =

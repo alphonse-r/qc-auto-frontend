@@ -92,28 +92,30 @@ describe('aucun HTML brut dans la page', () => {
 })
 
 describe('les écritures de HTML brut qui passent encore (à fermer)', () => {
-  // En échec attendu (it.fails) : le lint ne les refuse pas encore. Le commit qui les
-  // ferme retourne chaque it.fails en it, et choisit la règle ; ces cas vérifient
-  // seulement qu'une règle refuse, et que ce n'est pas une erreur d'analyse.
-  it.fails("refuse l'accès calculé el['innerHTML']", async () => {
+  // Trois écritures de HTML brut que le lint laissait passer, relevées par qa : elles sont
+  // refusées par no-restricted-syntax (RAW_HTML_SYNTAX dans eslint.config.ts).
+  it("refuse l'accès calculé el['innerHTML']", async () => {
     const code =
       "export function sonde(e: HTMLElement, t: string): void {\n  e['innerHTML'] = t\n}\n"
     const trouvees = await erreurs(code, 'src/sonde.ts')
-    expect(trouvees).not.toEqual([])
+    expect(trouvees).toContain('no-restricted-syntax')
     expect(trouvees).not.toContain('syntaxe')
+    const gabarit =
+      'export function sonde(e: HTMLElement, t: string): void {\n  e[`outerHTML`] = t\n}\n'
+    expect(await erreurs(gabarit, 'src/sonde.ts')).toContain('no-restricted-syntax')
   })
 
-  it.fails('refuse DOMParser.parseFromString en text/html', async () => {
+  it('refuse DOMParser.parseFromString en text/html', async () => {
     const code = script("new DOMParser().parseFromString('<p></p>', 'text/html')")
     const trouvees = await erreurs(code, 'src/sonde.ts')
-    expect(trouvees).not.toEqual([])
+    expect(trouvees).toContain('no-restricted-syntax')
     expect(trouvees).not.toContain('syntaxe')
   })
 
-  it.fails('refuse createContextualFragment', async () => {
+  it('refuse createContextualFragment', async () => {
     const code = script("document.createRange().createContextualFragment('<p></p>')")
     const trouvees = await erreurs(code, 'src/sonde.ts')
-    expect(trouvees).not.toEqual([])
+    expect(trouvees).toContain('no-restricted-syntax')
     expect(trouvees).not.toContain('syntaxe')
   })
 })
