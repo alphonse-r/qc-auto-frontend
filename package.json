@@ -15,8 +15,8 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:watch": "vitest",
     "test:api": "vitest run --config vitest.api.config.ts",
+    "test:watch": "vitest",
     "check": "npm run lint && npm run type-check && npm run test -- --coverage && npm run build && npm audit --omit=dev && npm audit --audit-level=high && npm audit signatures"
   },
   "dependencies": {
