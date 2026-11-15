@@ -1,0 +1,238 @@
+import { flushPromises } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+
+import App from '@/App.vue'
+import { RUNS } from '@/mocks/fixtures/runs'
+import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
+
+async function openRun(
+  path = '/controles/42',
+  access: 'admin' | 'projectManager' = 'admin',
+  options: MountAsOptions = {},
+) {
+  const mounted = await mountAs(access, App, path, options)
+  await flushPromises()
+  return mounted
+}
+
+const runReply = (body: unknown) => ({
+  fake: { overrides: { 'GET /runs/42': { status: 200, body } } },
+})
+
+describe("E4 Détail d'un contrôle", () => {
+  it("montre le fil d'Ariane, le titre et la ligne de contexte", async () => {
+    const { wrapper } = await openRun()
+    expect(wrapper.findAll('nav[aria-label="Fil d\'Ariane"] li').map((li) => li.text())).toEqual([
+      'Lots',
+      'LOT_DEMO_01',
+      'Contrôle n° 42',
+    ])
+    expect(wrapper.find('main h1').text()).toBe('Contrôle n° 42 · LOT_DEMO_01')
+    expect(wrapper.find('.subtitle').text()).toMatch(
+      /^Lot entier · 14 nov\. 2026, \d{2}:\d{2} · origine IDAH · Campagne démo$/,
+    )
+  })
+
+  it('résume les alertes, les notes fermées sans correction et la comparaison', async () => {
+    const { wrapper } = await openRun()
+    const figures = wrapper.findAll('.summary .figure').map((figure) => figure.text())
+    expect(figures[0]).toBe('7alertes')
+    expect(figures[1]).toBe('⚠ 1note fermée sans correction')
+    expect(wrapper.find('.comparison').text()).toContain('↓ 8')
+    expect(wrapper.find('.comparison a').attributes('href')).toBe('/controles/37')
+    expect(wrapper.find('.comparison .summary').text()).toBe(
+      '12 signalement(s) au passage précédent : 8 corrigé(s), 4 persistant(s), 3 nouveau(x)',
+    )
+    expect(wrapper.find('.scope-line').text()).toBe('5 vidéos · 120 objets · 1 840 images-clés')
+    expect(wrapper.find('main a[href="/controles/42/alertes"]').text()).toBe('Voir les 7 alertes')
+  })
+
+  it("range les règles : par nombre d'alertes, puis les écartées, avec leur motif", async () => {
+    const { wrapper } = await openRun()
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows[0]!.text()).toContain('TRK_KEYFRAME_SPACING')
+    const last = rows[5]!
+    expect(last.text()).toContain('TRK_ABANDONED')
+    expect(last.text()).toContain('Écartée : information absente')
+    expect(last.text()).toContain('Information absente du lot')
+    expect(last.findAll('td')[2]!.text()).toBe('–')
+  })
+
+  it("affiche descriptions, gravité (même inconnue) et destinataire, et mène aux alertes d'une règle", async () => {
+    const { wrapper } = await openRun()
+    const keyframes = wrapper.findAll('tbody tr')[0]!
+    expect(keyframes.find('.description').text()).toBe(
+      "Vérifie l'écart entre deux images-clés d'un même objet.",
+    )
+    expect(keyframes.find('a').attributes('href')).toBe(
+      '/controles/42/alertes?regle=TRK_KEYFRAME_SPACING',
+    )
+    expect(wrapper.text()).toContain('URGENT')
+    expect(wrapper.text()).toContain('Project manager')
+  })
+
+  it("liste les vidéos, mène aux alertes de chacune, et montre l'identifiant sans nom", async () => {
+    const { wrapper } = await openRun()
+    const videos = wrapper.findAll('section')[2]!
+    expect(videos.find('h2').text()).toBe('Vidéos (5)')
+    const cells = videos.findAll('tbody tr').map((row) => row.find('td').text())
+    expect(cells[0]).toBe('video_demo_001.mp4')
+    expect(cells[4]).toBe('0190a0b1-0000-7000-8000-000000000005')
+    expect(videos.find('tbody a').attributes('href')).toBe(
+      '/controles/42/alertes?video=0190a0b1-0000-7000-8000-000000000001',
+    )
+    expect(videos.findAll('tbody tr')[3]!.find('a').exists()).toBe(false)
+  })
+
+  it("met en tête une règle en échec, et dit quand la comparaison n'est pas encore fournie", async () => {
+    const { wrapper } = await openRun('/controles/37')
+    expect(wrapper.findAll('tbody tr')[0]!.text()).toContain('En échec')
+    expect(wrapper.text()).toContain('Comparaison visible au lancement du contrôle uniquement.')
+    expect(wrapper.text()).toContain('Voir les 12 alertes')
+  })
+
+  it("dit le premier contrôle et l'absence d'alerte, sans faire croire à un lot parfait", async () => {
+    const { wrapper } = await openRun('/controles/50')
+    expect(wrapper.text()).toContain('Premier contrôle de ce lot : pas de comparaison.')
+    expect(wrapper.text()).toContain(
+      "Aucune alerte sur ce contrôle. Toutes les règles exécutées n'ont rien trouvé.",
+    )
+    const nothing = await openRun(
+      '/controles/42',
+      'admin',
+      runReply({
+        ...RUNS[42],
+        violations: 0,
+        rules: RUNS[42]!.rules.map((rule) => ({
+          ...rule,
+          status: 'SKIPPED_NOT_APPLICABLE',
+          violations: 0,
+        })),
+      }),
+    )
+    expect(nothing.wrapper.text()).toContain("Ce contrôle n'a rien vérifié")
+  })
+
+  it("pour un contrôle d'une vidéo, nomme la vidéo visée", async () => {
+    const { wrapper } = await openRun('/controles/43')
+    expect(wrapper.find('.subtitle').text()).toMatch(/^Une vidéo/)
+    expect(wrapper.text()).toContain('Vidéo visée')
+    expect(wrapper.text()).toContain('video_demo_001.mp4')
+    const first = await openRun(
+      '/controles/42',
+      'admin',
+      runReply({ ...RUNS[43], run_id: 42, comparison: null }),
+    )
+    expect(first.wrapper.text()).toContain('Premier contrôle de cette vidéo : pas de comparaison.')
+  })
+
+  it('affiche le périmètre et les avertissements quand ils existent, comme du texte', async () => {
+    const { wrapper } = await openRun(
+      '/controles/42',
+      'admin',
+      runReply({
+        ...RUNS[42],
+        scope: {
+          entries_total: 22,
+          entries_controlled: 5,
+          entries_by_stage: { review: 5, annotate: 17 },
+        },
+        warnings: ['<img src=x onerror=alert(1)> 17 entrée(s) écartée(s)'],
+      }),
+    )
+    expect(wrapper.find('.scope-line').text()).toBe(
+      'Périmètre : 5 vidéos contrôlées sur 22 (review 5 · annotate 17) · 120 objets · 1 840 images-clés.',
+    )
+    expect(wrapper.find('.warnings').text()).toContain('<img src=x onerror=alert(1)>')
+    expect(wrapper.find('.warnings img').exists()).toBe(false)
+  })
+
+  it("compte les alertes par le journal quand le total n'est pas encore fourni", async () => {
+    const { violations, ...withoutTotal } = RUNS[42]!
+    const { wrapper } = await openRun('/controles/42', 'admin', runReply(withoutTotal))
+    expect(violations).toBe(7)
+    expect(wrapper.find('.summary .figure').text()).toBe('7alertes')
+  })
+
+  it('dit quand le contrôle est introuvable ou refusé', async () => {
+    const missing = await openRun('/controles/9999')
+    expect(missing.wrapper.find('main h1').text()).toBe('Contrôle n° 9999')
+    expect(missing.wrapper.text()).toContain("Ce contrôle n'existe pas ou n'existe plus.")
+    expect(missing.wrapper.find('main a[href="/lots"]').text()).toBe('Retour aux lots')
+    const forbidden = await openRun('/controles/42', 'projectManager', {
+      fake: { overrides: { 'GET /runs/42': { status: 403 } } },
+    })
+    expect(forbidden.wrapper.text()).toContain("Vous n'avez pas accès à ce contrôle.")
+  })
+
+  it('propose « Réessayer » quand le service est indisponible, zone par zone', async () => {
+    const run = await openRun('/controles/42', 'admin', {
+      fake: { overrides: { 'GET /runs/42': { status: 503 } } },
+    })
+    expect(run.wrapper.find('[role="alert"] button').text()).toBe('Réessayer')
+    const videos = await openRun('/controles/42', 'admin', {
+      fake: { overrides: { 'GET /runs/42/entries': { status: 503 } } },
+    })
+    expect(videos.wrapper.findAll('section')[2]!.find('[role="alert"]').exists()).toBe(true)
+    const rules = await openRun('/controles/42', 'admin', {
+      fake: { overrides: { 'GET /rules': { status: 503 } } },
+    })
+    expect(rules.wrapper.findAll('section')[1]!.find('[role="alert"]').exists()).toBe(true)
+  })
+
+  it('charge la page suivante des vidéos sans recharger le reste', async () => {
+    const entries = Array.from({ length: 50 }, (_, i) => ({
+      entry_id: `demo_${i}`,
+      media: i === 0 ? null : `video_demo_${i}.mp4`,
+      violations: i === 0 ? 2 : 0,
+    }))
+    const { wrapper, router } = await openRun('/controles/42', 'admin', {
+      fake: {
+        delayMs: 150,
+        overrides: {
+          'GET /runs/42/entries': {
+            status: 200,
+            body: { run_id: 42, total: 80, limit: 50, offset: 0, entries },
+          },
+        },
+      },
+    })
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await flushPromises()
+    const videos = () => wrapper.findAll('section')[2]!
+    expect(videos().find('tbody a').text()).toBe('demo_0')
+    await videos().findAll('nav[aria-label="Pagination"] button')[1]!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.page).toBe('2')
+    expect(videos().text()).toContain('Chargement des vidéos…')
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await flushPromises()
+  })
+
+  it('nomme la vidéo visée par son identifiant quand son nom manque', async () => {
+    const { wrapper } = await openRun(
+      '/controles/42',
+      'admin',
+      runReply({ ...RUNS[43], run_id: 42, media: null }),
+    )
+    expect(wrapper.findAll('section')[2]!.text()).toContain('0190a0b1-0000-7000-8000-000000000001')
+  })
+
+  it("pagine les vidéos par l'adresse", async () => {
+    let seenOffset: string | null = null
+    await openRun('/controles/42?page=2', 'admin', {
+      fake: {
+        overrides: {
+          'GET /runs/42/entries': (request) => {
+            seenOffset = request.query.get('offset')
+            return {
+              status: 200,
+              body: { run_id: 42, total: 60, limit: 50, offset: 50, entries: [] },
+            }
+          },
+        },
+      },
+    })
+    expect(seenOffset).toBe('50')
+  })
+})

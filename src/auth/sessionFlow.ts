@@ -2,7 +2,7 @@ import { inject, type InjectionKey } from 'vue'
 import type { Router } from 'vue-router'
 
 import type { Api } from '@/api/endpoints'
-import { ApiError, isApiError, MESSAGES } from '@/api/errors'
+import { type ApiError, isApiError, toApiError } from '@/api/errors'
 import { landingRoute } from '@/auth/access'
 import { isSafeReturnPath } from '@/auth/returnPath'
 import { useSessionStore } from '@/auth/session'
@@ -66,9 +66,7 @@ export function createSessionFlow(api: Api, router: Router): SessionFlow {
         return null
       }
       // Service injoignable : le jeton est gardé, l'écran propose de réessayer.
-      return isApiError(caught)
-        ? caught
-        : new ApiError('unexpected', MESSAGES.unexpected, null, null)
+      return toApiError(caught)
     }
   }
 

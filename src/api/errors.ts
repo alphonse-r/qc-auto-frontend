@@ -118,3 +118,11 @@ export function errorFromResponse(status: number, body: unknown): ApiError {
 export function isApiError(value: unknown): value is ApiError {
   return value instanceof ApiError
 }
+
+/**
+ * N'importe quelle erreur attrapée, rendue en ApiError : une erreur imprévue (qui ne vient
+ * pas du client de l'API) devient « Réponse inattendue du serveur. », sans son détail.
+ */
+export function toApiError(caught: unknown): ApiError {
+  return isApiError(caught) ? caught : new ApiError('unexpected', MESSAGES.unexpected, null, null)
+}

@@ -2,8 +2,12 @@ import type { RouteRecordRaw } from 'vue-router'
 
 import { ACCESS_TYPES, landingRoute, type AccessType } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
+import LaunchRunView from '@/views/LaunchRunView.vue'
 import LoginView from '@/views/LoginView.vue'
+import LotHistoryView from '@/views/LotHistoryView.vue'
+import LotsView from '@/views/LotsView.vue'
 import PlaceholderView from '@/views/PlaceholderView.vue'
+import RunDetailView from '@/views/RunDetailView.vue'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 import NotFoundView from '@/views/states/NotFoundView.vue'
 
@@ -32,19 +36,19 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/lots',
     name: 'lots',
-    component: PlaceholderView,
+    component: LotsView,
     meta: { title: 'Lots', access: PM_AND_ADMIN, section: 'lots' },
   },
   {
     path: '/lots/:dataset',
     name: 'lot',
-    component: PlaceholderView,
+    component: LotHistoryView,
     meta: { title: 'Historique du lot', access: PM_AND_ADMIN, section: 'lots' },
   },
   {
     path: '/controles/:runId(\\d+)',
     name: 'run',
-    component: PlaceholderView,
+    component: RunDetailView,
     meta: { title: 'Détail du contrôle', access: PM_AND_ADMIN, section: 'lots' },
   },
   {
@@ -63,7 +67,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/lancer',
     name: 'launch',
-    component: PlaceholderView,
+    component: LaunchRunView,
     meta: { title: 'Lancer un contrôle', access: ['admin'], section: 'launch' },
   },
   {

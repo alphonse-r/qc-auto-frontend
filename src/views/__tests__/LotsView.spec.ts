@@ -1,0 +1,184 @@
+import { flushPromises } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+
+import App from '@/App.vue'
+import type { FakeReply } from '@/mocks/transport'
+import { RECENT_LOTS_STORAGE_KEY } from '@/stores/recentLots'
+import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
+
+async function openLots(
+  access: 'admin' | 'projectManager' = 'admin',
+  path = '/lots',
+  options: MountAsOptions = {},
+) {
+  const mounted = await mountAs(access, App, path, options)
+  await flushPromises()
+  return mounted
+}
+
+const runsReply = (reply: FakeReply) => ({ fake: { overrides: { 'GET /runs': reply } } })
+
+describe('E2 Lots', () => {
+  it("liste les derniers contrôles, avec la portée, l'origine et les notes fermées sans correction", async () => {
+    const { wrapper } = await openLots()
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows).toHaveLength(4)
+    const first = rows[0]!.findAll('td').map((cell) => cell.text())
+    expect(first[0]).toBe('LOT_DEMO_01')
+    expect(first[2]).toBe('une vidéo · video_demo_001.mp4')
+    expect(first[3]).toBe('IDAH')
+    expect(first[5]).toBe('0')
+    expect(rows[1]!.findAll('td')[5]!.text()).toBe('⚠ 1')
+    expect(rows[3]!.findAll('td')[3]!.text()).toBe('Fichier .upd')
+    expect(rows[3]!.findAll('td')[5]!.text()).toBe('–')
+  })
+
+  it('mène au lot et au contrôle par de vrais liens', async () => {
+    const { wrapper } = await openLots()
+    const links = wrapper.findAll('tbody tr')[1]!.findAll('a')
+    expect(links[0]!.attributes('href')).toBe('/lots/LOT_DEMO_01')
+    expect(links[1]!.attributes('href')).toBe('/controles/42')
+    expect(links[1]!.text()).toContain('Contrôle n° 42')
+  })
+
+  it("dit l'état du service", async () => {
+    expect((await openLots()).wrapper.find('.health').text()).toBe(
+      'Service : ✓ disponible · base joignable',
+    )
+    const degraded = await openLots('admin', '/lots', {
+      fake: {
+        overrides: {
+          'GET /health': {
+            status: 200,
+            body: { status: 'degraded', database: 'absente', rules: 6 },
+          },
+        },
+      },
+    })
+    expect(degraded.wrapper.find('.health').text()).toBe('Service : ✕ base injoignable')
+    const down = await openLots('admin', '/lots', {
+      fake: { overrides: { 'GET /health': { status: 503 } } },
+    })
+    expect(down.wrapper.find('.health').text()).toBe('Service : ✕ injoignable')
+  })
+
+  it("propose « Lancer un contrôle » à l'admin seulement", async () => {
+    expect((await openLots('admin')).wrapper.find('a[href="/lancer"]').exists()).toBe(true)
+    const pm = await openLots('projectManager')
+    expect(pm.wrapper.find('main a[href="/lancer"]').exists()).toBe(false)
+  })
+
+  it('ouvre un lot par son nom, et signale un nom vide sans naviguer', async () => {
+    const { wrapper, router } = await openLots()
+    const input = wrapper.find('form.search input')
+    await wrapper.find('form.search').trigger('submit')
+    expect(wrapper.text()).toContain("Indiquez le nom d'un lot.")
+    expect(document.activeElement).toBe(input.element)
+    await input.setValue('  LOT_DEMO_02  ')
+    await wrapper.find('form.search').trigger('submit')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/lots/LOT_DEMO_02')
+  })
+
+  it("se replie sur les derniers lots consultés quand GET /runs n'existe pas encore", async () => {
+    sessionStorage.setItem(RECENT_LOTS_STORAGE_KEY, JSON.stringify(['LOT_DEMO_02', 'LOT_DEMO_01']))
+    const { wrapper } = await openLots(
+      'projectManager',
+      '/lots',
+      runsReply({ status: 404, body: { detail: 'Not Found' } }),
+    )
+    expect(wrapper.text()).toContain('Derniers lots consultés (dans cet onglet)')
+    expect(wrapper.findAll('.recent a').map((a) => a.text())).toEqual([
+      'LOT_DEMO_02',
+      'LOT_DEMO_01',
+    ])
+    expect(wrapper.find('table').exists()).toBe(false)
+  })
+
+  it('se replie aussi quand GET /runs est encore fermé à ce profil, et invite à chercher', async () => {
+    const { wrapper } = await openLots('projectManager', '/lots', runsReply({ status: 403 }))
+    expect(wrapper.text()).toContain("Saisissez le nom d'un lot pour voir ses contrôles.")
+  })
+
+  it("dit pourquoi la liste est vide, selon l'accès", async () => {
+    const empty = runsReply({ status: 200, body: { total: 0, limit: 50, offset: 0, runs: [] } })
+    expect((await openLots('admin', '/lots', empty)).wrapper.text()).toContain(
+      "Aucun contrôle n'a encore été enregistré.",
+    )
+    expect((await openLots('projectManager', '/lots', empty)).wrapper.text()).toContain(
+      "Aucun contrôle sur vos lots pour l'instant.",
+    )
+  })
+
+  it('propose « Réessayer » quand le service est indisponible', async () => {
+    const { wrapper } = await openLots(
+      'admin',
+      '/lots',
+      runsReply({ status: 503, body: { detail: 'Base de données indisponible' } }),
+    )
+    expect(wrapper.find('[role="alert"]').text()).toContain(
+      'Le service est momentanément indisponible.',
+    )
+    expect(wrapper.find('[role="alert"] button').text()).toBe('Réessayer')
+  })
+
+  it("lit la page dans l'adresse, et retire une page invalide", async () => {
+    let seenOffset: string | null = null
+    await openLots('admin', '/lots?page=3', {
+      fake: {
+        overrides: {
+          'GET /runs': (request) => {
+            seenOffset = request.query.get('offset')
+            return { status: 200, body: { total: 0, limit: 50, offset: 100, runs: [] } }
+          },
+        },
+      },
+    })
+    expect(seenOffset).toBe('100')
+    const invalid = await openLots('admin', '/lots?page=abc')
+    expect(invalid.router.currentRoute.value.fullPath).toBe('/lots')
+  })
+
+  it("revient à la première page sans paramètre dans l'adresse", async () => {
+    const runs = Array.from({ length: 20 }, (_, i) => ({
+      run_id: 200 + i,
+      dataset: 'LOT_DEMO_01',
+      campaign: null,
+      started_at: '2026-11-14T10:00:00+00:00',
+      origin: 'idah',
+      violations: 0,
+      entry_id: 'demo_court_01',
+      media: null,
+    }))
+    const { wrapper, router } = await openLots(
+      'admin',
+      '/lots?page=2',
+      runsReply({ status: 200, body: { total: 70, limit: 50, offset: 50, runs } }),
+    )
+    expect(wrapper.findAll('tbody tr')[0]!.findAll('td')[2]!.text()).toBe('une vidéo')
+    await wrapper.findAll('nav[aria-label="Pagination"] button')[0]!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.page).toBeUndefined()
+  })
+
+  it('change de page par la pagination', async () => {
+    const runs = Array.from({ length: 50 }, (_, i) => ({
+      run_id: 100 + i,
+      dataset: 'LOT_DEMO_01',
+      campaign: null,
+      started_at: '2026-11-14T10:00:00+00:00',
+      origin: 'idah',
+      violations: 0,
+      entry_id: null,
+      media: null,
+    }))
+    const { wrapper, router } = await openLots(
+      'admin',
+      '/lots',
+      runsReply({ status: 200, body: { total: 120, limit: 50, offset: 0, runs } }),
+    )
+    await wrapper.findAll('nav[aria-label="Pagination"] button')[1]!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.page).toBe('2')
+  })
+})

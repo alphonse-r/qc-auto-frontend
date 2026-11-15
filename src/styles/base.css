@@ -108,3 +108,39 @@ code,
   color: var(--color-text-muted);
   margin: 0 0 16px;
 }
+
+/* Tableaux de données (maquettes, « Tableaux ») : en-têtes de colonnes, lignes séparées. */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.data-table th {
+  text-align: left;
+  font-weight: 600;
+  border-bottom: 2px solid var(--color-border);
+  padding: 6px 8px;
+  background: var(--color-background);
+}
+
+.data-table td {
+  border-bottom: 1px solid var(--color-border-light);
+  padding: 7px 8px;
+  vertical-align: top;
+}
+
+.data-table .num {
+  text-align: right;
+}
+
+/* Un lien qui a l'apparence d'un bouton principal (« Lancer un contrôle »). */
+.action-link {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: var(--radius);
+  background: var(--color-action);
+  color: var(--color-action-contrast);
+  text-decoration: none;
+  white-space: nowrap;
+}

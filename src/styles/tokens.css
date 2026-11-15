@@ -22,6 +22,10 @@
   --color-error-background: #fdebe4;
   --color-warning-background: #fdf5f1;
 
+  /* Réussite (corrigées, contrôle enregistré) */
+  --color-success-text: #1d6b3a;
+  --color-success-background: #e6f4ea;
+
   /* En-tête */
   --color-header-background: #1c2028;
   --color-header-text: #ffffff;

@@ -59,20 +59,25 @@ describe("le démarrage de l'application", () => {
     vi.stubEnv('VITE_API_BASE_URL', 'http://127.0.0.1:8010')
     sessionStorage.setItem('qc-auto.jeton', 'jeton-de-test')
     const fetchSpy = vi.fn(async (url: string, init: RequestInit) => {
-      expect(url).toBe('http://127.0.0.1:8010/auth/me')
       expect(new Headers(init.headers).get('Authorization')).toBe('Bearer jeton-de-test')
-      return json({
-        issuer: 'qc-auto',
-        email: null,
-        name: null,
-        right: 'admin',
-        profile: 'admin',
-        expires_at: new Date(Date.now() + 3_600_000).toISOString(),
-      })
+      if (url === 'http://127.0.0.1:8010/auth/me') {
+        return json({
+          issuer: 'qc-auto',
+          email: null,
+          name: null,
+          right: 'admin',
+          profile: 'admin',
+          expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+        })
+      }
+      if (url.startsWith('http://127.0.0.1:8010/runs?')) {
+        return json({ total: 0, limit: 50, offset: 0, runs: [] })
+      }
+      return json({ status: 'ok', database: 'ok', rules: 6 })
     })
     vi.stubGlobal('fetch', fetchSpy)
     await startApp()
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(fetchSpy.mock.calls[0]![0]).toBe('http://127.0.0.1:8010/auth/me')
     expect(root.querySelector('header')?.textContent).toContain('Admin')
     expect(root.querySelector('main h1')?.textContent).toBe('Lots')
   })

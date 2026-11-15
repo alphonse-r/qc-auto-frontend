@@ -2,7 +2,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
-import { ApiError, isApiError, MESSAGES } from '@/api/errors'
+import { toApiError } from '@/api/errors'
 import { useSessionStore } from '@/auth/session'
 import { useSessionFlow } from '@/auth/sessionFlow'
 import BaseButton from '@/components/base/BaseButton.vue'
@@ -32,10 +32,6 @@ const expired = computed(() => session.expired)
 const emailField = ref<InstanceType<typeof BaseField> | null>(null)
 const passwordField = ref<InstanceType<typeof BaseField> | null>(null)
 
-function asApiError(caught: unknown): ApiError {
-  return isApiError(caught) ? caught : new ApiError('unexpected', MESSAGES.unexpected, null, null)
-}
-
 async function submit(): Promise<void> {
   failure.value = null
   emailError.value = email.value.trim() === '' ? 'Indiquez votre e-mail.' : ''
@@ -54,7 +50,7 @@ async function submit(): Promise<void> {
     await flow.login(email.value.trim(), password.value, route.query.retour)
     password.value = ''
   } catch (caught) {
-    const error = asApiError(caught)
+    const error = toApiError(caught)
     if (error.kind === 'unauthenticated') {
       failure.value = {
         message: error.detail ?? 'E-mail ou mot de passe incorrect.',
