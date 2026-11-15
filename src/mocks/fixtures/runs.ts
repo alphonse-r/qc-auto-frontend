@@ -131,7 +131,9 @@ export const RUNS: Record<number, Run> = {
     run_id: 43,
     launched_by: LAUNCHED_BY[43],
     // Un contrôle récent sans avertissement : une liste vide, pas null.
-    scope: { entries_total: 22, entries_controlled: 1, entries_by_stage: { annotate: 1 } },
+    // Le contrôle d'une vidéo : le lot chargé ne contient qu'elle, et le total est toujours
+    // la somme des vidéos par étape (contrat 0.28).
+    scope: { entries_total: 1, entries_controlled: 1, entries_by_stage: { annotate: 1 } },
     warnings: [],
     dataset: 'LOT_DEMO_01',
     campaign: 'Campagne démo',
