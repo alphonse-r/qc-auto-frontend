@@ -166,7 +166,7 @@ describe("E3 Historique d'un lot", () => {
     expect(wrapper.text()).toContain('Aucun contrôle enregistré pour « LOT/DEMO?x »')
   })
 
-  it("recharge l'historique quand on passe d'un lot à l'autre sans quitter l'écran", async () => {
+  it("charge l'historique du nouveau lot quand l'adresse passe d'un lot à l'autre", async () => {
     const { wrapper, router } = await openLot()
     await router.push('/lots/LOT_DEMO_02')
     await flushPromises()

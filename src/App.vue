@@ -92,6 +92,14 @@ async function retryStartup(): Promise<void> {
     </template>
     <AccessNotPlannedView v-else-if="contentState === 'not-planned'" />
     <AccessDeniedView v-else-if="contentState === 'denied'" :allowed="route.meta.access" />
-    <RouterView v-else />
+    <!--
+      La clé recrée l'écran quand l'objet de l'adresse change (un autre lot, un autre
+      contrôle), et le garde quand seule la requête change (un filtre, une page). C'est la
+      nouvelle page d'isNewPage. Les écrans n'ont pas de guet sur leurs paramètres : c'est
+      la clé qui recharge, sans rien garder de l'objet précédent.
+    -->
+    <RouterView v-else v-slot="{ Component, route: viewRoute }">
+      <component :is="Component" :key="viewRoute.path" />
+    </RouterView>
   </main>
 </template>

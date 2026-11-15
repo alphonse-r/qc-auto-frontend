@@ -51,7 +51,6 @@ function reloadAll(): void {
 }
 
 onMounted(reloadAll)
-watch(runId, reloadAll)
 watch(offset, () => void entries.reload())
 
 const data = computed(() => run.data.value)
