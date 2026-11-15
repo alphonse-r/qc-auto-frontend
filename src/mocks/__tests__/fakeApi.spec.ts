@@ -57,13 +57,30 @@ describe('le faux serveur, à travers le vrai client', () => {
     expect(second.total).toBe(7)
   })
 
-  it('reproduit les écarts connus : un run ou un lot inconnu répond par une liste vide', async () => {
+  it('reproduit le seul écart connu restant : un lot inconnu répond par une liste vide', async () => {
     const { api } = createTestApi('admin')
-    expect((await api.listRunViolations(9999, {}, PAGE)).violations).toEqual([])
     expect((await api.listDatasetRuns('LOT_INCONNU', { limit: 1000, offset: 0 })).runs).toEqual([])
+  })
+
+  it('répond 404 pour un run inconnu, sur son journal comme sur ses alertes (contrat 0.30)', async () => {
+    const { api } = createTestApi('admin')
     await expect(api.getRun(9999)).rejects.toMatchObject({
       kind: 'notFound',
       message: 'Run 9999 inconnu',
+    })
+    await expect(api.listRunViolations(9999, {}, PAGE)).rejects.toMatchObject({
+      kind: 'notFound',
+      message: 'Run 9999 inconnu',
+    })
+    // Témoin : un run qui existe sans alerte garde 200, une liste vide et un total de 0.
+    const empty = await api.listRunViolations(50, {}, PAGE)
+    expect([empty.violations, empty.total]).toEqual([[], 0])
+  })
+
+  it("vérifie la pagination avant l'existence du run, comme le serveur", async () => {
+    const { api } = createTestApi('admin')
+    await expect(api.listRunViolations(9999, {}, { limit: 0, offset: 0 })).rejects.toMatchObject({
+      kind: 'invalid',
     })
   })
 

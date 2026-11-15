@@ -342,6 +342,16 @@ describe("E5 Alertes d'un contrôle", () => {
     )
   })
 
+  it("pour un contrôle inconnu, n'affiche qu'un seul message, alors que trois appels répondent 404", async () => {
+    const { wrapper } = await openAlerts('/controles/9999/alertes')
+    expect(wrapper.text()).toContain("Ce contrôle n'existe pas ou n'existe plus.")
+    // Le journal, les vidéos et les alertes répondent 404 (contrat 0.30) : aucune autre
+    // erreur ne s'ajoute au message.
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Introuvable')
+    expect(wrapper.findAll('table')).toHaveLength(0)
+  })
+
   it('dit quand le contrôle est introuvable, refusé ou indisponible', async () => {
     const missing = await openAlerts('/controles/9999/alertes')
     expect(missing.wrapper.text()).toContain("Ce contrôle n'existe pas ou n'existe plus.")
