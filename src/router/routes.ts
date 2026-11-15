@@ -2,6 +2,7 @@ import type { RouteRecordRaw } from 'vue-router'
 
 import { ACCESS_TYPES, landingRoute, type AccessType } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
+import LoginView from '@/views/LoginView.vue'
 import PlaceholderView from '@/views/PlaceholderView.vue'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 import NotFoundView from '@/views/states/NotFoundView.vue'
@@ -16,7 +17,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/connexion',
     name: 'login',
-    component: PlaceholderView,
+    component: LoginView,
     meta: { title: 'Connexion', public: true },
   },
   {

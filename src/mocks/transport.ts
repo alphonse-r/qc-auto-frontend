@@ -359,11 +359,19 @@ function toResponse(reply: FakeReply): Response {
   return new Response(JSON.stringify(reply.body), { status: reply.status, headers })
 }
 
+/**
+ * La latence simulée. Sans latence (tests), aucun minuteur : la réponse arrive au tour
+ * suivant, et l'horloge simulée des tests n'a rien à faire avancer.
+ */
 function wait(delayMs: number, signal: AbortSignal | null | undefined): Promise<void> {
   return new Promise((resolve, reject) => {
     const abort = () => reject(new DOMException('Demande interrompue', 'AbortError'))
     if (signal?.aborted) {
       abort()
+      return
+    }
+    if (delayMs <= 0) {
+      resolve()
       return
     }
     const timer = setTimeout(resolve, delayMs)

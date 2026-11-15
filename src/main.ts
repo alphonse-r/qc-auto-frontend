@@ -7,6 +7,7 @@ import { ApiClient } from '@/api/client'
 import { createApi } from '@/api/endpoints'
 import { createTransport } from '@/api/transport'
 import { useSessionStore } from '@/auth/session'
+import { createSessionFlow, SESSION_FLOW_KEY } from '@/auth/sessionFlow'
 import { readToken, saveToken } from '@/auth/token'
 import { readConfig } from '@/config'
 import { createAppRouter } from '@/router'
@@ -32,18 +33,26 @@ async function start(): Promise<void> {
     transport: await createTransport(config.apiBaseUrl),
     getToken: readToken,
   })
-  provideApi(app, createApi(client))
+  const api = createApi(client)
+  provideApi(app, api)
 
   // Données fictives : `__QC_API_MOCK__` vaut false en production, ce bloc et l'import
-  // qu'il fait disparaissent alors du bundle. En attendant la connexion (F-3), la
-  // personne simulée est connectée d'office, avec le jeton fictif de son type d'accès.
-  if (__QC_API_MOCK__) {
-    const { fakeMe, fakeToken } = await import('@/mocks/session')
+  // qu'il fait disparaissent alors du bundle. Avec VITE_MOCK_ACCESS, la personne simulée
+  // est connectée d'office par son jeton fictif ; sans, l'écran de connexion s'affiche.
+  if (__QC_API_MOCK__ && config.mockAccess && readToken() === null) {
+    const { fakeToken } = await import('@/mocks/session')
     saveToken(fakeToken(config.mockAccess))
-    useSessionStore(pinia).setMe(fakeMe(config.mockAccess))
   }
 
   const router = createAppRouter()
+  const flow = createSessionFlow(api, router)
+  app.provide(SESSION_FLOW_KEY, flow)
+
+  // Un jeton gardé dans l'onglet (page rechargée) : on reprend la session par GET /auth/me.
+  useSessionStore(pinia).startupError = await flow.restore()
+  // Ensuite seulement, un 401 renvoie à la connexion (au démarrage, restore() s'en charge).
+  client.setOnUnauthenticated(() => void flow.expire())
+
   app.use(router)
   await router.isReady()
   app.mount('#app')

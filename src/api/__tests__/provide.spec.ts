@@ -8,7 +8,7 @@ import { createTransport } from '@/api/transport'
 import { createTestApi } from '../../../tests/support/api'
 
 describe("fournir l'API aux composants", () => {
-  it('useApi rend l’API fournie par provideApi', () => {
+  it("useApi rend l'API fournie par provideApi", () => {
     const { api } = createTestApi('admin')
     let received: Api | null = null
     const Child = defineComponent({

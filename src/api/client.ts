@@ -91,6 +91,14 @@ export class ApiClient {
     }
   }
 
+  /**
+   * Branche après coup ce qui se passe sur un 401 : au démarrage, le client existe avant
+   * le routeur qui renvoie à la connexion.
+   */
+  setOnUnauthenticated(handler: (() => void) | undefined): void {
+    this.options.onUnauthenticated = handler
+  }
+
   /** Vrai si l'adresse est celle de l'API : le jeton n'est jamais envoyé ailleurs. */
   isApiUrl(url: string): boolean {
     return url.startsWith(`${this.options.baseUrl}/`)

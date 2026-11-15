@@ -1,0 +1,108 @@
+import { inject, type InjectionKey } from 'vue'
+import type { Router } from 'vue-router'
+
+import type { Api } from '@/api/endpoints'
+import { ApiError, isApiError, MESSAGES } from '@/api/errors'
+import { landingRoute } from '@/auth/access'
+import { isSafeReturnPath } from '@/auth/returnPath'
+import { useSessionStore } from '@/auth/session'
+import { clearToken, readToken, saveToken } from '@/auth/token'
+
+/**
+ * Le cycle de la session : connexion, reprise au rechargement de la page, expiration,
+ * déconnexion. C'est ici que le jeton (src/auth/token.ts) et la personne connectée
+ * (src/auth/session.ts) se rejoignent, selon l'ADR 0004 :
+ *
+ * - le frontend ne décode jamais le jeton : il demande GET /auth/me ;
+ * - sur un 401, ou à `expires_at`, le jeton est effacé et la personne revient à la
+ *   connexion, puis à la page demandée ;
+ * - se déconnecter, c'est oublier le jeton, sans appel à l'API.
+ */
+export interface SessionFlow {
+  /** Au démarrage : reprend la session si un jeton est gardé. Rend l'erreur qui l'empêche. */
+  restore(): Promise<ApiError | null>
+  /** Connexion avec un compte de QC-auto. Lève une ApiError si elle échoue. */
+  login(email: string, password: string, returnPath: unknown): Promise<void>
+  /** La session a expiré ou le jeton est refusé : retour à la connexion. */
+  expire(): Promise<void>
+  /** « Se déconnecter ». */
+  signOut(): Promise<void>
+}
+
+export const SESSION_FLOW_KEY: InjectionKey<SessionFlow> = Symbol('sessionFlow')
+
+export function createSessionFlow(api: Api, router: Router): SessionFlow {
+  const session = useSessionStore()
+
+  async function expire(): Promise<void> {
+    if (session.me === null && readToken() === null) {
+      return // déjà fait : plusieurs appels peuvent recevoir un 401 en même temps
+    }
+    const current = router.currentRoute.value
+    clearToken()
+    session.endSession(true)
+    await router.push({
+      name: 'login',
+      query: current.meta.public ? {} : { retour: current.fullPath },
+    })
+  }
+
+  function open(me: Awaited<ReturnType<Api['getMe']>>): void {
+    session.startSession(me, () => void expire())
+  }
+
+  async function restore(): Promise<ApiError | null> {
+    if (readToken() === null) {
+      return null
+    }
+    try {
+      open(await api.getMe())
+      return null
+    } catch (caught) {
+      if (isApiError(caught) && caught.kind === 'unauthenticated') {
+        // Le jeton gardé n'est plus valable : la personne se reconnecte.
+        clearToken()
+        session.endSession(true)
+        return null
+      }
+      // Service injoignable : le jeton est gardé, l'écran propose de réessayer.
+      return isApiError(caught)
+        ? caught
+        : new ApiError('unexpected', MESSAGES.unexpected, null, null)
+    }
+  }
+
+  async function login(email: string, password: string, returnPath: unknown): Promise<void> {
+    const { access_token: token } = await api.login(email, password)
+    saveToken(token)
+    try {
+      open(await api.getMe())
+    } catch (caught) {
+      clearToken()
+      throw caught
+    }
+    const access = session.access
+    if (isSafeReturnPath(returnPath)) {
+      await router.push(returnPath)
+    } else {
+      await router.push(access ? landingRoute(access) : { name: 'lots' })
+    }
+  }
+
+  async function signOut(): Promise<void> {
+    clearToken()
+    session.endSession(false)
+    await router.push({ name: 'login' })
+  }
+
+  return { restore, login, expire, signOut }
+}
+
+/** Le cycle de la session, dans un composant. */
+export function useSessionFlow(): SessionFlow {
+  const flow = inject(SESSION_FLOW_KEY)
+  if (!flow) {
+    throw new Error("Le cycle de la session n'est pas fourni à l'application.")
+  }
+  return flow
+}

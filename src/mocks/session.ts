@@ -9,16 +9,16 @@
 import type { Me } from '@/api/types'
 import { ACCESS_TYPES, type AccessType } from '@/auth/access'
 
-const EXPIRES_AT = '2026-11-14T18:00:00+00:00'
+/** Durée d'une session fictive : 8 heures, comme un compte admin de QC-auto. */
+const SESSION_MS = 8 * 60 * 60 * 1000
 
-const FAKE_IDENTITIES: Record<AccessType, Me> = {
+const FAKE_IDENTITIES: Record<AccessType, Omit<Me, 'expires_at'>> = {
   operator: {
     issuer: 'idah',
     email: 'annotateur.demo@exemple.test',
     name: 'Léa Démo',
     right: 'lecteur',
     profile: 'annotateur',
-    expires_at: EXPIRES_AT,
   },
   projectManager: {
     issuer: 'idah',
@@ -26,7 +26,6 @@ const FAKE_IDENTITIES: Record<AccessType, Me> = {
     name: 'Sam Démo',
     right: 'gestionnaire',
     profile: 'project_manager',
-    expires_at: EXPIRES_AT,
   },
   admin: {
     // Comme un jeton fabriqué par tools/jeton_admin.py : ni nom ni e-mail.
@@ -35,13 +34,18 @@ const FAKE_IDENTITIES: Record<AccessType, Me> = {
     name: null,
     right: 'admin',
     profile: 'admin',
-    expires_at: EXPIRES_AT,
   },
 }
 
-/** Une copie de l'identité fictive : le test ou l'écran peut la modifier sans effet ailleurs. */
+/**
+ * Une copie de l'identité fictive, qui expire dans 8 heures à partir de maintenant : le
+ * test ou l'écran peut la modifier sans effet ailleurs.
+ */
 export function fakeMe(access: AccessType): Me {
-  return { ...FAKE_IDENTITIES[access] }
+  return {
+    ...FAKE_IDENTITIES[access],
+    expires_at: new Date(Date.now() + SESSION_MS).toISOString(),
+  }
 }
 
 /** Le jeton fictif d'un type d'accès. Ce n'est pas un vrai jeton : une simple étiquette. */

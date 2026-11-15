@@ -6,8 +6,11 @@ export interface AppConfig {
   apiBaseUrl: string
   /** Vrai si les données fictives remplacent l'API. */
   apiMock: boolean
-  /** Avec les données fictives : le type d'accès simulé. */
-  mockAccess: AccessType
+  /**
+   * Avec les données fictives : le type d'accès de la personne connectée d'office, ou null
+   * pour arriver sur l'écran de connexion (compte admin fictif).
+   */
+  mockAccess: AccessType | null
 }
 
 export type ConfigResult = { ok: true; config: AppConfig } | { ok: false; problem: string }
@@ -56,13 +59,13 @@ export function readConfig(env: ConfigEnv, apiMock: boolean): ConfigResult {
         'https complète, ou un chemin qui commence par « / ».',
     }
   }
-  const mockAccess = env.VITE_MOCK_ACCESS?.trim() || 'admin'
-  if (apiMock && !isAccessType(mockAccess)) {
+  const mockAccess = env.VITE_MOCK_ACCESS?.trim() ?? ''
+  if (apiMock && mockAccess !== '' && !isAccessType(mockAccess)) {
     return {
       ok: false,
       problem:
         "Le type d'accès simulé (variable VITE_MOCK_ACCESS) doit valoir operator, " +
-        'projectManager ou admin.',
+        'projectManager, admin, ou rester vide.',
     }
   }
   return {
@@ -70,7 +73,7 @@ export function readConfig(env: ConfigEnv, apiMock: boolean): ConfigResult {
     config: {
       apiBaseUrl: apiBaseUrl.replace(/\/+$/, ''),
       apiMock,
-      mockAccess: isAccessType(mockAccess) ? mockAccess : 'admin',
+      mockAccess: apiMock && isAccessType(mockAccess) ? mockAccess : null,
     },
   }
 }
