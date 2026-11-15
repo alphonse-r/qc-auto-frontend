@@ -10,6 +10,7 @@ import LoadingState from '@/components/common/LoadingState.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
 import { useResource } from '@/composables/useResource'
 import { campaignName, referentialLabel, thresholdRows } from '@/labels/campaign'
+import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
  * E9 Campagne, en lecture seule, pour l'admin (contrat 0.33 et 0.34). La campagne est
@@ -34,6 +35,9 @@ function reloadAll(): void {
 
 onMounted(reloadAll)
 watch(campaignId, () => void campaign.reload())
+
+/** Le serveur refuse la campagne (403). Un refus du seul catalogue garde l'écran. */
+const refused = computed(() => campaign.error.value?.kind === 'forbidden')
 
 /** Le catalogue, ou null s'il est indisponible : rien n'est alors déclaré inconnu. */
 const rules = computed(() => (catalogue.error.value ? null : (catalogue.data.value ?? null)))
@@ -60,7 +64,11 @@ const thresholds = computed(() =>
 </script>
 
 <template>
-  <BreadcrumbNav :items="[{ label: 'Campagnes', to: { name: 'campaigns' } }, { label: title }]" />
+  <!-- Refusée par le serveur, la liste des campagnes l'est aussi : pas de lien vers elle. -->
+  <BreadcrumbNav
+    v-if="!refused"
+    :items="[{ label: 'Campagnes', to: { name: 'campaigns' } }, { label: title }]"
+  />
   <h1 tabindex="-1">{{ title }}</h1>
 
   <LoadingState v-if="campaign.loading.value" label="Chargement de la campagne…" />
@@ -70,6 +78,8 @@ const thresholds = computed(() =>
       <p>Cette campagne n'existe pas ou n'existe plus.</p>
       <p><RouterLink :to="{ name: 'campaigns' }">Retour aux campagnes</RouterLink></p>
     </template>
+    <!-- 403 du serveur : « accès refusé » sous le titre (regles.md, section 7). -->
+    <AccessDeniedView v-else-if="refused" :heading="false" />
     <ErrorState
       v-else
       :message="campaign.error.value.message"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { useApi } from '@/api'
@@ -13,6 +13,7 @@ import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { campaignName } from '@/labels/campaign'
 import { formatNumber, formatRange, plural } from '@/labels/format'
+import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
  * E8 Campagnes, en lecture seule, pour l'admin (contrat 0.33). Aucun champ, aucun bouton
@@ -31,6 +32,9 @@ const campaigns = useResource((signal) =>
 onMounted(() => void campaigns.reload())
 watch(offset, () => void campaigns.reload())
 
+/** Le serveur refuse la liste (403) : la ligne de compte d'une page précédente se tait. */
+const refused = computed(() => campaigns.error.value?.kind === 'forbidden')
+
 /** « 3 campagnes » sur une page, « Campagnes 51 à 100 sur 120 » sur plusieurs. */
 function countLine(page: { total: number; limit: number; offset: number; count: number }) {
   return page.total > page.limit
@@ -48,7 +52,7 @@ function countLine(page: { total: number; limit: number; offset: number; count: 
 
   <!-- Cible du focus après un changement de page (focusPageCount) : elle reste affichée pendant le chargement. -->
   <p class="results" aria-live="polite" data-page-count tabindex="-1">
-    <template v-if="campaigns.data.value">
+    <template v-if="campaigns.data.value && !refused">
       {{
         countLine({
           total: campaigns.data.value.total,
@@ -61,6 +65,9 @@ function countLine(page: { total: number; limit: number; offset: number; count: 
   </p>
 
   <LoadingState v-if="campaigns.loading.value" label="Chargement des campagnes…" />
+
+  <!-- 403 du serveur : « accès refusé » sous le titre de l'écran (regles.md, section 7). -->
+  <AccessDeniedView v-else-if="refused" :heading="false" />
 
   <ErrorState
     v-else-if="campaigns.error.value"

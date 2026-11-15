@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import App from '@/App.vue'
 import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
+import { expectServerRefusal, FORBIDDEN_REPLY } from '../../../tests/support/refusal'
 
 async function openLaunch(path = '/lancer', options: MountAsOptions = {}) {
   const mounted = await mountAs('admin', App, path, options)
@@ -124,6 +125,23 @@ describe('E7 Lancer un contrôle', () => {
     const alert = wrapper.find('[role="alert"]')
     expect(alert.text()).toContain('Aucune campagne ne correspond à ce lot.')
     expect(alert.find('a').attributes('href')).toBe('/campagnes')
+  })
+
+  it("remplace le formulaire par « accès refusé » quand le serveur refuse l'envoi (403)", async () => {
+    const { wrapper } = await openLaunch('/lancer?lot=LOT_DEMO_01', {
+      fake: { overrides: { 'POST /runs/dataset': FORBIDDEN_REPLY } },
+    })
+    await submit(wrapper)
+    expectServerRefusal(wrapper, {
+      title: 'Lancer un contrôle',
+      access: 'Admin',
+      landing: { href: '/lots', label: 'Voir les lots' },
+    })
+    expect(wrapper.find('main form').exists()).toBe(false)
+    expect(wrapper.find('.failure').exists()).toBe(false)
+    // Annoncé comme le bloc d'échec qu'il remplace ; le focus, privé du bouton, va au titre.
+    expect(wrapper.find('[role="alert"]').text()).toContain('Cette page ne vous est pas ouverte.')
+    expect(document.activeElement).toBe(wrapper.find('main h1').element)
   })
 
   it('garde la saisie et met le focus sur le champ quand le fichier est introuvable (404)', async () => {

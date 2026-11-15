@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import App from '@/App.vue'
 import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
+import { expectServerRefusal, FORBIDDEN_REPLY } from '../../../tests/support/refusal'
 
 async function openCampaign(path = '/campagnes/3', options: MountAsOptions = {}) {
   const mounted = await mountAs('admin', App, path, options)
@@ -184,6 +185,35 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
       fake: { overrides: { 'GET /campaigns/3': { status: 503 } } },
     })
     expect(down.wrapper.find('[role="alert"] button').text()).toBe('Réessayer')
+  })
+
+  it("dit « accès refusé » sous son titre, sans fil d'Ariane, quand le serveur refuse la campagne (403)", async () => {
+    const { wrapper } = await openCampaign('/campagnes/3', {
+      fake: { overrides: { 'GET /campaigns/3': FORBIDDEN_REPLY } },
+    })
+    // Le seul lien de la zone est celui de l'écran d'arrivée : ni « Campagnes » du fil
+    // d'Ariane, refusé lui aussi, ni « Retour aux campagnes ».
+    expectServerRefusal(wrapper, {
+      title: 'Campagne n° 3',
+      access: 'Admin',
+      landing: { href: '/lots', label: 'Voir les lots' },
+    })
+    expect(wrapper.find('nav.breadcrumb').exists()).toBe(false)
+    expect(wrapper.find('table').exists()).toBe(false)
+  })
+
+  it('garde la campagne quand le serveur ne refuse que le catalogue (403)', async () => {
+    const { wrapper } = await openCampaign('/campagnes/3', {
+      fake: { overrides: { 'GET /rules': FORBIDDEN_REPLY } },
+    })
+    expect(wrapper.find('main h1').text()).toBe('Campagne démo')
+    expect(wrapper.find('nav.breadcrumb').exists()).toBe(true)
+    expect(wrapper.find('.notice').text()).toContain('Le catalogue des règles est indisponible')
+    expect(wrapper.text()).not.toContain('Cette page ne vous est pas ouverte.')
+    expect(thresholdRows(wrapper).map((row) => row[0])).toEqual([
+      'TRK_KEYFRAME_SPACING',
+      'TRK_KEYFRAME_SPACING',
+    ])
   })
 
   it("recharge la campagne quand on passe d'une campagne à l'autre sans quitter l'écran", async () => {
