@@ -44,6 +44,12 @@ export const RUNS: Record<number, Run> = {
   42: {
     run_id: 42,
     launched_by: LAUNCHED_BY[42],
+    scope: {
+      entries_total: 22,
+      entries_controlled: 5,
+      entries_by_stage: { review: 5, annotate: 17 },
+    },
+    warnings: ["17 vidéos écartées : elles ne sont pas à l'étape de relecture."],
     dataset: 'LOT_DEMO_01',
     campaign: 'Campagne démo',
     capabilities: ['MEDIA_DIMENSIONS', 'REFERENTIAL'],
@@ -124,6 +130,11 @@ export const RUNS: Record<number, Run> = {
   43: {
     run_id: 43,
     launched_by: LAUNCHED_BY[43],
+    // Un contrôle récent sans avertissement : une liste vide, pas null.
+    // Le contrôle d'une vidéo : le lot chargé ne contient qu'elle, et le total est toujours
+    // la somme des vidéos par étape (contrat 0.28).
+    scope: { entries_total: 1, entries_controlled: 1, entries_by_stage: { annotate: 1 } },
+    warnings: [],
     dataset: 'LOT_DEMO_01',
     campaign: 'Campagne démo',
     capabilities: ['MEDIA_DIMENSIONS', 'REFERENTIAL'],
@@ -165,10 +176,13 @@ export const RUNS: Record<number, Run> = {
     media: 'video_demo_001.mp4',
     notes: null,
   },
-  // Un ancien contrôle, enregistré avant les champs « à faire évoluer » : ils sont absents.
+  // Un ancien contrôle, enregistré avant les champs « à faire évoluer » : ils sont absents,
+  // et son périmètre et ses avertissements valent null, « non enregistrés » (contrat 0.27).
   37: {
     run_id: 37,
     launched_by: LAUNCHED_BY[37],
+    scope: null,
+    warnings: null,
     dataset: 'LOT_DEMO_01',
     campaign: 'Campagne démo',
     capabilities: ['MEDIA_DIMENSIONS', 'REFERENTIAL'],
@@ -211,6 +225,8 @@ export const RUNS: Record<number, Run> = {
   50: {
     run_id: 50,
     launched_by: LAUNCHED_BY[50],
+    scope: { entries_total: 1, entries_controlled: 1, entries_by_stage: { review: 1 } },
+    warnings: [],
     dataset: 'LOT_DEMO_02',
     campaign: null,
     capabilities: ['REFERENTIAL'],

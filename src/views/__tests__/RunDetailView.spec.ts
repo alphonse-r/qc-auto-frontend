@@ -2,6 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
 import App from '@/App.vue'
+import { formatNumber } from '@/labels/format'
 import { RUNS } from '@/mocks/fixtures/runs'
 import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
 
@@ -43,8 +44,28 @@ describe("E4 Détail d'un contrôle", () => {
     expect(wrapper.find('.comparison .summary').text()).toBe(
       '12 signalement(s) au passage précédent : 8 corrigé(s), 4 persistant(s), 3 nouveau(x)',
     )
-    expect(wrapper.find('.scope-line').text()).toBe('5 vidéos · 120 objets · 1 840 images-clés')
+    // Le contrôle 42 porte maintenant son périmètre (contrat 0.27).
+    expect(wrapper.find('.scope-line').text()).toBe(
+      `Périmètre : 5 vidéos contrôlées sur 22 (review 5 · annotate 17) · 120 objets · ${formatNumber(1840)} images-clés.`,
+    )
     expect(wrapper.find('main a[href="/controles/42/alertes"]').text()).toBe('Voir les 7 alertes')
+  })
+
+  it("pour un ancien contrôle, périmètre et avertissements à null : ni l'un ni l'autre, et la ligne de repli", async () => {
+    const { wrapper } = await openRun('/controles/37')
+    expect(wrapper.find('.scope-line').text()).not.toContain('Périmètre')
+    expect(wrapper.find('.scope-line').text()).toContain('118 objets')
+    expect(wrapper.find('.warnings').exists()).toBe(false)
+  })
+
+  it("une liste d'avertissements vide n'affiche pas le bloc ; une liste remplie l'affiche", async () => {
+    const empty = await openRun('/controles/43')
+    expect(empty.wrapper.find('.warnings').exists()).toBe(false)
+    expect(empty.wrapper.find('.scope-line').text()).toContain('Périmètre')
+    const filled = await openRun('/controles/42')
+    expect(filled.wrapper.find('.warnings').text()).toContain(
+      "17 vidéos écartées : elles ne sont pas à l'étape de relecture.",
+    )
   })
 
   it("range les règles : par nombre d'alertes, puis les écartées, avec leur motif", async () => {
