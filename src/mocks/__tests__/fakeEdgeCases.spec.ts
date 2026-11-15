@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { RUNS } from '@/mocks/fixtures/runs'
 import { createFakeTransport } from '@/mocks/transport'
 import { createTestApi, TEST_API_BASE_URL } from '../../../tests/support/api'
 
@@ -102,5 +103,35 @@ describe('le faux serveur, qui a lancé un contrôle', () => {
   it("n'y met jamais d'e-mail", async () => {
     const { api } = createTestApi('admin')
     expect(JSON.stringify((await api.listRuns(page)).runs)).not.toContain('@')
+  })
+})
+
+/** Les périmètres des données fictives, tels que le backend peut les rendre (contrat 0.28). */
+describe('les données fictives, cohérence des périmètres', () => {
+  const withScope = Object.values(RUNS).filter((run) => run.scope !== null)
+
+  it("portent au moins un périmètre de lot et un d'une seule vidéo, pour ne pas passer à vide", () => {
+    expect(withScope.some((run) => run.entry_id === null)).toBe(true)
+    expect(withScope.some((run) => run.entry_id !== null)).toBe(true)
+  })
+
+  it('ont un total égal à la somme par étape, et des vidéos contrôlées qui ne le dépassent pas', () => {
+    for (const run of withScope) {
+      const scope = run.scope!
+      const sum = Object.values(scope.entries_by_stage).reduce((total, count) => total + count, 0)
+      expect(scope.entries_total, `contrôle ${run.run_id}`).toBe(sum)
+      expect(scope.entries_controlled, `contrôle ${run.run_id}`).toBeLessThanOrEqual(
+        scope.entries_total,
+      )
+    }
+  })
+
+  it("annoncent « 1 sur 1 » pour le contrôle d'une seule vidéo", () => {
+    for (const run of withScope.filter((candidate) => candidate.entry_id !== null)) {
+      expect(
+        [run.scope!.entries_controlled, run.scope!.entries_total],
+        `contrôle ${run.run_id}`,
+      ).toEqual([1, 1])
+    }
   })
 })
