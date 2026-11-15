@@ -13,10 +13,18 @@
 import { fileURLToPath } from 'node:url'
 
 import { ESLint } from 'eslint'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 const racine = fileURLToPath(new URL('../', import.meta.url))
 const eslint = new ESLint({ cwd: racine })
+
+/**
+ * Le délai du démarrage d'ESLint : il couvre son démarrage à froid sous forte charge (la
+ * configuration, les analyseurs, le compilateur TypeScript, sous la couverture et pendant
+ * que les autres fichiers démarrent), jamais le temps d'un test. Le délai des tests ne
+ * bouge pas.
+ */
+const DELAI_DU_DEMARRAGE_MS = 60_000
 
 /** Les règles qu'ESLint déclenche en erreur sur ce code, écrit dans ce fichier fictif. */
 async function erreurs(code: string, fichier: string): Promise<string[]> {
@@ -24,6 +32,15 @@ async function erreurs(code: string, fichier: string): Promise<string[]> {
   const messages = resultats[0]?.messages ?? []
   return messages.filter((m) => m.severity === 2).map((m) => m.ruleId ?? 'syntaxe')
 }
+
+// Le démarrage d'ESLint, payé une fois avant les tests : sans cela, le premier test le
+// paierait dans son propre délai, et tomberait sous charge (plan
+// tests-front-demarrage-hors-delai.md). Un composant et un module chargent les deux
+// analyseurs. Une configuration qui ne se charge pas fait échouer tout le fichier.
+beforeAll(async () => {
+  await erreurs('<template>\n  <p />\n</template>\n', 'src/SondeDemarrage.vue')
+  await erreurs('export const demarrage = 1\n', 'src/sondeDemarrage.ts')
+}, DELAI_DU_DEMARRAGE_MS)
 
 function composant(gabarit: string): string {
   return [
