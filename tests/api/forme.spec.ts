@@ -1,0 +1,194 @@
+/**
+ * Test de forme contre l'API locale de l'équipe (plan docs/plans/frontend-branchement-api.md,
+ * section 5). Hors de `npm run check` et de la CI : il demande l'API lancée par
+ * infra/local/api-pour-frontend.sh, sur 127.0.0.1:8010, avec sa base qc_auto_frontend et
+ * son lot fictif. Il se lance par `npm run test:api` (voir le README).
+ *
+ * Il appelle les fonctions du client qu'utilisent les écrans, avec le vrai `fetch`, et
+ * compare chaque réponse réelle à celle du faux serveur pour la même route : mêmes champs,
+ * mêmes types (tests/support/shape.ts).
+ *
+ * Garde-fous :
+ * - il refuse de tourner ailleurs que sur http://127.0.0.1:8010 ;
+ * - le mot de passe du compte fictif est lu dans un fichier, jamais affiché, jamais
+ *   recopié dans un message d'échec ;
+ * - POST /runs/dataset et POST /runs/entry ne sont jamais appelées : elles lisent IDAH ;
+ * - les contrôles lancés ne portent que sur le lot fictif, dans la base du frontend.
+ */
+import { readFileSync } from 'node:fs'
+import { basename } from 'node:path'
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { ApiClient } from '@/api/client'
+import { createApi, type Api } from '@/api/endpoints'
+import { isApiError } from '@/api/errors'
+import { FAKE_ADMIN_EMAIL } from '@/mocks/session'
+import { createTestApi } from '../support/api'
+import { compareShape, withoutKnownGaps } from '../support/shape'
+
+/** La seule adresse permise : l'API de l'équipe sur ce poste (contrat 0.8). */
+const ALLOWED_URL = 'http://127.0.0.1:8010'
+
+const API_URL = process.env.QC_API_URL ?? ALLOWED_URL
+if (API_URL !== ALLOWED_URL) {
+  throw new Error(`Le test de forme ne tourne que contre ${ALLOWED_URL} (variable QC_API_URL).`)
+}
+
+/** Un chemin de fichier donné par une variable d'environnement, sans jamais l'afficher. */
+function requiredPath(name: string): string {
+  const value = process.env[name]
+  if (!value) {
+    throw new Error(`Variable ${name} manquante : voir « Brancher sur l'API locale » au README.`)
+  }
+  return value
+}
+
+const PASSWORD_FILE = requiredPath('QC_API_MOT_DE_PASSE_FICHIER')
+const FICTIONAL_LOT = requiredPath('QC_API_LOT_FICTIF')
+
+/**
+ * Écarts connus du contrat : des champs « à faire évoluer » que le backend n'envoie pas
+ * encore. Chacun renvoie à son repère ; un écart qui n'est pas ici fait échouer le test.
+ */
+const KNOWN_GAPS: Record<string, string[]> = {
+  // MANQUE-9 (titre et action des notes) et MANQUE-14 (paramètres des règles).
+  rules: ['$[].note_title', '$[].note_action', '$[].params'],
+  // MANQUE-8b : le périmètre et les avertissements d'un run ne sont pas encore enregistrés.
+  run: ['$.scope', '$.warnings'],
+}
+
+/** Ce que le rapport final liste : les champs reçus que les données fictives n'ont pas. */
+const extras: Record<string, string[]> = {}
+
+function expectSameShape(route: string, real: unknown, example: unknown): void {
+  const report = compareShape(real, example)
+  if (report.extra.length > 0) {
+    extras[route] = report.extra
+  }
+  expect(withoutKnownGaps(report.issues, KNOWN_GAPS[route] ?? []), route).toEqual([])
+}
+
+const fake = createTestApi('admin').api
+let token: string | null = null
+let real: Api
+let fileRunId = 0
+
+function clientWith(getToken: () => string | null): ApiClient {
+  return new ApiClient({ baseUrl: API_URL, transport: (url, init) => fetch(url, init), getToken })
+}
+
+beforeAll(async () => {
+  real = createApi(clientWith(() => token))
+  const password = readFileSync(PASSWORD_FILE, 'utf8').trim()
+  const login = await real.login(FAKE_ADMIN_EMAIL, password)
+  expectSameShape('login', login, await fake.login(FAKE_ADMIN_EMAIL, 'mot-de-passe-fictif'))
+  token = login.access_token
+})
+
+afterAll(() => {
+  // Des noms de champs seulement, jamais une valeur reçue.
+  const lines = Object.entries(extras).map(([route, fields]) => `  ${route} : ${fields.join(', ')}`)
+  process.stdout.write(
+    lines.length > 0
+      ? `\nChamps reçus que les données fictives n'ont pas :\n${lines.join('\n')}\n`
+      : '\nAucun champ reçu en plus des données fictives.\n',
+  )
+})
+
+describe("la forme des réponses de l'API locale", () => {
+  it('GET /health et GET /auth/me', async () => {
+    expectSameShape('health', await real.getHealth(), await fake.getHealth())
+    const me = await real.getMe()
+    expectSameShape('me', me, await fake.getMe())
+    expect(me.profile === null || typeof me.profile === 'string').toBe(true)
+  })
+
+  it('GET /rules', async () => {
+    const rules = await real.listRules()
+    expect(rules.length).toBeGreaterThan(0)
+    expectSameShape('rules', rules, await fake.listRules())
+  })
+
+  it('POST /runs/file et POST /runs/upload, avec le lot fictif seulement', async () => {
+    const fromFile = await real.launchFileRun(basename(FICTIONAL_LOT))
+    expect(fromFile.run_id).toBeGreaterThan(0)
+    expectSameShape('runs/file', fromFile, await fake.launchFileRun('lot_demo_01.upd'))
+    fileRunId = fromFile.run_id
+
+    const bytes = readFileSync(FICTIONAL_LOT)
+    const upload = new File([bytes], basename(FICTIONAL_LOT))
+    const fromUpload = await real.launchUploadRun(upload)
+    expectSameShape(
+      'runs/upload',
+      fromUpload,
+      await fake.launchUploadRun(new File(['fictif'], 'lot_demo_01.upd')),
+    )
+  })
+
+  it('GET /runs/{run_id}, ses vidéos et ses alertes, avec et sans filtre', async () => {
+    expect(fileRunId).toBeGreaterThan(0)
+    expectSameShape('run', await real.getRun(fileRunId), await fake.getRun(42))
+    const page = { limit: 50, offset: 0 }
+    expectSameShape(
+      'run/entries',
+      await real.listRunEntries(fileRunId, page),
+      await fake.listRunEntries(42, page),
+    )
+    const violations = await real.listRunViolations(fileRunId, {}, page)
+    expectSameShape('run/violations', violations, await fake.listRunViolations(42, {}, page))
+    // Le filtre par règle, sur la règle de la première alerte (le lot fictif en a).
+    const rule = violations.violations[0]?.rule
+    expect(rule, 'le lot fictif doit produire au moins une alerte').toBeTypeOf('string')
+    const filtered = await real.listRunViolations(fileRunId, { rule }, page)
+    expect(filtered.violations.every((violation) => violation.rule === rule)).toBe(true)
+  })
+
+  it('GET /datasets/{dataset}/runs et GET /runs, paginées', async () => {
+    const run = await real.getRun(fileRunId)
+    const history = await real.listDatasetRuns(run.dataset, { limit: 1000, offset: 0 })
+    expectSameShape(
+      'dataset/runs',
+      history,
+      await fake.listDatasetRuns('LOT_DEMO_01', { limit: 1000, offset: 0 }),
+    )
+    expect(history.total, 'total de GET /datasets/{dataset}/runs (contrat 0.16)').toBeTypeOf(
+      'number',
+    )
+    expectSameShape(
+      'runs',
+      await real.listRuns({ limit: 50, offset: 0 }),
+      await fake.listRuns({ limit: 50, offset: 0 }),
+    )
+  })
+})
+
+describe("les refus de l'API locale", () => {
+  async function kindOf(call: Promise<unknown>): Promise<{ kind: string; detail: unknown }> {
+    try {
+      await call
+    } catch (error) {
+      if (isApiError(error)) {
+        return { kind: error.kind, detail: error.detail }
+      }
+      throw error
+    }
+    return { kind: 'réussie', detail: null }
+  }
+
+  it('401 sans jeton', async () => {
+    const anonymous = createApi(clientWith(() => null))
+    expect((await kindOf(anonymous.listRules())).kind).toBe('unauthenticated')
+  })
+
+  it('404 pour un contrôle inconnu', async () => {
+    expect((await kindOf(real.getRun(999_999_999))).kind).toBe('notFound')
+  })
+
+  it("422 pour un filtre mal formé, sans jamais lire la liste d'erreurs (input)", async () => {
+    const refused = await kindOf(
+      real.listRunViolations(fileRunId, { rule: 'pas un code' }, { limit: 50, offset: 0 }),
+    )
+    expect(refused).toEqual({ kind: 'invalid', detail: null })
+  })
+})

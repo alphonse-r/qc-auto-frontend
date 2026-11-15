@@ -13,7 +13,8 @@ export default defineConfig((env) =>
         // le focus et les attributs ARIA que nos tests vérifient.
         environment: 'jsdom',
         include: ['src/**/__tests__/*.spec.ts', 'tests/**/*.spec.ts'],
-        exclude: [...configDefaults.exclude],
+        // Le test de forme contre l'API locale a sa propre configuration (vitest.api.config.ts).
+        exclude: [...configDefaults.exclude, 'tests/api/**'],
         root: fileURLToPath(new URL('./', import.meta.url)),
         // Un test qui écrit dans la console fait échouer la suite (voir tests/setup.ts).
         setupFiles: ['tests/setup.ts'],
