@@ -14,9 +14,9 @@ import { mountAs } from '../../../tests/support/mountAs'
  * L'écran doit charger le nouvel objet et ne plus rien montrer de l'ancien, même quand le
  * nouveau répond par une erreur. Un filtre, lui, garde l'écran.
  *
- * `it.fails` : le défaut est encore là, et le test doit échouer. Vitest le compte comme
- * passé tant qu'il échoue, et le rend rouge le jour où il passe. Le correctif retire la
- * marque. Les tests sans marque passent déjà.
+ * C'est la clé de l'écran rendu, dans App.vue, qui le garantit. Les sept premiers tests
+ * échouaient avant elle (commit 3f64602, marqués `it.fails`). Les trois derniers passaient
+ * déjà, et gardent ce que la clé ne doit pas casser.
  */
 
 async function open(path: string, fake?: FakeTransportOptions, access: AccessType = 'admin') {
@@ -43,7 +43,7 @@ function held() {
 }
 
 describe("Un autre objet dans l'adresse, sans quitter l'écran", () => {
-  it.fails("E5 : montre le lot et les alertes du nouveau contrôle, rien de l'ancien", async () => {
+  it("E5 : montre le lot et les alertes du nouveau contrôle, rien de l'ancien", async () => {
     const { wrapper, router } = await open('/controles/42/alertes')
     expect(wrapper.find('.subtitle').text()).toContain('LOT_DEMO_01')
     expect(wrapper.findAll('tbody tr').length).toBeGreaterThan(0)
@@ -56,48 +56,39 @@ describe("Un autre objet dans l'adresse, sans quitter l'écran", () => {
   })
 
   for (const status of [503, 404, 403]) {
-    it.fails(
-      `E4 : devant un contrôle qui répond ${status}, ne garde ni le lot ni le fil d'Ariane du précédent`,
-      async () => {
-        const { wrapper, router } = await open('/controles/42', {
-          overrides: { 'GET /runs/50': { status, body: { detail: 'Run 50 inconnu' } } },
-        })
-        expect(wrapper.find('main h1').text()).toBe('Contrôle n° 42 · LOT_DEMO_01')
-        await go(router, '/controles/50')
-        expect(wrapper.find('main h1').text()).toBe('Contrôle n° 50')
-        expect(wrapper.find('nav.breadcrumb').exists()).toBe(false)
-        expect(wrapper.text()).not.toContain('LOT_DEMO_01')
-      },
-    )
+    it(`E4 : devant un contrôle qui répond ${status}, ne garde ni le lot ni le fil d'Ariane du précédent`, async () => {
+      const { wrapper, router } = await open('/controles/42', {
+        overrides: { 'GET /runs/50': { status, body: { detail: 'Run 50 inconnu' } } },
+      })
+      expect(wrapper.find('main h1').text()).toBe('Contrôle n° 42 · LOT_DEMO_01')
+      await go(router, '/controles/50')
+      expect(wrapper.find('main h1').text()).toBe('Contrôle n° 50')
+      expect(wrapper.find('nav.breadcrumb').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('LOT_DEMO_01')
+    })
   }
 
-  it.fails(
-    'E3 : devant un lot qui ne répond pas, ne garde pas le sous-titre du précédent',
-    async () => {
-      const { wrapper, router } = await open('/lots/LOT_DEMO_01', {
-        overrides: { 'GET /datasets/LOT_DEMO_02/runs': { status: 503 } },
-      })
-      expect(wrapper.find('.subtitle').exists()).toBe(true)
-      await go(router, '/lots/LOT_DEMO_02')
-      expect(wrapper.find('main h1').text()).toBe('LOT_DEMO_02')
-      expect(wrapper.find('.subtitle').exists()).toBe(false)
-      expect(wrapper.find('[role="alert"] button').text()).toBe('Réessayer')
-    },
-  )
+  it('E3 : devant un lot qui ne répond pas, ne garde pas le sous-titre du précédent', async () => {
+    const { wrapper, router } = await open('/lots/LOT_DEMO_01', {
+      overrides: { 'GET /datasets/LOT_DEMO_02/runs': { status: 503 } },
+    })
+    expect(wrapper.find('.subtitle').exists()).toBe(true)
+    await go(router, '/lots/LOT_DEMO_02')
+    expect(wrapper.find('main h1').text()).toBe('LOT_DEMO_02')
+    expect(wrapper.find('.subtitle').exists()).toBe(false)
+    expect(wrapper.find('[role="alert"] button').text()).toBe('Réessayer')
+  })
 
   for (const status of [503, 403]) {
-    it.fails(
-      `E9 : devant une campagne qui répond ${status}, ne garde pas le nom de la précédente`,
-      async () => {
-        const { wrapper, router } = await open('/campagnes/3', {
-          overrides: { 'GET /campaigns/9': { status } },
-        })
-        expect(wrapper.find('main h1').text()).toBe('Campagne démo')
-        await go(router, '/campagnes/9')
-        expect(wrapper.find('main h1').text()).toBe('Campagne n° 9')
-        expect(wrapper.text()).not.toContain('Campagne démo')
-      },
-    )
+    it(`E9 : devant une campagne qui répond ${status}, ne garde pas le nom de la précédente`, async () => {
+      const { wrapper, router } = await open('/campagnes/3', {
+        overrides: { 'GET /campaigns/9': { status } },
+      })
+      expect(wrapper.find('main h1').text()).toBe('Campagne démo')
+      await go(router, '/campagnes/9')
+      expect(wrapper.find('main h1').text()).toBe('Campagne n° 9')
+      expect(wrapper.text()).not.toContain('Campagne démo')
+    })
   }
 
   it('donne le focus au titre du nouvel objet', async () => {
