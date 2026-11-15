@@ -9,7 +9,7 @@ import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
 import { useResource } from '@/composables/useResource'
-import { referentialLabel, thresholdRows } from '@/labels/campaign'
+import { campaignName, referentialLabel, thresholdRows } from '@/labels/campaign'
 
 /**
  * E9 Campagne, en lecture seule, pour l'admin (contrat 0.33 et 0.34). La campagne est
@@ -45,6 +45,11 @@ const disabledRules = computed(() =>
   }),
 )
 
+/** Le titre : le nom, un repli s'il est vide, ou le numéro tant que la campagne charge. */
+const title = computed(() =>
+  campaign.data.value ? campaignName(campaign.data.value) : `Campagne n° ${campaignId.value}`,
+)
+
 const referential = computed(() =>
   referentialLabel(campaign.data.value?.referential_status ?? 'none'),
 )
@@ -55,13 +60,8 @@ const thresholds = computed(() =>
 </script>
 
 <template>
-  <BreadcrumbNav
-    :items="[
-      { label: 'Campagnes', to: { name: 'campaigns' } },
-      { label: campaign.data.value?.name ?? `Campagne n° ${campaignId}` },
-    ]"
-  />
-  <h1 tabindex="-1">{{ campaign.data.value?.name ?? `Campagne n° ${campaignId}` }}</h1>
+  <BreadcrumbNav :items="[{ label: 'Campagnes', to: { name: 'campaigns' } }, { label: title }]" />
+  <h1 tabindex="-1">{{ title }}</h1>
 
   <LoadingState v-if="campaign.loading.value" label="Chargement de la campagne…" />
 

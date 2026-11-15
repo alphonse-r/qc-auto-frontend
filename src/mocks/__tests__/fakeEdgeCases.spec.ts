@@ -177,6 +177,8 @@ describe('le faux serveur, campagnes', () => {
 
   it("les liste triées par nom, avec les comptes du serveur, pour l'admin seulement", async () => {
     const list = await createTestApi('admin').api.listCampaigns(page)
+    // Triées par nom, et non par id (3, 9, 7) : l'ordre des id diffère de celui des noms.
+    expect(list.campaigns.map((c) => c.id)).toEqual([3, 9, 7])
     expect(list.campaigns.map((c) => [c.name, c.disabled_rules_count, c.thresholds_count])).toEqual(
       [
         ['Campagne démo', 1, 2],

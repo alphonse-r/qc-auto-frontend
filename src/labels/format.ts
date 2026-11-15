@@ -40,13 +40,12 @@ export function formatRange(offset: number, count: number, total: number | null)
 
 /**
  * Un nombre de configuration (un seuil, sa valeur par défaut), sans arrondi : l'admin lit
- * ce que le moteur lira. Autant de chiffres significatifs que l'écriture la plus courte du
- * nombre en a : « 0,12345 », « 1 284 », et « 0,000000001 » pour 1e-9 (jamais « 0 »).
+ * ce que le moteur lira. Intl part de l'écriture la plus courte du nombre ; 21 chiffres
+ * significatifs, le maximum, n'en coupent aucun : « 0,12345 », « 1 284 », « 0,1 », et
+ * « 0,000000001 » pour 1e-9 (jamais « 0 »). Mesuré par architect sur dix valeurs.
  */
+const SETTING_FORMAT = new Intl.NumberFormat('fr-FR', { maximumSignificantDigits: 21 })
+
 export function formatSetting(value: number): string {
-  const mantissa = String(Math.abs(value)).toLowerCase().split('e')[0]!
-  const digits = mantissa.replace('.', '').replace(/^0+/, '').replace(/0+$/, '').length
-  return new Intl.NumberFormat('fr-FR', {
-    maximumSignificantDigits: Math.min(21, Math.max(1, digits)),
-  }).format(value)
+  return SETTING_FORMAT.format(value)
 }

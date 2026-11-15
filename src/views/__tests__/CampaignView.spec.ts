@@ -55,7 +55,7 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
   })
 
   it("dit quand il n'y a ni motif, ni référentiel, ni règle désactivée, ni seuil", async () => {
-    const { wrapper } = await openCampaign('/campagnes/5')
+    const { wrapper } = await openCampaign('/campagnes/9')
     const context = wrapper.find('.context').text()
     expect(context).toContain("Aucun motif : la campagne n'est jamais déduite d'un nom de lot")
     expect(context).toContain('aucun référentiel de secours')
@@ -187,7 +187,7 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
   it("recharge la campagne quand on passe d'une campagne à l'autre sans quitter l'écran", async () => {
     const { wrapper, router } = await openCampaign('/campagnes/3')
     expect(wrapper.find('main h1').text()).toBe('Campagne démo')
-    await router.push('/campagnes/5')
+    await router.push('/campagnes/9')
     await flushPromises()
     expect(wrapper.find('main h1').text()).toBe('Campagne essai')
   })
@@ -197,7 +197,7 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
     expect(declared.wrapper.find('.context').text()).toContain('référentiel de secours déclaré')
     expect(declared.wrapper.find('.warning-block').exists()).toBe(false)
 
-    const none = await openCampaign('/campagnes/5')
+    const none = await openCampaign('/campagnes/9')
     expect(none.wrapper.find('.context').text()).toContain('aucun référentiel de secours')
 
     // Illisible : le moteur ne contrôle pas les lots de la campagne ; dit en toutes lettres.
@@ -209,13 +209,13 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
   })
 
   it('affiche telle quelle une valeur inconnue du référentiel', async () => {
-    const { wrapper } = await openCampaign('/campagnes/5', {
+    const { wrapper } = await openCampaign('/campagnes/9', {
       fake: {
         overrides: {
-          'GET /campaigns/5': {
+          'GET /campaigns/9': {
             status: 200,
             body: {
-              id: 5,
+              id: 9,
               name: 'Campagne essai',
               dataset_pattern: null,
               created_at: '2026-11-05T14:30:00Z',
@@ -228,6 +228,31 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
       },
     })
     expect(wrapper.find('.context').text()).toContain('référentiel de secours : inconnu_demo')
+  })
+
+  it('titre « Campagne n° 3 (sans nom) » une campagne dont le nom est vide', async () => {
+    const { wrapper } = await openCampaign('/campagnes/3', {
+      fake: {
+        overrides: {
+          'GET /campaigns/3': {
+            status: 200,
+            body: {
+              id: 3,
+              name: '  ',
+              dataset_pattern: null,
+              created_at: '2026-11-01T08:00:00Z',
+              referential_status: 'none',
+              disabled_rules: [],
+              thresholds: {},
+            },
+          },
+        },
+      },
+    })
+    expect(wrapper.find('main h1').text()).toBe('Campagne n° 3 (sans nom)')
+    expect(wrapper.find('nav[aria-label="Fil d\'Ariane"]').text()).toContain(
+      'Campagne n° 3 (sans nom)',
+    )
   })
 
   it('ne propose aucun champ ni aucun bouton', async () => {

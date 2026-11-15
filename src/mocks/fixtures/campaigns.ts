@@ -18,7 +18,9 @@ export const CAMPAIGNS: CampaignDetail[] = [
     thresholds: { TRK_KEYFRAME_SPACING: { spacing: 5, factor: 2 } },
   },
   {
-    id: 5,
+    // Un id plus grand que celui de la « Campagne mal remplie » (7), alors que son nom
+    // vient avant : l'ordre par nom diffère de l'ordre par id, et le tri se voit.
+    id: 9,
     name: 'Campagne essai',
     dataset_pattern: null,
     created_at: '2026-11-05T14:30:00Z',

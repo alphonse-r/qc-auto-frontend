@@ -37,6 +37,13 @@ describe("E8 Campagnes, en lecture seule pour l'admin", () => {
       ['Campagne mal remplie', 'LOT\\_ESSAI\\_%', '2', '5'],
     ])
     expect(wrapper.find('tbody a').attributes('href')).toBe('/campagnes/3')
+    // Triées par nom, pas par id : « Campagne essai » (id 9) vient avant « Campagne mal
+    // remplie » (id 7).
+    expect(wrapper.findAll('tbody a').map((a) => a.attributes('href'))).toEqual([
+      '/campagnes/3',
+      '/campagnes/9',
+      '/campagnes/7',
+    ])
     expect(wrapper.find('[role="region"][aria-label="Tableau des campagnes"] table').exists()).toBe(
       true,
     )
@@ -50,6 +57,25 @@ describe("E8 Campagnes, en lecture seule pour l'admin", () => {
     expect(
       wrapper.findAll('main a').every((a) => a.attributes('href')?.startsWith('/campagnes/')),
     ).toBe(true)
+  })
+
+  it("donne un nom lisible à une campagne au nom vide ou fait d'espaces", async () => {
+    const base = {
+      dataset_pattern: null,
+      created_at: '2026-11-01T08:00:00Z',
+      disabled_rules_count: 0,
+      thresholds_count: 0,
+    }
+    const { wrapper } = await openList(
+      listReply([
+        { ...base, id: 11, name: '' },
+        { ...base, id: 12, name: '   ' },
+      ]),
+    )
+    expect(wrapper.findAll('tbody a').map((a) => a.text())).toEqual([
+      'Campagne n° 11 (sans nom)',
+      'Campagne n° 12 (sans nom)',
+    ])
   })
 
   it("ne propose aucun champ ni aucun bouton d'action", async () => {

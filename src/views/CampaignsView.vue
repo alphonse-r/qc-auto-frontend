@@ -11,6 +11,7 @@ import PaginationBar from '@/components/common/PaginationBar.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
+import { campaignName } from '@/labels/campaign'
 import { formatNumber, formatRange, plural } from '@/labels/format'
 
 /**
@@ -87,7 +88,7 @@ function countLine(page: { total: number; limit: number; offset: number; count: 
             <tr v-for="campaign in campaigns.data.value.campaigns" :key="campaign.id">
               <td>
                 <RouterLink :to="{ name: 'campaign', params: { campaignId: campaign.id } }">{{
-                  campaign.name
+                  campaignName(campaign)
                 }}</RouterLink>
               </td>
               <td>

@@ -118,3 +118,12 @@ export function referentialLabel(status: string): { text: string; warning: boole
       return { text: `référentiel de secours : ${status}`, warning: false }
   }
 }
+
+/**
+ * Le nom d'une campagne, ou un repli lisible quand il est vide ou fait d'espaces : la table
+ * est remplie à la main. Sans repli, le lien de la liste n'aurait aucun texte, et la
+ * campagne serait inatteignable.
+ */
+export function campaignName(campaign: { id: number; name: string }): string {
+  return campaign.name.trim() !== '' ? campaign.name : `Campagne n° ${campaign.id} (sans nom)`
+}
