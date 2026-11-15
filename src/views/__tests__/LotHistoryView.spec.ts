@@ -75,8 +75,8 @@ describe("E3 Historique d'un lot", () => {
     expect(wrapper.find('fieldset.scope').exists()).toBe(true)
   })
 
-  it('sur un historique partiel, dit combien de contrôles il montre et ne filtre pas la portée', async () => {
-    const { wrapper } = await openLot('/lots/LOT_DEMO_01?portee=video', 'admin', {
+  it("sur un historique partiel, dit combien de contrôles il montre, ne filtre pas la portée et la retire de l'adresse", async () => {
+    const { wrapper, router } = await openLot('/lots/LOT_DEMO_01?portee=video', 'admin', {
       fake: {
         overrides: {
           'GET /datasets/LOT_DEMO_01/runs': {
@@ -87,12 +87,15 @@ describe("E3 Historique d'un lot", () => {
       },
     })
     expect(wrapper.find('fieldset.scope').exists()).toBe(false)
-    expect(wrapper.find('.notice').text()).toBe(
-      `Les 3 contrôles les plus récents sont affichés, sur ${formatNumber(1234)}. Le choix de la portée ` +
-        "n'est pas proposé : il ne porterait que sur une partie de l'historique.",
-    )
-    // La portée de l'adresse n'est pas appliquée à une liste partielle.
+    expect(wrapper.findAll('.notice p').map((p) => p.text())).toEqual([
+      `Seuls les 3 contrôles les plus récents sont affichés, sur ${formatNumber(1234)} au total.`,
+      "Le choix de la portée n'est pas proposé : il ne porterait que sur une partie de l'historique.",
+    ])
+    expect(wrapper.find('.notice').attributes('role')).toBe('status')
+    // La portée de l'adresse n'est pas appliquée à une liste partielle, et elle en est
+    // retirée : une adresse partagée ne prétend pas un filtre qui n'agit pas.
     expect(rowIds(wrapper)).toEqual(['n° 43', 'n° 42', 'n° 37'])
+    expect(router.currentRoute.value.query.portee).toBeUndefined()
     expect(wrapper.find('.subtitle').text()).toBe(
       `Campagne démo · ${formatNumber(1234)} contrôles, du plus récent au plus ancien.`,
     )

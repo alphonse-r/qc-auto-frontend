@@ -81,6 +81,14 @@ const total = computed(() => history.data.value?.total ?? runs.value.length)
 const partial = computed(() => total.value > runs.value.length)
 /** La portée appliquée : aucune sur une liste partielle, qu'elle compterait faux. */
 const appliedScope = computed<Scope>(() => (partial.value ? 'all' : scope.value))
+
+// Sur une liste partielle, une portée dans l'adresse n'agit pas : elle est retirée, pour
+// qu'une adresse partagée ne prétende pas un filtre (revue de ux-designer, F-6).
+watch([partial, () => route.query.portee], ([isPartial, inAddress]) => {
+  if (isPartial && inAddress !== undefined) {
+    scope.value = 'all'
+  }
+})
 const shown = computed(() =>
   runs.value.filter(
     (run) =>
@@ -156,11 +164,16 @@ const SCOPE_CHOICES: { value: Scope; label: string }[] = [
     </EmptyState>
 
     <template v-else>
-      <p v-if="partial" class="notice" role="status">
-        Les {{ formatNumber(runs.length) }} contrôles les plus récents sont affichés, sur
-        {{ formatNumber(total) }}. Le choix de la portée n'est pas proposé : il ne porterait que sur
-        une partie de l'historique.
-      </p>
+      <div v-if="partial" class="notice" role="status">
+        <p>
+          Seuls les {{ formatNumber(runs.length) }} contrôles les plus récents sont affichés, sur
+          {{ formatNumber(total) }} au total.
+        </p>
+        <p>
+          Le choix de la portée n'est pas proposé : il ne porterait que sur une partie de
+          l'historique.
+        </p>
+      </div>
       <fieldset v-else class="scope">
         <legend>Portée</legend>
         <label v-for="choice in SCOPE_CHOICES" :key="choice.value">
@@ -254,5 +267,9 @@ const SCOPE_CHOICES: { value: Scope; label: string }[] = [
   border-left: 4px solid var(--color-action);
   padding: 8px 12px;
   border-radius: var(--radius);
+}
+
+.notice p {
+  margin: 0;
 }
 </style>
