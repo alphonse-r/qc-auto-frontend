@@ -1,0 +1,120 @@
+/**
+ * Toutes les erreurs d'appel à l'API deviennent une ApiError, avec un message tiré d'une
+ * seule table. Le contrat (section 1, « Erreurs ») dit quoi faire, docs/ux/regles.md
+ * (section 7) dit avec quels mots.
+ *
+ * Règles :
+ * - un `detail` qui est une phrase de QC-auto s'affiche, comme du texte ;
+ * - un `detail` qui est une liste (erreurs de validation de FastAPI) n'est jamais lu : il
+ *   peut recopier la valeur envoyée (`input`) ;
+ * - le corps d'un 429 n'est pas lu : il peut venir de nginx ;
+ * - une ApiError ne contient ni l'adresse appelée, ni le corps de la requête, ni la réponse
+ *   brute, et rien n'est écrit dans la console.
+ */
+
+export type ApiErrorKind =
+  | 'network'
+  | 'timeout'
+  | 'aborted'
+  | 'unauthenticated'
+  | 'forbidden'
+  | 'notFound'
+  | 'conflict'
+  | 'tooLarge'
+  | 'invalid'
+  | 'tooManyRequests'
+  | 'upstream'
+  | 'unavailable'
+  | 'server'
+  | 'unexpected'
+
+export const MESSAGES = {
+  network: 'Impossible de joindre QC-auto. Vérifiez votre connexion.',
+  timeout: 'Le serveur met trop de temps à répondre.',
+  controlTimeout:
+    "Le contrôle a peut-être abouti côté serveur. Consultez l'historique du lot avant de relancer.",
+  aborted: 'La demande a été interrompue.',
+  unauthenticated: 'Votre session a expiré. Reconnectez-vous.',
+  forbidden: 'Accès refusé.',
+  notFound: 'Introuvable.',
+  conflict: "Cette modification n'est plus possible : la situation a changé entre-temps.",
+  tooLarge: 'Le fichier est trop volumineux.',
+  invalid: "La demande a été refusée : un paramètre n'est pas valide.",
+  tooManyRequests: 'Trop de tentatives. Réessayez dans un instant.',
+  upstream:
+    'IDAH a renvoyé une erreur. Réessayez plus tard ; le détail est dans les journaux du serveur.',
+  unavailable: 'Le service est momentanément indisponible.',
+  server: 'Une erreur est survenue côté serveur.',
+  unexpected: 'Réponse inattendue du serveur.',
+} as const
+
+export class ApiError extends Error {
+  readonly kind: ApiErrorKind
+  /** Le statut HTTP, ou null sans réponse (réseau, délai, interruption). */
+  readonly status: number | null
+  /** La phrase de QC-auto reçue dans `detail`, ou null. */
+  readonly detail: string | null
+  /** Vrai si « Réessayer » a un sens. */
+  readonly retryable: boolean
+
+  constructor(kind: ApiErrorKind, message: string, status: number | null, detail: string | null) {
+    super(message)
+    this.name = 'ApiError'
+    this.kind = kind
+    this.status = status
+    this.detail = detail
+    this.retryable = ['network', 'timeout', 'upstream', 'unavailable', 'server'].includes(kind)
+  }
+}
+
+/** Le `detail` d'une réponse d'erreur, seulement s'il est une phrase. */
+export function detailOf(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null || !('detail' in body)) {
+    return null
+  }
+  const detail = (body as { detail: unknown }).detail
+  return typeof detail === 'string' && detail.trim() !== '' ? detail : null
+}
+
+/** Une phrase fixe, suivie du `detail` s'il existe (sur sa propre ligne). */
+function withDetail(base: string, detail: string | null): string {
+  return detail ? `${base}\n${detail}` : base
+}
+
+/**
+ * L'erreur qui correspond à un statut HTTP et au corps reçu.
+ * `body` peut être n'importe quoi : il n'en est lu que `detail`, et seulement si c'est une
+ * phrase. Pour un 429, il n'est pas lu du tout.
+ */
+export function errorFromResponse(status: number, body: unknown): ApiError {
+  const detail = status === 429 ? null : detailOf(body)
+  switch (status) {
+    case 401:
+      return new ApiError('unauthenticated', MESSAGES.unauthenticated, status, detail)
+    case 403:
+      return new ApiError('forbidden', MESSAGES.forbidden, status, detail)
+    case 404:
+      return new ApiError('notFound', detail ?? MESSAGES.notFound, status, detail)
+    case 409:
+      return new ApiError('conflict', detail ?? MESSAGES.conflict, status, detail)
+    case 411:
+    case 413:
+      return new ApiError('tooLarge', withDetail(MESSAGES.tooLarge, detail), status, detail)
+    case 422:
+      return new ApiError('invalid', detail ?? MESSAGES.invalid, status, detail)
+    case 429:
+      return new ApiError('tooManyRequests', MESSAGES.tooManyRequests, status, null)
+    case 502:
+      return new ApiError('upstream', withDetail(MESSAGES.upstream, detail), status, detail)
+    case 503:
+      return new ApiError('unavailable', withDetail(MESSAGES.unavailable, detail), status, detail)
+    default:
+      return status >= 500
+        ? new ApiError('server', MESSAGES.server, status, null)
+        : new ApiError('unexpected', MESSAGES.unexpected, status, null)
+  }
+}
+
+export function isApiError(value: unknown): value is ApiError {
+  return value instanceof ApiError
+}

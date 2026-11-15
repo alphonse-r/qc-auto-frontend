@@ -119,14 +119,10 @@ export default defineConfigWithVueTs(
       'no-restricted-properties': 'off',
       // `expect(valeur, message)` : Vitest accepte un message en second argument.
       'vitest/valid-expect': ['error', { maxArgs: 2 }],
-    },
-  },
-
-  {
-    // Le garde qui interdit la console aux tests doit, lui, la surveiller.
-    name: 'app/console-guard',
-    files: ['tests/setup.ts'],
-    rules: {
+      // Un test peut déclarer plusieurs petits composants de circonstance.
+      'vue/one-component-per-file': 'off',
+      // Les tests surveillent la console (tests/setup.ts) et en vident les avertissements
+      // qu'ils provoquent exprès. Un vrai appel à la console reste attrapé à l'exécution.
       'no-console': 'off',
     },
   },

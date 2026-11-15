@@ -1,12 +1,13 @@
 /**
  * Données fictives : une identité par type d'accès, de la forme de GET /auth/me
- * (contrat 0.11, section 4). Noms inventés, e-mails en @exemple.test (domaine réservé).
+ * (contrat 0.13, section 4), et le jeton fictif qui la désigne auprès du faux backend.
+ * Noms inventés, e-mails en @exemple.test (domaine réservé).
  *
  * Tout ce dossier est chargé seulement quand les données fictives sont actives
  * (__QC_API_MOCK__), et n'existe donc pas dans un build de production.
  */
 import type { Me } from '@/api/types'
-import type { AccessType } from '@/auth/access'
+import { ACCESS_TYPES, type AccessType } from '@/auth/access'
 
 const EXPIRES_AT = '2026-11-14T18:00:00+00:00'
 
@@ -42,3 +43,19 @@ const FAKE_IDENTITIES: Record<AccessType, Me> = {
 export function fakeMe(access: AccessType): Me {
   return { ...FAKE_IDENTITIES[access] }
 }
+
+/** Le jeton fictif d'un type d'accès. Ce n'est pas un vrai jeton : une simple étiquette. */
+export function fakeToken(access: AccessType): string {
+  return `jeton-fictif-${access}`
+}
+
+/** Le type d'accès désigné par un jeton fictif, ou null pour un jeton inconnu. */
+export function accessFromFakeToken(token: string | null): AccessType | null {
+  return ACCESS_TYPES.find((access) => fakeToken(access) === token) ?? null
+}
+
+/**
+ * L'e-mail du compte admin fictif accepté par le faux POST /auth/login, avec n'importe quel
+ * mot de passe non vide. Aucun mot de passe n'est écrit dans le code, même fictif.
+ */
+export const FAKE_ADMIN_EMAIL = 'admin.demo@exemple.test'

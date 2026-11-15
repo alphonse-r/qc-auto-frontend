@@ -36,6 +36,14 @@ describe('readConfig', () => {
     })
   })
 
+  it("ignore le type d'accès simulé sans les données fictives", () => {
+    const env = { VITE_API_BASE_URL: '/api', VITE_MOCK_ACCESS: 'nimporte' }
+    expect(readConfig(env, false)).toEqual({
+      ok: true,
+      config: { apiBaseUrl: '/api', apiMock: false, mockAccess: 'admin' },
+    })
+  })
+
   it("refuse un type d'accès simulé inconnu", () => {
     const env = { VITE_API_BASE_URL: '/api', VITE_MOCK_ACCESS: 'superadmin' }
     expect(readConfig(env, true).ok).toBe(false)

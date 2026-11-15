@@ -1,0 +1,84 @@
+/**
+ * Données fictives : le catalogue des règles (GET /rules), de la forme du contrat 0.13.
+ * Les codes reprennent ceux du backend ; les textes sont inventés pour l'exemple.
+ * Une gravité inconnue (« URGENT ») vérifie qu'une valeur future s'affiche telle quelle.
+ */
+import type { Health, Rule } from '@/api/types'
+
+export const RULES = [
+  {
+    code: 'TRK_KEYFRAME_SPACING',
+    scope: 'TRACK',
+    severity: 'MEDIUM',
+    impact: 'OPÉRATEUR',
+    recipient: 'Annotateur',
+    description: "Vérifie l'écart entre deux images-clés d'un même objet.",
+    recommendation: "Ajouter des images-clés là où l'écart dépasse la consigne de la campagne.",
+    requires: [],
+    note_title: 'Images-clés trop espacées',
+    note_action: "ajouter une image-clé dans cet intervalle pour respecter l'écart demandé.",
+    params: [{ name: 'spacing', default: 5 }],
+  },
+  {
+    code: 'GEO_OUT_OF_BOUNDS',
+    scope: 'KEYFRAME',
+    severity: 'HIGH',
+    impact: 'OPÉRATEUR',
+    recipient: 'Annotateur',
+    description: "Repère une boîte qui sort du cadre de l'image.",
+    recommendation: "Ramener la boîte dans le cadre de l'image.",
+    requires: ['MEDIA_DIMENSIONS'],
+    note_title: "Boîte hors de l'image",
+    note_action: "ramener la boîte dans le cadre de l'image.",
+  },
+  {
+    code: 'TRK_ABANDONED',
+    scope: 'TRACK',
+    severity: 'LOW',
+    impact: 'OPÉRATEUR',
+    recipient: 'Annotateur',
+    description: "Repère un objet suivi qui s'arrête avant la fin de sa présence à l'écran.",
+    recommendation: "Prolonger l'objet jusqu'à sa dernière image visible.",
+    requires: ['TRACK_END'],
+    note_title: 'Objet abandonné',
+    note_action: "prolonger l'objet jusqu'à sa dernière image visible.",
+  },
+  {
+    code: 'GRP_LABEL_CONFLICT',
+    scope: 'GROUP',
+    severity: 'URGENT',
+    impact: 'OPÉRATEUR',
+    recipient: 'Annotateur',
+    description: "Repère deux catégories incompatibles sur un même groupe d'objets.",
+    recommendation: 'Choisir une seule catégorie pour le groupe.',
+    requires: ['REFERENTIAL'],
+    note_title: 'Catégories en conflit',
+    note_action: 'choisir une seule catégorie pour le groupe.',
+  },
+  {
+    code: 'CLS_UNDEFINED_RATE',
+    scope: 'BATCH',
+    severity: 'MEDIUM',
+    impact: 'PROJET',
+    recipient: 'Superviseur',
+    description: 'Mesure la part des objets classés « indéterminé » sur tout le lot.',
+    recommendation: 'Vérifier la consigne de classification avec les annotateurs.',
+    requires: [],
+    note_title: null,
+    note_action: null,
+  },
+  {
+    code: 'STR_EXPORT_INCOHERENT',
+    scope: 'MEDIA',
+    severity: 'BLOCKING',
+    impact: 'SYSTÈME',
+    recipient: 'Développeur',
+    description: "Repère une incohérence de structure dans l'export du lot.",
+    recommendation: "Signaler le lot à l'équipe QC-auto.",
+    requires: [],
+    note_title: null,
+    note_action: null,
+  },
+] satisfies Rule[]
+
+export const HEALTH = { status: 'ok', database: 'ok', rules: RULES.length } satisfies Health

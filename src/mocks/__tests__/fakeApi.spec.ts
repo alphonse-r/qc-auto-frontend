@@ -1,0 +1,249 @@
+import { describe, expect, it } from 'vitest'
+
+import { MESSAGES } from '@/api/errors'
+import { MOCK_MARKER, MOCK_MARKER_HEADER } from '@/mocks/marker'
+import { createFakeTransport } from '@/mocks/transport'
+import { createTestApi, TEST_API_BASE_URL } from '../../../tests/support/api'
+
+const PAGE = { limit: 50, offset: 0 }
+
+/**
+ * Les données fictives passées par le vrai client : une fixture qui s'écarte du contrat
+ * casse un test ici (ou la vérification des types), pas l'écran branché plus tard.
+ */
+describe('le faux serveur, à travers le vrai client', () => {
+  it('répond à chaque route lue par les écrans, avec la forme du contrat', async () => {
+    const { api } = createTestApi('admin')
+    expect((await api.getHealth()).status).toBe('ok')
+    expect((await api.listRules()).length).toBeGreaterThan(0)
+    expect((await api.getRun(42)).dataset).toBe('LOT_DEMO_01')
+    expect((await api.listRunEntries(42, PAGE)).total).toBe(5)
+    expect((await api.listRunViolations(42, {}, PAGE)).total).toBe(7)
+    expect((await api.listDatasetRuns('LOT_DEMO_01')).runs.map((r) => r.run_id)).toEqual([
+      43, 42, 37,
+    ])
+    expect((await api.listRuns(PAGE)).runs).toHaveLength(4)
+    expect((await api.listDatasets(PAGE)).datasets).toHaveLength(2)
+    expect((await api.getMe()).right).toBe('admin')
+  })
+
+  it('numérote les images à partir de 1, et garde null pour une alerte sur tout le lot', async () => {
+    const { api } = createTestApi('admin')
+    const { violations } = await api.listRunViolations(42, {}, PAGE)
+    const frames = violations.map((v) => v.frame)
+    expect(frames).toContain(null)
+    expect(frames.filter((f) => f !== null).every((f) => f! >= 1)).toBe(true)
+  })
+
+  it('filtre par règle et par vidéo, comme le serveur', async () => {
+    const { api } = createTestApi('admin')
+    const byRule = await api.listRunViolations(42, { rule: 'TRK_KEYFRAME_SPACING' }, PAGE)
+    expect(byRule.violations.every((v) => v.rule === 'TRK_KEYFRAME_SPACING')).toBe(true)
+    expect(byRule.total).toBe(3)
+    const byEntry = await api.listRunViolations(
+      42,
+      { entry_id: '0190a0b1-0000-7000-8000-000000000002' },
+      PAGE,
+    )
+    expect(byEntry.total).toBe(1)
+  })
+
+  it('pagine avec limit et offset', async () => {
+    const { api } = createTestApi('admin')
+    const second = await api.listRunViolations(42, {}, { limit: 3, offset: 3 })
+    expect(second.violations).toHaveLength(3)
+    expect(second.total).toBe(7)
+  })
+
+  it('reproduit les écarts connus : un run ou un lot inconnu répond par une liste vide', async () => {
+    const { api } = createTestApi('admin')
+    expect((await api.listRunViolations(9999, {}, PAGE)).violations).toEqual([])
+    expect((await api.listDatasetRuns('LOT_INCONNU')).runs).toEqual([])
+    await expect(api.getRun(9999)).rejects.toMatchObject({
+      kind: 'notFound',
+      message: 'Run 9999 inconnu',
+    })
+  })
+
+  it('refuse une page hors bornes par une erreur de validation, sans afficher la valeur reçue', async () => {
+    const { api } = createTestApi('admin')
+    await expect(api.listRunViolations(42, {}, { limit: 5000, offset: 0 })).rejects.toMatchObject({
+      kind: 'invalid',
+      message: MESSAGES.invalid,
+    })
+  })
+})
+
+describe("ce que voit chaque type d'accès (simulé par le faux serveur, jamais par les écrans)", () => {
+  it('le project manager ne reçoit pas les alertes destinées au développeur', async () => {
+    const admin = await createTestApi('admin').api.listRunViolations(42, {}, PAGE)
+    const pm = await createTestApi('projectManager').api.listRunViolations(42, {}, PAGE)
+    expect(admin.violations.some((v) => v.rule === 'STR_EXPORT_INCOHERENT')).toBe(true)
+    expect(pm.violations.some((v) => v.rule === 'STR_EXPORT_INCOHERENT')).toBe(false)
+    expect(pm.total).toBe(admin.total - 1)
+  })
+
+  it("l'opérateur ne lit que ses alertes : les autres lectures lui sont refusées", async () => {
+    const { api } = createTestApi('operator')
+    expect((await api.listMyViolations('all', PAGE)).total).toBe(3)
+    expect((await api.listMyViolations('todo', PAGE)).total).toBe(2)
+    await expect(api.getRun(42)).rejects.toMatchObject({ kind: 'forbidden' })
+    await expect(api.listRunViolations(42, {}, PAGE)).rejects.toMatchObject({ kind: 'forbidden' })
+  })
+
+  it("seul l'opérateur a « mes alertes », et seul l'admin lance un contrôle", async () => {
+    await expect(createTestApi('admin').api.listMyViolations('todo', PAGE)).rejects.toMatchObject({
+      kind: 'forbidden',
+    })
+    await expect(
+      createTestApi('projectManager').api.launchFileRun('lot_demo_01.upd'),
+    ).rejects.toMatchObject({
+      kind: 'forbidden',
+    })
+    expect((await createTestApi('admin').api.launchFileRun('lot_demo_01.upd')).run_id).toBe(60)
+  })
+
+  it("sans jeton, tout est refusé sauf l'état du service et la connexion", async () => {
+    const { api } = createTestApi(null)
+    expect((await api.getHealth()).status).toBe('ok')
+    await expect(api.listRules()).rejects.toMatchObject({ kind: 'unauthenticated' })
+  })
+})
+
+describe('la connexion fictive', () => {
+  it('accepte le compte admin fictif et rend un jeton', async () => {
+    const { api } = createTestApi(null)
+    const response = await api.login('admin.demo@exemple.test', 'un mot de passe')
+    expect(response.token_type).toBe('bearer')
+    expect(response.expires_in).toBe(28800)
+  })
+
+  it('refuse le reste avec le message unique', async () => {
+    const { api } = createTestApi(null)
+    await expect(api.login('inconnu@exemple.test', 'x')).rejects.toMatchObject({
+      kind: 'unauthenticated',
+      detail: 'E-mail ou mot de passe incorrect',
+    })
+  })
+})
+
+describe('les contrôles lancés', () => {
+  it('rendent un contrôle de la forme du contrat', async () => {
+    const { api } = createTestApi('admin')
+    const result = await api.launchDatasetRun('0190a0b1-0000-7000-8000-0000000000d1')
+    expect(result.scope.entries_controlled).toBe(5)
+    expect(result.notes).toBeNull()
+  })
+
+  it('rendent le refus du serveur, affiché tel quel', async () => {
+    const { api } = createTestApi('admin')
+    await expect(api.launchDatasetRun('sans-campagne')).rejects.toMatchObject({ kind: 'invalid' })
+    await expect(api.launchFileRun('absent.upd')).rejects.toMatchObject({
+      kind: 'notFound',
+      message: 'Lot introuvable dans le dossier des lots',
+    })
+  })
+
+  it('acceptent un téléversement', async () => {
+    const { api } = createTestApi('admin')
+    const file = new File(['contenu fictif'], 'lot_demo.upd')
+    expect((await api.launchUploadRun(file)).run_id).toBe(60)
+  })
+
+  it('contrôlent une seule vidéo, et refusent un identifiant de vidéo invalide', async () => {
+    const { api } = createTestApi('admin')
+    const entry = '0190a0b1-0000-7000-8000-000000000001'
+    expect((await api.launchEntryRun('0190a0b1-0000-7000-8000-0000000000d1', entry)).entry_id).toBe(
+      entry,
+    )
+    await expect(api.launchEntryRun('lot', 'pas valide !')).rejects.toMatchObject({
+      kind: 'invalid',
+    })
+    await expect(api.launchDatasetRun('')).rejects.toMatchObject({ kind: 'invalid' })
+  })
+})
+
+describe('les refus de validation du faux serveur', () => {
+  it('refusent un décalage négatif et une connexion sans mot de passe', async () => {
+    const { api, client } = createTestApi('admin')
+    await expect(api.listRuns({ limit: 50, offset: -1 })).rejects.toMatchObject({ kind: 'invalid' })
+    await expect(
+      client.request('POST', '/auth/login', {
+        json: { email: 'admin.demo@exemple.test' },
+        login: true,
+      }),
+    ).rejects.toMatchObject({ kind: 'invalid' })
+  })
+
+  it('refusent un téléversement sans fichier', async () => {
+    const { client } = createTestApi('admin')
+    await expect(
+      client.request('POST', '/runs/upload', { form: new FormData(), control: true }),
+    ).rejects.toMatchObject({
+      kind: 'invalid',
+      message: "Le fichier envoyé n'est pas un export .upd",
+    })
+  })
+
+  it("filtrent les contrôles par lot, et respectent l'annulation", async () => {
+    const { api } = createTestApi('projectManager', { delayMs: 50 })
+    expect((await api.listRuns({ limit: 50, offset: 0 }, 'LOT_DEMO_02')).total).toBe(1)
+    const controller = new AbortController()
+    const pending = api.listRules(controller.signal)
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ kind: 'aborted' })
+  })
+
+  it('acceptent une réponse imposée calculée, et une réponse sans corps', async () => {
+    const { client } = createTestApi('admin', {
+      overrides: {
+        'GET /rules': (request) => ({ status: 200, body: [{ code: `vu-par-${request.access}` }] }),
+        'POST /vide': { status: 204 },
+      },
+    })
+    await expect(client.request('GET', '/rules')).resolves.toEqual([{ code: 'vu-par-admin' }])
+    await expect(client.request('POST', '/vide')).resolves.toBeUndefined()
+  })
+})
+
+describe('le faux transport', () => {
+  it('pose la chaîne témoin dans chaque réponse', async () => {
+    const transport = createFakeTransport({ baseUrl: TEST_API_BASE_URL })
+    const response = await transport(`${TEST_API_BASE_URL}/health`, { method: 'GET' })
+    expect(response.headers.get(MOCK_MARKER_HEADER)).toBe(MOCK_MARKER)
+  })
+
+  it("retire le chemin de l'adresse de l'API (« /api »)", async () => {
+    const transport = createFakeTransport({ baseUrl: '/api' })
+    const response = await transport('/api/health', { method: 'GET' })
+    expect(response.status).toBe(200)
+  })
+
+  it('obéit aux réponses imposées par un test', async () => {
+    const { api } = createTestApi('admin', {
+      overrides: {
+        'GET /runs/42': { status: 503, body: { detail: 'Base de données indisponible' } },
+      },
+    })
+    await expect(api.getRun(42)).rejects.toMatchObject({ kind: 'unavailable', retryable: true })
+  })
+
+  it('rend une page HTML quand on le lui demande, comme nginx', async () => {
+    const { api } = createTestApi(null, {
+      overrides: {
+        'POST /auth/login': { status: 429, rawBody: '<html>429 Too Many Requests</html>' },
+      },
+    })
+    await expect(api.login('admin.demo@exemple.test', 'x')).rejects.toMatchObject({
+      kind: 'tooManyRequests',
+      message: 'Trop de tentatives. Réessayez dans un instant.',
+    })
+  })
+
+  it('répond 404 à une route inconnue', async () => {
+    const { client } = createTestApi('admin')
+    await expect(client.request('GET', '/route/inconnue')).rejects.toMatchObject({
+      kind: 'notFound',
+    })
+  })
+})

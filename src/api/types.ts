@@ -1,15 +1,294 @@
 /**
  * Les types des réponses de l'API, transcrits de docs/api/contrat.md (dossier de travail
- * de l'équipe). Chaque type cite sa section et la version du contrat lue.
+ * de l'équipe), version 0.13. Chaque type cite sa section du contrat.
  *
- * Une valeur d'énumération inconnue (ajoutée plus tard côté backend) reste possible :
- * elle est typée `string` en plus des valeurs connues, et l'écran l'affiche telle quelle.
+ * - Une valeur d'énumération inconnue (ajoutée plus tard côté backend) reste possible :
+ *   elle est typée `string` en plus des valeurs connues, et l'écran l'affiche telle quelle.
+ * - Les champs marqués « À FAIRE ÉVOLUER » dans le contrat sont facultatifs ici : les
+ *   écrans s'affichent sans eux.
+ * - Numéros d'image (`frame`) : à partir de 1, comme dans IDAH. Le frontend n'ajoute ni
+ *   ne retire jamais 1.
  */
 
 /** Une chaîne connue, ou toute autre chaîne qu'une version future de l'API ajouterait. */
 export type OpenString<Known extends string> = Known | (string & {})
 
-/** GET /auth/me : qui est connecté, et ce qu'il peut faire (contrat 0.11, section 4). */
+/** Date ISO 8601 avec fuseau, par exemple « 2026-11-14T10:00:00+00:00 ». */
+export type IsoDate = string
+
+export type Severity = OpenString<'INFO' | 'LOW' | 'MEDIUM' | 'HIGH' | 'BLOCKING'>
+/** `Superviseur` désigne le project manager, jusqu'au renommage annoncé côté backend. */
+export type Recipient = OpenString<'Annotateur' | 'Superviseur' | 'Développeur'>
+export type RuleScope = OpenString<'KEYFRAME' | 'TRACK' | 'GROUP' | 'MEDIA' | 'BATCH'>
+export type RuleImpact = OpenString<'OPÉRATEUR' | 'SYSTÈME' | 'PROJET'>
+export type RuleStatus = OpenString<
+  'EXECUTED' | 'SKIPPED_NOT_APPLICABLE' | 'SKIPPED_GUARANTEED' | 'FAILED'
+>
+export type RunOrigin = OpenString<'cli' | 'api' | 'idah'>
+export type NoteStatus = OpenString<'open' | 'resolved' | 'deleted'>
+
+/** Une liste paginée (contrat, section 1, « Pagination »). */
+export interface Page {
+  total: number
+  limit: number
+  offset: number
+}
+
+/** GET /health (section 3). */
+export interface Health {
+  status: OpenString<'ok' | 'degraded'>
+  database: OpenString<'ok' | 'absente'>
+  /** Une information, pas une constante : le nombre de règles n'est jamais supposé. */
+  rules: number
+}
+
+/** Un paramètre réglable d'une règle (GET /rules, à faire évoluer). */
+export interface RuleParam {
+  name: string
+  /** null : la valeur est déduite du lot. */
+  default: number | null
+  unit?: string | null
+  description?: string | null
+}
+
+/** Une entrée de GET /rules (section 3). */
+export interface Rule {
+  code: string
+  scope: RuleScope
+  severity: Severity
+  impact: RuleImpact
+  recipient: Recipient
+  description: string
+  recommendation: string
+  requires: string[]
+  /** À faire évoluer : titre et action de la note de la règle, null sans note. */
+  note_title?: string | null
+  note_action?: string | null
+  /** À faire évoluer : paramètres réglables. */
+  params?: RuleParam[]
+}
+
+/** La ligne d'une règle dans le journal d'un contrôle. */
+export interface RunRule {
+  code: string
+  status: RuleStatus
+  violations: number
+  reason: string | null
+  duration_ms: number
+  /** null pour une règle sortie du catalogue depuis. */
+  severity: Severity | null
+  recipient: Recipient | null
+}
+
+/** La comparaison au contrôle précédent ; null s'il n'y en a pas. */
+export interface Comparison {
+  previous_run_id: number
+  previous: number
+  fixed: number
+  persisting: number
+  new: number
+  /** Phrase de synthèse, affichée telle quelle. */
+  summary: string
+}
+
+/** Ce qui a été contrôlé, et ce qui ne l'a pas été. */
+export interface Scope {
+  entries_total: number
+  entries_controlled: number
+  entries_by_stage: Record<string, number>
+}
+
+/** Les notes après un contrôle d'une vidéo avec le jeton d'un annotateur. */
+export interface RunNotes {
+  sent: number
+  failed: number
+  closed_without_fix: number
+  new_replies: number
+}
+
+/** Réponse 201 des quatre routes de contrôle (section 3). */
+export interface RunResult {
+  run_id: number
+  dataset: string
+  campaign: string | null
+  entry_id: string | null
+  capabilities: string[]
+  tracks: number
+  keyframes: number
+  violations: number
+  rules: (RunRule & { description: string; recommendation: string })[]
+  scope: Scope
+  warnings: string[]
+  /** null, sauf POST /runs/entry avec le jeton d'un annotateur. */
+  notes: RunNotes | null
+  comparison: Comparison | null
+}
+
+/** GET /runs/{run_id} (section 3). */
+export interface Run {
+  run_id: number
+  dataset: string
+  campaign: string | null
+  capabilities: string[]
+  tracks: number
+  keyframes: number
+  origin: RunOrigin
+  started_at: IsoDate
+  entry_id: string | null
+  rules: RunRule[]
+  /** À faire évoluer : nombre total d'alertes du run. */
+  violations?: number
+  /** À faire évoluer. */
+  comparison?: Comparison | null
+  /** À faire évoluer : nom de la vidéo visée, null pour un lot. */
+  media?: string | null
+  /** À faire évoluer : null quand aucune alerte du run n'a de note dans IDAH. */
+  notes?: { closed_without_fix: number } | null
+  /** À faire évoluer (demande une migration) : absents d'ici là. */
+  scope?: Scope
+  warnings?: string[]
+}
+
+/** Une vidéo d'un contrôle. */
+export interface RunEntry {
+  entry_id: string
+  /** null possible sur un ancien run. */
+  media: string | null
+  violations: number
+}
+
+/** GET /runs/{run_id}/entries (section 3). */
+export interface RunEntries extends Page {
+  run_id: number
+  entries: RunEntry[]
+}
+
+/** Une réponse écrite sous une note dans IDAH : du texte écrit par une personne. */
+export interface NoteReply {
+  /** E-mail : donnée personnelle, affichée seulement là où les règles d'interface le prévoient. */
+  author: string
+  written_at: IsoDate | null
+  /** Affiché comme du texte, jamais comme du HTML. */
+  text: string
+}
+
+/** La note IDAH d'une alerte ; null si aucune note n'a été déposée. */
+export interface Note {
+  id: string
+  status: NoteStatus
+  checked_at: IsoDate | null
+  closed_without_fix: boolean
+  replies: NoteReply[]
+}
+
+/** Une alerte d'un contrôle (GET /runs/{run_id}/violations). */
+export interface Violation {
+  rule: string
+  idah_name: string | null
+  track_id: string | null
+  /** À partir de 1 ; null pour une alerte sur le lot entier. */
+  frame: number | null
+  media: string | null
+  category: string | null
+  /** E-mail de l'auteur de l'annotation : donnée personnelle. */
+  annotator: string | null
+  message: string
+  /** null pour une alerte qui porte sur tout le lot. */
+  entry_id: string | null
+  note: Note | null
+}
+
+/** GET /runs/{run_id}/violations (section 3). */
+export interface RunViolations extends Page {
+  run_id: number
+  violations: Violation[]
+}
+
+/** Un contrôle dans l'historique d'un lot. */
+export interface DatasetRun {
+  run_id: number
+  started_at: IsoDate
+  origin: RunOrigin
+  violations: number
+  entry_id: string | null
+  /** À faire évoluer. */
+  media?: string | null
+  campaign?: string | null
+}
+
+/** GET /datasets/{dataset}/runs (section 3). Pagination à faire évoluer. */
+export interface DatasetRuns {
+  dataset: string
+  runs: DatasetRun[]
+  total?: number
+  limit?: number
+  offset?: number
+}
+
+/** Un contrôle de GET /runs (section 4, à créer). */
+export interface RunSummary {
+  run_id: number
+  dataset: string
+  campaign: string | null
+  started_at: IsoDate
+  origin: RunOrigin
+  violations: number
+  entry_id: string | null
+  media: string | null
+  closed_without_fix?: number
+}
+
+/** GET /runs (section 4, à créer). */
+export interface RunList extends Page {
+  runs: RunSummary[]
+}
+
+/** Une alerte de GET /me/violations (section 4, à créer) : toujours celles de l'appelant. */
+export interface MyViolation {
+  run_id: number
+  started_at: IsoDate
+  dataset: string
+  entry_id: string | null
+  media: string | null
+  rule: string
+  note_title: string | null
+  note_action: string | null
+  idah_name: string | null
+  track_id: string | null
+  frame: number | null
+  message: string
+  note: Note | null
+}
+
+/** GET /me/violations (section 4, à créer). */
+export interface MyViolations extends Page {
+  violations: MyViolation[]
+}
+
+/** Un lot accessible dans IDAH (GET /datasets, section 4, à créer). */
+export interface Dataset {
+  dataset_id: string
+  name: string
+  project_id: string
+  project: string
+}
+
+/** GET /datasets : pas de total, IDAH n'en donne pas. */
+export interface DatasetList {
+  limit: number
+  offset: number
+  datasets: Dataset[]
+}
+
+/** POST /auth/login (section 4) : noms de la norme OAuth 2 (RFC 6749, section 5.1). */
+export interface LoginResponse {
+  access_token: string
+  token_type: OpenString<'bearer'>
+  /** En secondes : 28800 pour un compte admin (8 heures). */
+  expires_in: number
+}
+
+/** GET /auth/me : qui est connecté, et ce qu'il peut faire (section 4). */
 export interface Me {
   issuer: OpenString<'qc-auto' | 'idah'>
   /** Peut valoir null, par exemple pour un jeton fabriqué par tools/jeton_admin.py. */
@@ -18,6 +297,5 @@ export interface Me {
   name: string | null
   right: OpenString<'lecteur' | 'gestionnaire' | 'admin'>
   profile: OpenString<'annotateur' | 'project_manager' | 'admin'>
-  /** Date ISO 8601 avec fuseau. */
-  expires_at: string
+  expires_at: IsoDate
 }

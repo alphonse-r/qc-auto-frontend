@@ -41,6 +41,27 @@ describe('déclaration « ouvert à qui »', () => {
   })
 })
 
+describe('les cas particuliers de la navigation', () => {
+  it("un profil sans accès prévu arrive sur les lots, où « Accès non prévu » s'affiche", async () => {
+    setActivePinia(createPinia())
+    useSessionStore().setMe({ ...fakeMe('operator'), profile: 'client' })
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/')
+    expect(router.currentRoute.value.name).toBe('lots')
+  })
+
+  it("une navigation vers l'écran déjà ouvert ne change ni le titre ni le focus", async () => {
+    setActivePinia(createPinia())
+    useSessionStore().setMe(fakeMe('admin'))
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/lots')
+    document.title = 'inchangé'
+    const failure = await router.push('/lots')
+    expect(failure).toBeDefined()
+    expect(document.title).toBe('inchangé')
+  })
+})
+
 describe('le garde de navigation', () => {
   beforeEach(() => {
     setActivePinia(createPinia())

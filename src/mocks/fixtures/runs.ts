@@ -1,0 +1,556 @@
+/**
+ * Données fictives : contrôles, vidéos et alertes, de la forme du contrat 0.13 (section 3).
+ * Lots, vidéos, objets et personnes inventés ; e-mails en @exemple.test.
+ *
+ * Cas limites que l'API produit vraiment (contrat, section 5) : `frame`, `entry_id`,
+ * `note`, `comparison`, `campaign` et `media` à null, règle écartée avec son motif, liste
+ * vide. Les réponses aux notes contiennent du HTML piégé : l'écran doit l'afficher comme
+ * du texte.
+ */
+import type {
+  DatasetList,
+  DatasetRuns,
+  MyViolation,
+  Run,
+  RunEntry,
+  RunSummary,
+  Violation,
+} from '@/api/types'
+
+const ENTRY_1 = '0190a0b1-0000-7000-8000-000000000001'
+const ENTRY_2 = '0190a0b1-0000-7000-8000-000000000002'
+const ENTRY_3 = '0190a0b1-0000-7000-8000-000000000003'
+const ENTRY_4 = '0190a0b1-0000-7000-8000-000000000004'
+const ENTRY_5 = '0190a0b1-0000-7000-8000-000000000005'
+
+/** GET /runs/{run_id}, par identifiant. */
+export const RUNS: Record<number, Run> = {
+  42: {
+    run_id: 42,
+    dataset: 'LOT_DEMO_01',
+    campaign: 'Campagne démo',
+    capabilities: ['MEDIA_DIMENSIONS', 'REFERENTIAL'],
+    tracks: 120,
+    keyframes: 1840,
+    origin: 'idah',
+    started_at: '2026-11-14T10:00:00+00:00',
+    entry_id: null,
+    rules: [
+      {
+        code: 'CLS_UNDEFINED_RATE',
+        status: 'EXECUTED',
+        violations: 1,
+        reason: null,
+        duration_ms: 1.4,
+        severity: 'MEDIUM',
+        recipient: 'Superviseur',
+      },
+      {
+        code: 'GEO_OUT_OF_BOUNDS',
+        status: 'EXECUTED',
+        violations: 1,
+        reason: null,
+        duration_ms: 2.1,
+        severity: 'HIGH',
+        recipient: 'Annotateur',
+      },
+      {
+        code: 'GRP_LABEL_CONFLICT',
+        status: 'EXECUTED',
+        violations: 1,
+        reason: null,
+        duration_ms: 3.0,
+        severity: 'URGENT',
+        recipient: 'Annotateur',
+      },
+      {
+        code: 'STR_EXPORT_INCOHERENT',
+        status: 'EXECUTED',
+        violations: 1,
+        reason: null,
+        duration_ms: 0.8,
+        severity: 'BLOCKING',
+        recipient: 'Développeur',
+      },
+      {
+        code: 'TRK_ABANDONED',
+        status: 'SKIPPED_NOT_APPLICABLE',
+        violations: 0,
+        reason: 'Information absente du lot : fin de présence des objets (TRACK_END).',
+        duration_ms: 0,
+        severity: 'LOW',
+        recipient: 'Annotateur',
+      },
+      {
+        code: 'TRK_KEYFRAME_SPACING',
+        status: 'EXECUTED',
+        violations: 3,
+        reason: null,
+        duration_ms: 3.2,
+        severity: 'MEDIUM',
+        recipient: 'Annotateur',
+      },
+    ],
+    violations: 7,
+    comparison: {
+      previous_run_id: 37,
+      previous: 12,
+      fixed: 8,
+      persisting: 4,
+      new: 3,
+      summary:
+        '12 signalement(s) au passage précédent : 8 corrigé(s), 4 persistant(s), 3 nouveau(x)',
+    },
+    media: null,
+    notes: { closed_without_fix: 1 },
+  },
+  43: {
+    run_id: 43,
+    dataset: 'LOT_DEMO_01',
+    campaign: 'Campagne démo',
+    capabilities: ['MEDIA_DIMENSIONS', 'REFERENTIAL'],
+    tracks: 18,
+    keyframes: 240,
+    origin: 'idah',
+    started_at: '2026-11-14T11:30:00+00:00',
+    entry_id: ENTRY_1,
+    rules: [
+      {
+        code: 'TRK_KEYFRAME_SPACING',
+        status: 'EXECUTED',
+        violations: 1,
+        reason: null,
+        duration_ms: 0.9,
+        severity: 'MEDIUM',
+        recipient: 'Annotateur',
+      },
+      {
+        code: 'CLS_UNDEFINED_RATE',
+        status: 'SKIPPED_GUARANTEED',
+        violations: 0,
+        reason: 'Mesure portant sur tout le lot : écartée pour une seule vidéo.',
+        duration_ms: 0,
+        severity: 'MEDIUM',
+        recipient: 'Superviseur',
+      },
+    ],
+    violations: 1,
+    comparison: {
+      previous_run_id: 42,
+      previous: 3,
+      fixed: 2,
+      persisting: 1,
+      new: 0,
+      summary:
+        'Sur cette vidéo, 3 signalement(s) au contrôle précédent : 2 corrigé(s), 1 persistant(s), 0 nouveau(x)',
+    },
+    media: 'video_demo_001.mp4',
+    notes: null,
+  },
+  // Un ancien contrôle, enregistré avant les champs « à faire évoluer » : ils sont absents.
+  37: {
+    run_id: 37,
+    dataset: 'LOT_DEMO_01',
+    campaign: 'Campagne démo',
+    capabilities: ['MEDIA_DIMENSIONS', 'REFERENTIAL'],
+    tracks: 118,
+    keyframes: 1790,
+    origin: 'idah',
+    started_at: '2026-11-13T16:00:00+00:00',
+    entry_id: null,
+    rules: [
+      {
+        code: 'TRK_KEYFRAME_SPACING',
+        status: 'EXECUTED',
+        violations: 9,
+        reason: null,
+        duration_ms: 3.0,
+        severity: 'MEDIUM',
+        recipient: 'Annotateur',
+      },
+      {
+        code: 'GEO_OUT_OF_BOUNDS',
+        status: 'FAILED',
+        violations: 0,
+        reason: 'La règle a échoué : voir les journaux du serveur.',
+        duration_ms: 0.2,
+        severity: 'HIGH',
+        recipient: 'Annotateur',
+      },
+      {
+        code: 'ANCIENNE_REGLE',
+        status: 'EXECUTED',
+        violations: 3,
+        reason: null,
+        duration_ms: 1.0,
+        severity: null,
+        recipient: null,
+      },
+    ],
+  },
+  // Un contrôle de fichier sans campagne connue et sans alerte.
+  50: {
+    run_id: 50,
+    dataset: 'LOT_DEMO_02',
+    campaign: null,
+    capabilities: ['REFERENTIAL'],
+    tracks: 40,
+    keyframes: 600,
+    origin: 'api',
+    started_at: '2026-11-12T09:15:00+00:00',
+    entry_id: null,
+    rules: [
+      {
+        code: 'TRK_KEYFRAME_SPACING',
+        status: 'EXECUTED',
+        violations: 0,
+        reason: null,
+        duration_ms: 1.1,
+        severity: 'MEDIUM',
+        recipient: 'Annotateur',
+      },
+      {
+        code: 'GEO_OUT_OF_BOUNDS',
+        status: 'SKIPPED_NOT_APPLICABLE',
+        violations: 0,
+        reason: 'Information absente du lot : dimensions des médias (MEDIA_DIMENSIONS).',
+        duration_ms: 0,
+        severity: 'HIGH',
+        recipient: 'Annotateur',
+      },
+    ],
+    violations: 0,
+    comparison: null,
+    media: null,
+    notes: null,
+  },
+}
+
+/** GET /runs/{run_id}/entries, par identifiant de contrôle. */
+export const RUN_ENTRIES: Record<number, RunEntry[]> = {
+  42: [
+    { entry_id: ENTRY_1, media: 'video_demo_001.mp4', violations: 3 },
+    { entry_id: ENTRY_2, media: 'video_demo_002.mp4', violations: 1 },
+    { entry_id: ENTRY_3, media: 'video_demo_003.mp4', violations: 1 },
+    { entry_id: ENTRY_4, media: 'video_demo_004.mp4', violations: 0 },
+    { entry_id: ENTRY_5, media: null, violations: 0 },
+  ],
+  43: [{ entry_id: ENTRY_1, media: 'video_demo_001.mp4', violations: 1 }],
+  37: [
+    { entry_id: ENTRY_1, media: 'video_demo_001.mp4', violations: 6 },
+    { entry_id: ENTRY_2, media: 'video_demo_002.mp4', violations: 3 },
+  ],
+  50: [{ entry_id: 'demo_court_01', media: 'video_demo_101.mp4', violations: 0 }],
+}
+
+/** GET /runs/{run_id}/violations, par identifiant de contrôle, triées par règle, vidéo, image. */
+export const RUN_VIOLATIONS: Record<number, Violation[]> = {
+  42: [
+    {
+      // Une alerte sur tout le lot : ni vidéo, ni image, ni objet.
+      rule: 'CLS_UNDEFINED_RATE',
+      idah_name: null,
+      track_id: null,
+      frame: null,
+      media: null,
+      category: null,
+      annotator: null,
+      message: '18 % des objets du lot sont classés « indéterminé » (seuil : 10 %).',
+      entry_id: null,
+      note: null,
+    },
+    {
+      rule: 'GEO_OUT_OF_BOUNDS',
+      idah_name: 'Vélo-9f8e7d6c5b4a',
+      track_id: 'trk-demo-0007',
+      frame: 1,
+      media: 'video_demo_002.mp4',
+      category: 'vehicule/velo',
+      annotator: 'annotateur.b@exemple.test',
+      message: "La boîte dépasse le bord droit de l'image de 12 pixels.",
+      entry_id: ENTRY_2,
+      note: {
+        id: '0190a0b1-0000-7000-8000-0000000000ab',
+        status: 'open',
+        checked_at: '2026-11-14T10:00:00+00:00',
+        closed_without_fix: false,
+        replies: [
+          {
+            author: 'annotateur.b@exemple.test',
+            written_at: '2026-11-14T09:40:00+00:00',
+            text: "<script>alert('jeton')</script>\nJe regarde demain.",
+          },
+        ],
+      },
+    },
+    {
+      rule: 'GRP_LABEL_CONFLICT',
+      idah_name: 'Piéton-1122aabbccdd',
+      track_id: 'trk-demo-0012',
+      frame: 48,
+      media: 'video_demo_003.mp4',
+      category: 'personne/pieton',
+      annotator: 'annotateur.c@exemple.test',
+      message: 'Le groupe porte à la fois « piéton » et « cycliste ».',
+      entry_id: ENTRY_3,
+      note: {
+        id: '0190a0b1-0000-7000-8000-0000000000ac',
+        status: 'deleted',
+        checked_at: '2026-11-14T10:00:00+00:00',
+        closed_without_fix: false,
+        replies: [],
+      },
+    },
+    {
+      rule: 'STR_EXPORT_INCOHERENT',
+      idah_name: null,
+      track_id: null,
+      frame: null,
+      media: 'video_demo_001.mp4',
+      category: null,
+      annotator: null,
+      message: "L'export annonce 240 images, le média en contient 238.",
+      entry_id: ENTRY_1,
+      note: null,
+    },
+    {
+      rule: 'TRK_KEYFRAME_SPACING',
+      idah_name: 'Voiture-1a2b3c4d5e6f',
+      track_id: 'trk-demo-0001',
+      frame: 17,
+      media: 'video_demo_001.mp4',
+      category: 'vehicule/voiture',
+      annotator: 'annotateur.demo@exemple.test',
+      message: 'Intervalle 16→26 : 10 images entre deux images-clés (consigne : 5)',
+      entry_id: ENTRY_1,
+      note: {
+        id: '0190a0b1-0000-7000-8000-0000000000aa',
+        status: 'resolved',
+        checked_at: '2026-11-14T10:00:00+00:00',
+        closed_without_fix: true,
+        replies: [
+          {
+            author: 'annotateur.demo@exemple.test',
+            written_at: '2026-11-14T09:15:00+00:00',
+            text: "L'objet sort du champ <img src=x onerror=alert(1)>",
+          },
+        ],
+      },
+    },
+    {
+      rule: 'TRK_KEYFRAME_SPACING',
+      idah_name: 'Voiture-1a2b3c4d5e6f',
+      track_id: 'trk-demo-0001',
+      frame: 61,
+      media: 'video_demo_001.mp4',
+      category: 'vehicule/voiture',
+      annotator: 'annotateur.demo@exemple.test',
+      message: 'Intervalle 60→72 : 12 images entre deux images-clés (consigne : 5)',
+      entry_id: ENTRY_1,
+      note: null,
+    },
+    {
+      rule: 'TRK_KEYFRAME_SPACING',
+      idah_name: 'Camion-66ff55ee44dd',
+      track_id: 'trk-demo-0003',
+      frame: 130,
+      media: 'video_demo_001.mp4',
+      category: 'vehicule/camion',
+      annotator: null,
+      message: 'Intervalle 130→141 : 11 images entre deux images-clés (consigne : 5)',
+      entry_id: ENTRY_1,
+      note: null,
+    },
+  ],
+  43: [
+    {
+      rule: 'TRK_KEYFRAME_SPACING',
+      idah_name: 'Voiture-1a2b3c4d5e6f',
+      track_id: 'trk-demo-0001',
+      frame: 61,
+      media: 'video_demo_001.mp4',
+      category: 'vehicule/voiture',
+      annotator: 'annotateur.demo@exemple.test',
+      message: 'Intervalle 60→72 : 12 images entre deux images-clés (consigne : 5)',
+      entry_id: ENTRY_1,
+      note: null,
+    },
+  ],
+  37: [],
+  50: [],
+}
+
+/** GET /datasets/{dataset}/runs, par nom de lot, du plus récent au plus ancien. */
+export const DATASET_RUNS: Record<string, DatasetRuns> = {
+  LOT_DEMO_01: {
+    dataset: 'LOT_DEMO_01',
+    runs: [
+      {
+        run_id: 43,
+        started_at: '2026-11-14T11:30:00+00:00',
+        origin: 'idah',
+        violations: 1,
+        entry_id: ENTRY_1,
+        media: 'video_demo_001.mp4',
+        campaign: 'Campagne démo',
+      },
+      {
+        run_id: 42,
+        started_at: '2026-11-14T10:00:00+00:00',
+        origin: 'idah',
+        violations: 7,
+        entry_id: null,
+        media: null,
+        campaign: 'Campagne démo',
+      },
+      {
+        run_id: 37,
+        started_at: '2026-11-13T16:00:00+00:00',
+        origin: 'idah',
+        violations: 12,
+        entry_id: null,
+      },
+    ],
+  },
+  LOT_DEMO_02: {
+    dataset: 'LOT_DEMO_02',
+    runs: [
+      {
+        run_id: 50,
+        started_at: '2026-11-12T09:15:00+00:00',
+        origin: 'api',
+        violations: 0,
+        entry_id: null,
+        media: null,
+        campaign: null,
+      },
+    ],
+  },
+}
+
+/** GET /runs, du plus récent au plus ancien. */
+export const RUN_SUMMARIES: RunSummary[] = [
+  {
+    run_id: 43,
+    dataset: 'LOT_DEMO_01',
+    campaign: 'Campagne démo',
+    started_at: '2026-11-14T11:30:00+00:00',
+    origin: 'idah',
+    violations: 1,
+    entry_id: ENTRY_1,
+    media: 'video_demo_001.mp4',
+  },
+  {
+    run_id: 42,
+    dataset: 'LOT_DEMO_01',
+    campaign: 'Campagne démo',
+    started_at: '2026-11-14T10:00:00+00:00',
+    origin: 'idah',
+    violations: 7,
+    entry_id: null,
+    media: null,
+  },
+  {
+    run_id: 37,
+    dataset: 'LOT_DEMO_01',
+    campaign: 'Campagne démo',
+    started_at: '2026-11-13T16:00:00+00:00',
+    origin: 'idah',
+    violations: 12,
+    entry_id: null,
+    media: null,
+  },
+  {
+    run_id: 50,
+    dataset: 'LOT_DEMO_02',
+    campaign: null,
+    started_at: '2026-11-12T09:15:00+00:00',
+    origin: 'api',
+    violations: 0,
+    entry_id: null,
+    media: null,
+  },
+]
+
+/** GET /me/violations pour l'opérateur fictif, triées par date décroissante, vidéo, image. */
+export const MY_VIOLATIONS: MyViolation[] = [
+  {
+    run_id: 43,
+    started_at: '2026-11-14T11:30:00+00:00',
+    dataset: 'LOT_DEMO_01',
+    entry_id: ENTRY_1,
+    media: 'video_demo_001.mp4',
+    rule: 'TRK_KEYFRAME_SPACING',
+    note_title: 'Images-clés trop espacées',
+    note_action: "ajouter une image-clé dans cet intervalle pour respecter l'écart demandé.",
+    idah_name: 'Voiture-1a2b3c4d5e6f',
+    track_id: 'trk-demo-0001',
+    frame: 61,
+    message: 'Intervalle 60→72 : 12 images entre deux images-clés (consigne : 5)',
+    note: null,
+  },
+  {
+    run_id: 42,
+    started_at: '2026-11-14T10:00:00+00:00',
+    dataset: 'LOT_DEMO_01',
+    entry_id: ENTRY_4,
+    media: 'video_demo_004.mp4',
+    rule: 'GEO_OUT_OF_BOUNDS',
+    note_title: "Boîte hors de l'image",
+    note_action: "ramener la boîte dans le cadre de l'image.",
+    idah_name: 'Moto-77aa88bb99cc',
+    track_id: 'trk-demo-0020',
+    frame: 1,
+    message: "La boîte dépasse le bord gauche de l'image de 4 pixels.",
+    note: {
+      id: '0190a0b1-0000-7000-8000-0000000000ad',
+      status: 'open',
+      checked_at: '2026-11-14T10:00:00+00:00',
+      closed_without_fix: false,
+      replies: [
+        {
+          author: 'annotateur.demo@exemple.test',
+          written_at: '2026-11-14T10:20:00+00:00',
+          text: 'Corrigé sur ma copie,\nje resoumets ce soir.',
+        },
+      ],
+    },
+  },
+  {
+    run_id: 42,
+    started_at: '2026-11-14T10:00:00+00:00',
+    dataset: 'LOT_DEMO_01',
+    entry_id: ENTRY_4,
+    media: 'video_demo_004.mp4',
+    rule: 'TRK_KEYFRAME_SPACING',
+    note_title: 'Images-clés trop espacées',
+    note_action: "ajouter une image-clé dans cet intervalle pour respecter l'écart demandé.",
+    idah_name: 'Moto-77aa88bb99cc',
+    track_id: 'trk-demo-0020',
+    frame: 90,
+    message: 'Intervalle 90→99 : 9 images entre deux images-clés (consigne : 5)',
+    note: {
+      id: '0190a0b1-0000-7000-8000-0000000000ae',
+      status: 'resolved',
+      checked_at: '2026-11-14T10:00:00+00:00',
+      closed_without_fix: false,
+      replies: [],
+    },
+  },
+]
+
+/** GET /datasets : les lots accessibles, sans total. */
+export const DATASETS: DatasetList['datasets'] = [
+  {
+    dataset_id: '0190a0b1-0000-7000-8000-0000000000d1',
+    name: 'LOT_DEMO_01',
+    project_id: '0190a0b1-0000-7000-8000-0000000000f1',
+    project: 'Projet démo',
+  },
+  {
+    dataset_id: '0190a0b1-0000-7000-8000-0000000000d2',
+    name: 'LOT_DEMO_02',
+    project_id: '0190a0b1-0000-7000-8000-0000000000f1',
+    project: 'Projet démo',
+  },
+]
