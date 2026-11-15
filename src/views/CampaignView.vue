@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { useApi } from '@/api'
@@ -34,7 +34,6 @@ function reloadAll(): void {
 }
 
 onMounted(reloadAll)
-watch(campaignId, () => void campaign.reload())
 
 /** Le serveur refuse la campagne (403). Un refus du seul catalogue garde l'écran. */
 const refused = computed(() => campaign.error.value?.kind === 'forbidden')

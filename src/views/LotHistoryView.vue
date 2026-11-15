@@ -46,7 +46,6 @@ const history = useResource((signal) =>
 )
 
 onMounted(() => void history.reload())
-watch(dataset, () => void history.reload())
 
 watch(
   () => history.data.value,

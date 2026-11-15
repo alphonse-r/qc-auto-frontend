@@ -216,7 +216,7 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
     ])
   })
 
-  it("recharge la campagne quand on passe d'une campagne à l'autre sans quitter l'écran", async () => {
+  it("charge la nouvelle campagne quand l'adresse passe d'une campagne à l'autre", async () => {
     const { wrapper, router } = await openCampaign('/campagnes/3')
     expect(wrapper.find('main h1').text()).toBe('Campagne démo')
     await router.push('/campagnes/9')
