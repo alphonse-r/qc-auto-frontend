@@ -77,15 +77,16 @@ describe('le faux serveur, qui a lancé un contrôle', () => {
     expect(byRun).toEqual({
       42: { identity: 'compte-3', issuer: 'qc-auto', name: 'Admin Démo' },
       43: { identity: 'idah-42', issuer: 'idah', name: null },
-      37: { identity: null, issuer: 'qc-auto', name: null },
-      50: null,
+      37: null,
+      50: { identity: null, issuer: 'qc-auto', name: null },
     })
     expect((await api.getRun(42)).launched_by?.name).toBe('Admin Démo')
     const history = await api.listDatasetRuns('LOT_DEMO_01', page)
+    // 37, un ancien contrôle d'avant l'étape 5 : aucun appelant connu.
     expect(history.runs.map((run) => run.launched_by?.issuer ?? null)).toEqual([
       'idah',
       'qc-auto',
-      'qc-auto',
+      null,
     ])
   })
 
