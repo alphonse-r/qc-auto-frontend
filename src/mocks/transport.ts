@@ -187,9 +187,28 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/runs/:runId',
-    ({ params }) => {
+    ({ params, access }) => {
       const run = RUNS[Number(params.runId)]
-      return run ? json(200, run) : detail(404, `Run ${params.runId} inconnu`)
+      if (!run) {
+        return detail(404, `Run ${params.runId} inconnu`)
+      }
+      // Comme le serveur à l'étape 6 (D4) : pour un project manager, le journal et le total
+      // ne comptent que ce que son profil voit.
+      const developerRules = new Set(
+        RULES.filter((r) => r.recipient === 'Développeur').map((r) => r.code),
+      )
+      if (access === 'admin') {
+        return json(200, run)
+      }
+      const rules = run.rules.filter((rule) => !developerRules.has(rule.code))
+      const hidden = run.rules
+        .filter((rule) => developerRules.has(rule.code))
+        .reduce((sum, rule) => sum + rule.violations, 0)
+      return json(200, {
+        ...run,
+        rules,
+        ...(run.violations === undefined ? {} : { violations: run.violations - hidden }),
+      })
     },
     { allowed: ['projectManager', 'admin'] },
   ],

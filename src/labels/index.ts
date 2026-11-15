@@ -54,10 +54,36 @@ const ORIGIN: Record<string, Label> = {
   cli: { text: 'Ligne de commande', symbol: '', tone: 'origin' },
 }
 
+const NOTE_STATUS: Record<string, Label> = {
+  open: { text: 'Ouverte', symbol: '○', tone: 'open' },
+  resolved: { text: 'Résolue', symbol: '✓', tone: 'resolved' },
+  deleted: { text: 'Supprimée', symbol: '✕', tone: 'deleted' },
+}
+
+const NOTE_CLOSED_WITHOUT_FIX: Label = {
+  text: 'Fermée sans correction',
+  symbol: '⚠',
+  tone: 'closed',
+}
+const NO_NOTE: Label = { text: 'Pas de note', symbol: '–', tone: 'none' }
+
 export const severityLabel = (value: string | null | undefined) => lookup(SEVERITY, value)
 export const recipientLabel = (value: string | null | undefined) => lookup(RECIPIENT, value)
 export const ruleStatusLabel = (value: string | null | undefined) => lookup(RULE_STATUS, value)
 export const originLabel = (value: string | null | undefined) => lookup(ORIGIN, value)
+
+/**
+ * L'état de la note IDAH d'une alerte. « Fermée sans correction » prime sur « Résolue » ou
+ * « Supprimée » : c'est le seul état qui appelle une action du project manager.
+ */
+export function noteStatusLabel(
+  note: { status: string; closed_without_fix: boolean } | null | undefined,
+): Label {
+  if (!note) {
+    return NO_NOTE
+  }
+  return note.closed_without_fix ? NOTE_CLOSED_WITHOUT_FIX : lookup(NOTE_STATUS, note.status)
+}
 
 /** Vrai si la règle a tourné : son compte d'alertes a un sens (« 0 » n'est pas « – »). */
 export function ruleRan(status: string): boolean {

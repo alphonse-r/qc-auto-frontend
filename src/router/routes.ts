@@ -6,8 +6,10 @@ import LaunchRunView from '@/views/LaunchRunView.vue'
 import LoginView from '@/views/LoginView.vue'
 import LotHistoryView from '@/views/LotHistoryView.vue'
 import LotsView from '@/views/LotsView.vue'
+import MyViolationsView from '@/views/MyViolationsView.vue'
 import PlaceholderView from '@/views/PlaceholderView.vue'
 import RunDetailView from '@/views/RunDetailView.vue'
+import RunViolationsView from '@/views/RunViolationsView.vue'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 import NotFoundView from '@/views/states/NotFoundView.vue'
 
@@ -54,14 +56,14 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/controles/:runId(\\d+)/alertes',
     name: 'run-violations',
-    component: PlaceholderView,
+    component: RunViolationsView,
     meta: { title: 'Alertes du contrôle', access: PM_AND_ADMIN, section: 'lots' },
   },
   {
     // Réservé à l'opérateur : GET /me/violations ne désigne personne d'autre que l'appelant.
     path: '/mes-alertes',
     name: 'my-violations',
-    component: PlaceholderView,
+    component: MyViolationsView,
     meta: { title: 'Mes alertes', access: ['operator'], section: 'my-violations' },
   },
   {

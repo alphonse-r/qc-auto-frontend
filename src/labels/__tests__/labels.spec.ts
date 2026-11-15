@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { originLabel, recipientLabel, ruleRan, ruleStatusLabel, severityLabel } from '@/labels'
+import {
+  noteStatusLabel,
+  originLabel,
+  recipientLabel,
+  ruleRan,
+  ruleStatusLabel,
+  severityLabel,
+} from '@/labels'
 import { formatDate, formatNumber, plural } from '@/labels/format'
 
 describe("les libellés des valeurs de l'API (regles.md, section 2)", () => {
@@ -30,6 +37,18 @@ describe("les libellés des valeurs de l'API (regles.md, section 2)", () => {
     expect(ruleStatusLabel('FAILED')).toMatchObject({ text: 'En échec', symbol: '✕' })
     expect(ruleRan('EXECUTED')).toBe(true)
     expect(ruleRan('SKIPPED_NOT_APPLICABLE')).toBe(false)
+  })
+
+  it("donne l'état d'une note, « Fermée sans correction » en priorité", () => {
+    expect(noteStatusLabel(null)).toEqual({ text: 'Pas de note', symbol: '–', tone: 'none' })
+    expect(noteStatusLabel({ status: 'open', closed_without_fix: false }).text).toBe('Ouverte')
+    expect(noteStatusLabel({ status: 'resolved', closed_without_fix: false }).symbol).toBe('✓')
+    expect(noteStatusLabel({ status: 'deleted', closed_without_fix: false }).text).toBe('Supprimée')
+    expect(noteStatusLabel({ status: 'resolved', closed_without_fix: true })).toMatchObject({
+      text: 'Fermée sans correction',
+      symbol: '⚠',
+    })
+    expect(noteStatusLabel({ status: 'archivee', closed_without_fix: false }).text).toBe('archivee')
   })
 
   it("nomme l'origine d'un contrôle", () => {
