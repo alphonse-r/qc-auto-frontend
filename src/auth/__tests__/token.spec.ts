@@ -33,7 +33,7 @@ describe('le jeton après un rechargement de la page', () => {
   const storageSpies: { mockRestore: () => void }[] = []
 
   afterEach(() => {
-    // Seulement nos espions : ceux de la console appartiennent au garde de tests/setup.ts.
+    // Seulement nos espions : tests/setup.ts retire les autres.
     for (const spy of storageSpies.splice(0)) {
       spy.mockRestore()
     }

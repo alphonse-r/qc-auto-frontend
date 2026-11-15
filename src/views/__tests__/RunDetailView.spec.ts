@@ -147,6 +147,16 @@ describe("E4 Détail d'un contrôle", () => {
     expect(wrapper.find('.warnings img').exists()).toBe(false)
   })
 
+  it("dit « Voir l'alerte » quand il n'y en a qu'une", async () => {
+    const one = {
+      ...RUNS[42]!,
+      violations: 1,
+      rules: RUNS[42]!.rules.map((rule, index) => ({ ...rule, violations: index === 0 ? 1 : 0 })),
+    }
+    const { wrapper } = await openRun('/controles/42', 'admin', runReply(one))
+    expect(wrapper.find('main a[href="/controles/42/alertes"]').text()).toBe("Voir l'alerte")
+  })
+
   it("compte les alertes par le journal quand le total n'est pas encore fourni", async () => {
     const { violations, ...withoutTotal } = RUNS[42]!
     const { wrapper } = await openRun('/controles/42', 'admin', runReply(withoutTotal))

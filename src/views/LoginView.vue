@@ -33,6 +33,10 @@ const emailField = ref<InstanceType<typeof BaseField> | null>(null)
 const passwordField = ref<InstanceType<typeof BaseField> | null>(null)
 
 async function submit(): Promise<void> {
+  // Un envoi est déjà en cours : le bouton occupé garde le focus, mais ne relance rien.
+  if (busy.value) {
+    return
+  }
   failure.value = null
   emailError.value = email.value.trim() === '' ? 'Indiquez votre e-mail.' : ''
   passwordError.value = password.value === '' ? 'Indiquez votre mot de passe.' : ''

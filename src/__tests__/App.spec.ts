@@ -1,3 +1,4 @@
+import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import App from '@/App.vue'
@@ -59,6 +60,38 @@ describe('la coquille', () => {
     expect(first.text()).toBe('Aller au contenu')
     expect(first.attributes('href')).toBe('#contenu')
     expect(wrapper.find('main#contenu').exists()).toBe(true)
+  })
+
+  it("« Aller au contenu » donne le focus au contenu, sans toucher à l'adresse ni à l'historique", async () => {
+    const { wrapper, router } = await mountAs('admin', App, '/lots')
+    const before = window.history.length
+    await wrapper.find('a.skip-link').trigger('click')
+    expect(document.activeElement).toBe(wrapper.find('main#contenu').element)
+    expect(router.currentRoute.value.fullPath).toBe('/lots')
+    expect(window.location.hash).toBe('')
+    expect(window.history.length).toBe(before)
+  })
+
+  it("nomme l'onglet d'après ce que la page affiche : « Accès refusé », « Accès non prévu »", async () => {
+    const { wrapper, router } = await mountAs('operator', App, '/lots')
+    await flushPromises()
+    expect(document.title).toBe('Accès refusé · QC-auto')
+    // D'un écran refusé à un autre : le titre ne reprend pas le nom de l'écran.
+    await router.push('/lots/LOT_DEMO_01')
+    await flushPromises()
+    expect(document.title).toBe('Accès refusé · QC-auto')
+    await router.push('/mes-alertes')
+    await flushPromises()
+    expect(document.title).toBe('Mes alertes · QC-auto')
+    useSessionStore().setMe({ ...fakeMe('operator'), profile: 'client' })
+    await flushPromises()
+    expect(document.title).toBe('Accès non prévu · QC-auto')
+    expect(wrapper.find('main').text()).toContain(
+      "Votre compte est reconnu, mais aucun écran de QC-auto n'est prévu pour ce type d'accès.",
+    )
+    expect(wrapper.find('main').text()).toContain(
+      "Si vous pensez que c'est une erreur, contactez l'administrateur de QC-auto.",
+    )
   })
 
   it("l'accès refusé nomme les accès autorisés et propose l'écran d'arrivée", async () => {

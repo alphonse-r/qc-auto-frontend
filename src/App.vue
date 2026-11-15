@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 
 import { canView } from '@/auth/access'
@@ -8,6 +8,7 @@ import { useSessionFlow } from '@/auth/sessionFlow'
 import ErrorState from '@/components/common/ErrorState.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
+import { tabTitle } from '@/router'
 import AccessNotPlannedView from '@/views/states/AccessNotPlannedView.vue'
 
 const route = useRoute()
@@ -37,6 +38,37 @@ const contentState = computed<'startup-error' | 'page' | 'denied' | 'not-planned
   return canView(route.meta, session.access) ? 'page' : 'denied'
 })
 
+const STATE_TITLES = {
+  'startup-error': 'Service indisponible',
+  denied: 'Accès refusé',
+  'not-planned': 'Accès non prévu',
+} as const
+
+/**
+ * Le titre de l'onglet dit ce que la page affiche : « Accès refusé · QC-auto » à l'adresse
+ * d'un écran refusé, et non le nom de l'écran (revue de F-1). Un lecteur d'écran l'annonce,
+ * et l'historique du navigateur le garde. Le routeur pose le titre de l'écran ; il est
+ * corrigé ici, après chaque navigation et à chaque changement d'état.
+ */
+watch(
+  [contentState, () => route.fullPath],
+  ([state]) => {
+    document.title = tabTitle(state === 'page' ? route.meta.title : STATE_TITLES[state])
+  },
+  { immediate: true, flush: 'post' },
+)
+
+const content = useTemplateRef<HTMLElement>('content')
+
+/**
+ * « Aller au contenu » donne le focus au contenu sans passer par l'adresse : suivre le
+ * lien `#contenu` ajouterait une étape à l'historique, et Précédent ne ferait que la
+ * retirer (revue de F-1). Le lien garde son adresse pour le cas où le code ne tourne pas.
+ */
+function skipToContent(): void {
+  content.value?.focus()
+}
+
 /** Le service était injoignable au démarrage : on réessaie de reprendre la session. */
 async function retryStartup(): Promise<void> {
   session.startupError = await flow.restore()
@@ -47,9 +79,9 @@ async function retryStartup(): Promise<void> {
 </script>
 
 <template>
-  <a class="skip-link" href="#contenu">Aller au contenu</a>
+  <a class="skip-link" href="#contenu" @click.prevent="skipToContent">Aller au contenu</a>
   <AppHeader />
-  <main id="contenu" class="content" tabindex="-1">
+  <main id="contenu" ref="content" class="content" tabindex="-1">
     <template v-if="contentState === 'startup-error' && session.startupError">
       <h1 tabindex="-1">Service indisponible</h1>
       <ErrorState

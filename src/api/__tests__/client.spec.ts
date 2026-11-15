@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiClient, apiPath, buildQuery, type Transport } from '@/api/client'
-import { MESSAGES } from '@/api/errors'
+import { ApiError, MESSAGES } from '@/api/errors'
+import { createFakeTransport } from '@/mocks/transport'
 
 const BASE = 'http://127.0.0.1:8010'
 
@@ -28,6 +29,16 @@ describe('les adresses', () => {
       '/datasets/LOT%2F..%2FDEMO%2001%3Fx/runs',
     )
     expect(apiPath`/runs/${42}`).toBe('/runs/42')
+  })
+
+  it('refuse une valeur qui vaut « . » ou « .. », que le navigateur résoudrait dans le chemin', () => {
+    for (const value of ['.', '..']) {
+      const build = () => apiPath`/datasets/${value}/runs`
+      expect(build).toThrow(ApiError)
+      expect(build).toThrow(MESSAGES.invalidPathSegment)
+    }
+    expect(apiPath`/datasets/${'...'}/runs`).toBe('/datasets/.../runs')
+    expect(apiPath`/datasets/${'LOT..01'}/runs`).toBe('/datasets/LOT..01/runs')
   })
 
   it('construit les paramètres avec URLSearchParams, sans les valeurs vides', () => {
@@ -181,6 +192,25 @@ describe('réseau, délai, annulation', () => {
       }
       init.signal?.addEventListener('abort', abort)
     })
+
+  it('refuse de suivre une redirection : elle devient une erreur de réseau', async () => {
+    const { calls, transport } = recording(() => jsonResponse(200, {}))
+    await client(transport).request('GET', '/rules')
+    expect(calls[0]!.init.redirect).toBe('error')
+
+    // Une 307 renverrait le corps (e-mail et mot de passe) à l'adresse de la réponse.
+    const redirecting = createFakeTransport({
+      overrides: {
+        'POST /auth/login': { status: 307, body: { detail: 'ailleurs' } },
+      },
+    })
+    await expect(
+      client(redirecting, null).request('POST', '/auth/login', {
+        json: { email: 'admin.demo@exemple.test', password: 'secret-fictif' },
+        login: true,
+      }),
+    ).rejects.toMatchObject({ kind: 'network', status: null })
+  })
 
   it('un serveur injoignable donne le message réseau', async () => {
     const transport: Transport = () => Promise.reject(new TypeError('Failed to fetch'))

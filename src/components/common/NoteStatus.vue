@@ -8,12 +8,22 @@ import { noteStatusLabel } from '@/labels'
  * L'état de la note IDAH d'une alerte : symbole, libellé et couleur (regles.md,
  * section 3). « Fermée sans correction » prime. `checked` ajoute la date à laquelle cet
  * état a été constaté (« vue le 13 nov., 16:10 »).
+ *
+ * `standalone` : sur une carte sans en-tête de colonne (E6), « Ouverte » seul serait
+ * ambigu ; le libellé devient « Note ouverte » (revue de F-5). « Pas de note » ne change pas.
  */
-const props = withDefaults(defineProps<{ note: Note | null; checked?: boolean }>(), {
-  checked: false,
-})
+const props = withDefaults(
+  defineProps<{ note: Note | null; checked?: boolean; standalone?: boolean }>(),
+  { checked: false, standalone: false },
+)
 
-const label = computed(() => noteStatusLabel(props.note))
+const label = computed(() => {
+  const base = noteStatusLabel(props.note)
+  if (!props.standalone || !props.note) {
+    return base
+  }
+  return { ...base, text: `Note ${base.text.charAt(0).toLowerCase()}${base.text.slice(1)}` }
+})
 
 const CHECKED_FORMAT = new Intl.DateTimeFormat('fr-FR', {
   day: 'numeric',

@@ -42,12 +42,26 @@ describe("E3 Historique d'un lot", () => {
     await flushPromises()
     expect(router.currentRoute.value.query.portee).toBe('lot')
     expect(rowIds(wrapper)).toEqual(['n° 42', 'n° 37'])
+    // Le nombre annoncé est celui qui reste affiché.
+    expect(wrapper.find('.subtitle').text()).toBe(
+      'Campagne démo · 2 contrôles sur 3, du plus récent au plus ancien.',
+    )
     await radios[2]!.setValue(true)
     await flushPromises()
     expect(rowIds(wrapper)).toEqual(['n° 43'])
     await radios[0]!.setValue(true)
     await flushPromises()
     expect(router.currentRoute.value.query.portee).toBeUndefined()
+  })
+
+  it('garde le focus sur le choix de portée : les options se parcourent aux flèches', async () => {
+    const { wrapper } = await openLot()
+    const radio = wrapper.findAll('input[name="portee"]')[1]!
+    ;(radio.element as HTMLInputElement).focus()
+    await radio.setValue(true)
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(document.activeElement).toBe(radio.element)
   })
 
   it('ouvre directement une adresse filtrée, et retire une portée inconnue', async () => {

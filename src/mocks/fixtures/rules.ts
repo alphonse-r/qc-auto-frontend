@@ -16,7 +16,7 @@ export const RULES = [
     recommendation: "Ajouter des images-clés là où l'écart dépasse la consigne de la campagne.",
     requires: [],
     note_title: 'Images-clés trop espacées',
-    note_action: "ajouter une image-clé dans cet intervalle pour respecter l'écart demandé.",
+    note_action: "Ajouter une image-clé dans cet intervalle pour respecter l'écart demandé.",
     params: [{ name: 'spacing', default: 5 }],
   },
   {
@@ -29,7 +29,7 @@ export const RULES = [
     recommendation: "Ramener la boîte dans le cadre de l'image.",
     requires: ['MEDIA_DIMENSIONS'],
     note_title: "Boîte hors de l'image",
-    note_action: "ramener la boîte dans le cadre de l'image.",
+    note_action: "Ramener la boîte dans le cadre de l'image.",
   },
   {
     code: 'TRK_ABANDONED',
@@ -41,7 +41,7 @@ export const RULES = [
     recommendation: "Prolonger l'objet jusqu'à sa dernière image visible.",
     requires: ['TRACK_END'],
     note_title: 'Objet abandonné',
-    note_action: "prolonger l'objet jusqu'à sa dernière image visible.",
+    note_action: "Prolonger l'objet jusqu'à sa dernière image visible.",
   },
   {
     code: 'GRP_LABEL_CONFLICT',
@@ -53,7 +53,7 @@ export const RULES = [
     recommendation: 'Choisir une seule catégorie pour le groupe.',
     requires: ['REFERENTIAL'],
     note_title: 'Catégories en conflit',
-    note_action: 'choisir une seule catégorie pour le groupe.',
+    note_action: 'Choisir une seule catégorie pour le groupe.',
   },
   {
     code: 'CLS_UNDEFINED_RATE',

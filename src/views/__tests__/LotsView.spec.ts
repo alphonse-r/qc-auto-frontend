@@ -23,14 +23,47 @@ describe('E2 Lots', () => {
     const { wrapper } = await openLots()
     const rows = wrapper.findAll('tbody tr')
     expect(rows).toHaveLength(4)
+    // Une ligne par contrôle : la colonne dit la date de ce contrôle, pas « le dernier ».
+    expect(wrapper.findAll('thead th').map((th) => th.text())).toContain('Date du contrôle')
     const first = rows[0]!.findAll('td').map((cell) => cell.text())
     expect(first[0]).toBe('LOT_DEMO_01')
     expect(first[2]).toBe('une vidéo · video_demo_001.mp4')
     expect(first[3]).toBe('IDAH')
-    expect(first[5]).toBe('0')
-    expect(rows[1]!.findAll('td')[5]!.text()).toBe('⚠ 1')
+    // GET /runs n'envoie pas encore les notes fermées sans correction (MANQUE-5) : « – ».
+    expect(first[5]).toBe('–')
     expect(rows[3]!.findAll('td')[3]!.text()).toBe('Fichier .upd')
-    expect(rows[3]!.findAll('td')[5]!.text()).toBe('–')
+  })
+
+  it('montre les notes fermées sans correction quand GET /runs les enverra (MANQUE-5)', async () => {
+    const run = {
+      run_id: 42,
+      dataset: 'LOT_DEMO_01',
+      campaign: 'Campagne démo',
+      started_at: '2026-11-14T10:00:00+00:00',
+      origin: 'idah',
+      violations: 7,
+      entry_id: null,
+      media: null,
+    }
+    const { wrapper } = await openLots(
+      'admin',
+      '/lots',
+      runsReply({
+        status: 200,
+        body: {
+          total: 2,
+          limit: 50,
+          offset: 0,
+          runs: [
+            { ...run, closed_without_fix: 1 },
+            { ...run, run_id: 37, closed_without_fix: 0 },
+          ],
+        },
+      }),
+    )
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows[0]!.findAll('td')[5]!.text()).toBe('⚠ 1')
+    expect(rows[1]!.findAll('td')[5]!.text()).toBe('0')
   })
 
   it('mène au lot et au contrôle par de vrais liens', async () => {

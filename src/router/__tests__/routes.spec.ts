@@ -1,11 +1,11 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
+import { createMemoryHistory, createWebHistory } from 'vue-router'
 
 import type { AccessType } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
 import { fakeMe } from '@/mocks/session'
-import { createAppRouter } from '@/router'
+import { createAppRouter, isNewPage } from '@/router'
 import { routes } from '@/router/routes'
 
 async function routerAs(access: AccessType | null, path: string) {
@@ -101,5 +101,49 @@ describe('le garde de navigation', () => {
     const route = await routerAs('admin', '/adresse/inconnue')
     expect(route.name).toBe('not-found')
     expect(route.fullPath).toBe('/adresse/inconnue')
+  })
+})
+
+describe('le focus après une navigation', () => {
+  it("ne compte comme une nouvelle page qu'un autre écran, d'autres paramètres ou une autre page du tableau", async () => {
+    setActivePinia(createPinia())
+    useSessionStore().setMe(fakeMe('admin'))
+    const router = createAppRouter(createMemoryHistory())
+    const at = (path: string) => router.resolve(path)
+    const lot = at('/lots/LOT_DEMO_01')
+    expect(isNewPage(at('/lots/LOT_DEMO_01?portee=lot'), lot)).toBe(false)
+    expect(isNewPage(at('/lots/LOT_DEMO_02'), lot)).toBe(true)
+    expect(isNewPage(at('/lots'), lot)).toBe(true)
+    const alerts = at('/controles/42/alertes')
+    expect(isNewPage(at('/controles/42/alertes?regle=TRK_KEYFRAME_SPACING'), alerts)).toBe(false)
+    expect(isNewPage(at('/controles/42/alertes?page=2'), alerts)).toBe(true)
+    expect(isNewPage(at('/controles/43/alertes'), alerts)).toBe(true)
+  })
+})
+
+describe("la clé « vue-router:scroll » du stockage de l'onglet", () => {
+  /**
+   * Vue Router 5 la pose lui-même. Acceptée comme clé de bibliothèque (regles.md, section
+   * 6 ; architect, revue de F-3) tant qu'elle reste vide : sans scrollBehavior, aucune
+   * position n'y est rangée. Avec un scrollBehavior, elle contiendrait des adresses de
+   * pages, donc des noms de lots : ce test échouerait, et la décision serait à reprendre.
+   *
+   * La garde qui compte est l'absence de scrollBehavior : jsdom n'a pas de
+   * `history.scrollRestoration`, et n'y range jamais de position, même avec un
+   * scrollBehavior (vérifié). La valeur lue ensuite ne prouve donc rien sous jsdom ; elle
+   * a été vérifiée à « {} » dans Chrome par ux-designer.
+   */
+  it("reste vide : le routeur n'a pas de scrollBehavior", async () => {
+    setActivePinia(createPinia())
+    useSessionStore().setMe(fakeMe('admin'))
+    const router = createAppRouter(createWebHistory())
+    expect(router.options.scrollBehavior).toBeUndefined()
+    await router.push('/lots')
+    await router.push('/lots/LOT_DEMO_01')
+    await router.push('/controles/42/alertes?regle=TRK_KEYFRAME_SPACING')
+    router.back()
+    await new Promise((resolve) => setTimeout(resolve))
+    const value = sessionStorage.getItem('vue-router:scroll')
+    expect(value === null || value === '{}', `valeur rangée : ${value}`).toBe(true)
   })
 })

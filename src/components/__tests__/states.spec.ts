@@ -21,6 +21,11 @@ describe('LoadingState', () => {
     await vi.advanceTimersByTimeAsync(10_000)
     expect(status.text()).toBe("Chargement des alertes… C'est plus long que d'habitude.")
   })
+
+  it("n'entoure pas son message d'une zone occupée, qui en retiendrait l'annonce", () => {
+    const wrapper = mount(LoadingState)
+    expect(wrapper.find('[aria-busy]').exists()).toBe(false)
+  })
 })
 
 describe('ErrorState', () => {
@@ -62,9 +67,48 @@ describe('BaseButton', () => {
     expect(wrapper.attributes('type')).toBe('button')
   })
 
-  it('se désactive pendant une action en cours, pour empêcher un second envoi', () => {
-    const wrapper = mount(BaseButton, { props: { busy: true }, slots: { default: 'Lancer' } })
-    expect(wrapper.attributes('disabled')).toBeDefined()
+  it('occupé, garde le focus et ignore un second clic, sans devenir disabled', async () => {
+    const wrapper = mount(BaseButton, {
+      props: { busy: true },
+      slots: { default: 'Lancer' },
+      attachTo: document.body,
+    })
+    ;(wrapper.element as HTMLButtonElement).focus()
+    expect(wrapper.attributes('disabled')).toBeUndefined()
+    expect(wrapper.attributes('aria-disabled')).toBe('true')
     expect(wrapper.attributes('aria-busy')).toBe('true')
+    await wrapper.trigger('click')
+    expect(wrapper.emitted('click')).toBeUndefined()
+    expect(document.activeElement).toBe(wrapper.element)
+
+    await wrapper.setProps({ busy: false })
+    expect(wrapper.attributes('aria-disabled')).toBeUndefined()
+    await wrapper.trigger('click')
+    expect(wrapper.emitted('click')).toHaveLength(1)
+  })
+
+  it("occupé dans un formulaire, empêche l'envoi par un clic ou par Entrée", async () => {
+    const onSubmit = vi.fn((event: Event) => event.preventDefault())
+    const form = document.createElement('form')
+    form.addEventListener('submit', onSubmit)
+    document.body.append(form)
+    const wrapper = mount(BaseButton, {
+      props: { busy: true, type: 'submit' },
+      slots: { default: 'Lancer' },
+      attachTo: form,
+    })
+    ;(wrapper.element as HTMLButtonElement).click()
+    expect(onSubmit).not.toHaveBeenCalled()
+    await wrapper.setProps({ busy: false })
+    ;(wrapper.element as HTMLButtonElement).click()
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+    form.remove()
+  })
+
+  it('disabled reste un vrai disabled : une action indisponible', () => {
+    const wrapper = mount(BaseButton, { props: { disabled: true }, slots: { default: 'Suivant' } })
+    expect(wrapper.attributes('disabled')).toBeDefined()
+    expect(wrapper.attributes('aria-disabled')).toBeUndefined()
   })
 })

@@ -6,6 +6,7 @@ import { provideApi, useApi } from '@/api'
 import type { Api } from '@/api/endpoints'
 import { createTransport } from '@/api/transport'
 import { createTestApi } from '../../../tests/support/api'
+import { takeConsoleCalls } from '../../../tests/support/consoleGuard'
 
 describe("fournir l'API aux composants", () => {
   it("useApi rend l'API fournie par provideApi", () => {
@@ -32,11 +33,9 @@ describe("fournir l'API aux composants", () => {
       },
     })
     expect(() => mount(Child)).toThrow("L'API n'est pas fournie à l'application (provideApi).")
-    // Vue signale l'erreur dans la console ; ce test la provoque exprès : on vide cet
-    // avertissement attendu pour que le garde de la console ne le compte pas.
-    expect(console.warn).toHaveBeenCalled()
-    vi.mocked(console.warn).mockClear()
-    vi.mocked(console.error).mockClear()
+    // Vue signale l'erreur dans la console : ce test la provoque exprès, il la reprend
+    // pour que le garde de la console ne la compte pas.
+    expect(takeConsoleCalls().map((call) => call.method)).toContain('warn')
   })
 })
 

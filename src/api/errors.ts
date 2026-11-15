@@ -40,6 +40,7 @@ export const MESSAGES = {
   conflict: "Cette modification n'est plus possible : la situation a changé entre-temps.",
   tooLarge: 'Le fichier est trop volumineux.',
   invalid: "La demande a été refusée : un paramètre n'est pas valide.",
+  invalidPathSegment: '« . » et « .. » ne peuvent pas servir de nom de lot ni de vidéo.',
   tooManyRequests: 'Trop de tentatives. Réessayez dans un instant.',
   upstream:
     'IDAH a renvoyé une erreur. Réessayez plus tard ; le détail est dans les journaux du serveur.',

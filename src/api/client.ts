@@ -46,13 +46,22 @@ export const CONTROL_TIMEOUT_MS = 600_000
 /**
  * Un chemin d'API dont chaque valeur insérée est encodée : `apiPath\`/datasets/${nom}/runs\``.
  * Un nom de lot peut contenir des caractères spéciaux ; il ne doit jamais changer le chemin.
+ *
+ * L'encodage laisse passer « . » et « .. », que le navigateur résout avant d'envoyer :
+ * `/datasets/../runs` partirait vers `/runs`. Une valeur qui vaut exactement l'un des deux
+ * est donc refusée (les encoder ne suffirait pas : `%2e%2e` est résolu aussi).
  */
 export function apiPath(strings: TemplateStringsArray, ...values: (string | number)[]): string {
-  return strings.reduce(
-    (path, part, index) =>
-      path + part + (index < values.length ? encodeURIComponent(String(values[index])) : ''),
-    '',
-  )
+  return strings.reduce((path, part, index) => {
+    if (index >= values.length) {
+      return path + part
+    }
+    const value = String(values[index])
+    if (value === '.' || value === '..') {
+      throw new ApiError('invalid', MESSAGES.invalidPathSegment, null, null)
+    }
+    return path + part + encodeURIComponent(value)
+  }, '')
 }
 
 export function buildQuery(query: Record<string, QueryValue> | undefined): string {
@@ -144,6 +153,10 @@ export class ApiClient {
         signal: controller.signal,
         // Aucun cookie vers l'API : le jeton voyage seulement dans l'en-tête (ADR 0004).
         credentials: 'omit',
+        // L'API ne redirige jamais. Suivre une redirection 307 ou 308 renverrait le corps
+        // tel quel (l'e-mail et le mot de passe d'une connexion) à l'adresse indiquée par
+        // la réponse : une redirection devient une erreur de réseau.
+        redirect: 'error',
       })
     } catch {
       if (timedOut) {

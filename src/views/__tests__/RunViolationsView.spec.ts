@@ -24,6 +24,7 @@ const cells = (wrapper: Wrapper, index: number) => rows(wrapper)[index]!.findAll
 describe("E5 Alertes d'un contrôle", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.useRealTimers()
   })
 
   it("montre le fil d'Ariane, le titre et le contexte du contrôle", async () => {
@@ -127,13 +128,48 @@ describe("E5 Alertes d'un contrôle", () => {
     expect(wrapper.find('.active-filters li').text()).toContain('Vidéo : video_demo_002.mp4')
   })
 
-  it('« Tout effacer » retire tous les filtres', async () => {
+  it('« Tout effacer » retire tous les filtres, et rend le focus au premier filtre', async () => {
     const { wrapper, router } = await openAlerts(
       `/controles/42/alertes?regle=TRK_KEYFRAME_SPACING&video=${ENTRY_1}`,
     )
     await wrapper.findAll('.active-filters .link-button')[0]!.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({})
+    expect(document.activeElement).toBe(wrapper.find('#filtre-regle').element)
+  })
+
+  it("après le retrait d'un filtre, donne le focus au filtre suivant, à « Tout effacer », ou au premier filtre", async () => {
+    const { wrapper } = await openAlerts(
+      `/controles/42/alertes?regle=TRK_KEYFRAME_SPACING&video=${ENTRY_1}`,
+    )
+    const focusedLabel = () => document.activeElement?.getAttribute('aria-label')
+    // Le premier retiré : le focus va au filtre qui le suivait.
+    await wrapper.find('[aria-label^="Retirer le filtre Règle"]').trigger('click')
+    await flushPromises()
+    expect(focusedLabel()).toBe('Retirer le filtre Vidéo : video_demo_001.mp4')
+    // Le dernier retiré : plus aucun filtre actif, le focus va au premier filtre.
+    await wrapper.find('[aria-label^="Retirer le filtre Vidéo"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.find('#filtre-regle').element)
+  })
+
+  it('après le retrait du dernier filtre de la liste, donne le focus à « Tout effacer »', async () => {
+    const { wrapper } = await openAlerts(
+      `/controles/42/alertes?regle=TRK_KEYFRAME_SPACING&video=${ENTRY_1}`,
+    )
+    await wrapper.find('[aria-label^="Retirer le filtre Vidéo"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement?.textContent?.trim()).toBe('Tout effacer')
+  })
+
+  it('garde le focus sur la liste quand le filtre change', async () => {
+    const { wrapper, router } = await openAlerts()
+    const select = wrapper.find('#filtre-regle')
+    ;(select.element as HTMLSelectElement).focus()
+    await select.setValue('TRK_KEYFRAME_SPACING')
+    await flushPromises()
+    expect(router.currentRoute.value.query.regle).toBe('TRK_KEYFRAME_SPACING')
+    expect(document.activeElement).toBe(select.element)
   })
 
   it('dit quand les filtres ne laissent rien, et permet de les retirer', async () => {
@@ -305,8 +341,30 @@ describe("E5 Alertes d'un contrôle", () => {
     )
   })
 
-  it("copie l'identifiant de l'objet quand le navigateur le permet, et l'annonce", async () => {
+  it("copie l'identifiant de l'objet, dit « Copié » à côté du bouton, puis l'efface", async () => {
     const writeText = vi.fn(async () => {})
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const { wrapper } = await openAlerts()
+    vi.useFakeTimers()
+    const copy = cells(wrapper, 4)[1]!
+      .findAll('details button')
+      .find((button) => button.text() === 'Copier')!
+    await copy.trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('trk-demo-0001')
+    const status = copy.element.nextElementSibling!
+    expect(status.getAttribute('role')).toBe('status')
+    expect(status.textContent).toBe('Copié')
+    // Les autres lignes ne disent rien.
+    expect(wrapper.findAll('.copy-feedback').filter((span) => span.text() !== '')).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(status.textContent).toBe('')
+  })
+
+  it('dit quand le navigateur refuse la copie, et comment faire', async () => {
+    const writeText = vi.fn(async () => {
+      throw new DOMException('Refusé', 'NotAllowedError')
+    })
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     const { wrapper } = await openAlerts()
     const copy = cells(wrapper, 4)[1]!
@@ -314,8 +372,9 @@ describe("E5 Alertes d'un contrôle", () => {
       .find((button) => button.text() === 'Copier')!
     await copy.trigger('click')
     await flushPromises()
-    expect(writeText).toHaveBeenCalledWith('trk-demo-0001')
-    expect(wrapper.text()).toContain('Identifiant copié : trk-demo-0001')
+    expect(copy.element.nextElementSibling!.textContent).toBe(
+      "Copie impossible : sélectionnez l'identifiant",
+    )
   })
 
   it('referme une alerte dépliée avec Échap et rend le focus à son résumé', async () => {

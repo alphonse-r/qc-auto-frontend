@@ -24,6 +24,8 @@ const FAKE_IDENTITIES: Record<AccessType, Omit<Me, 'expires_at'>> = {
     issuer: 'idah',
     email: 'pm.demo@exemple.test',
     name: 'Sam Démo',
+    // D1, à confirmer par le propriétaire : le droit « gestionnaire », pris par délégation,
+    // modifie une décision de la passation. S'il est renversé, ce droit change ici.
     right: 'gestionnaire',
     profile: 'project_manager',
   },
@@ -63,3 +65,12 @@ export function accessFromFakeToken(token: string | null): AccessType | null {
  * mot de passe non vide. Aucun mot de passe n'est écrit dans le code, même fictif.
  */
 export const FAKE_ADMIN_EMAIL = 'admin.demo@exemple.test'
+
+/**
+ * Deux e-mails réservés du faux POST /auth/login, pour jouer au clavier les états que le
+ * faux serveur ne produit pas seul (revue de E1 par ux-designer) :
+ * - trop de connexions en même temps : 429, avec une page du mandataire pour corps ;
+ * - service injoignable : erreur de réseau, sans réponse.
+ */
+export const FAKE_RATE_LIMITED_EMAIL = 'trop.de.tentatives@exemple.test'
+export const FAKE_UNREACHABLE_EMAIL = 'panne@exemple.test'

@@ -7,6 +7,7 @@ import App from '@/App.vue'
 import { useSessionStore } from '@/auth/session'
 import { SESSION_FLOW_KEY, type SessionFlow } from '@/auth/sessionFlow'
 import { TOKEN_STORAGE_KEY } from '@/auth/token'
+import { FAKE_RATE_LIMITED_EMAIL, FAKE_UNREACHABLE_EMAIL } from '@/mocks/session'
 import { createAppRouter } from '@/router'
 import LoginView from '@/views/LoginView.vue'
 import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
@@ -15,9 +16,9 @@ const ADMIN_EMAIL = 'admin.demo@exemple.test'
 
 /**
  * Les seules clés permises dans le stockage de l'onglet (regles.md, section 6), plus celle
- * que Vue Router 5 pose lui-même pour les positions de défilement (« vue-router:scroll » :
- * des positions rangées par adresse de page, sans donnée personnelle). Cette dernière est
- * en attente de confirmation par ux-designer et qa. Une autre clé fait échouer le test.
+ * que Vue Router 5 pose lui-même pour les positions de défilement (« vue-router:scroll »),
+ * acceptée par ux-designer, qa et architect tant qu'elle reste vide : c'est vérifié dans
+ * src/router/__tests__/routes.spec.ts. Une autre clé fait échouer le test.
  */
 const ALLOWED_SESSION_KEYS = [TOKEN_STORAGE_KEY, 'qc-auto.derniers-lots', 'vue-router:scroll']
 
@@ -136,19 +137,40 @@ describe("E1 Connexion, avant l'étape 3 (compte QC-auto seulement)", () => {
     expect(wrapper.find('[role="alert"]').text()).toBe('Réponse inattendue du serveur.')
   })
 
-  it('après trop de tentatives (429), garde les champs et le bouton actif', async () => {
+  it('après trop de tentatives (429), garde les champs, le bouton actif et le focus', async () => {
     const { wrapper, email, password } = await openLogin('/connexion', {
       fake: { overrides: { 'POST /auth/login': { status: 429, rawBody: '<html>nginx</html>' } } },
     })
     await email.setValue(ADMIN_EMAIL)
     await password.setValue('un mot de passe')
-    await submit(wrapper)
+    // Au clavier : Entrée sur « Se connecter ». Le focus ne part pas sur la page entière.
+    const button = wrapper.find('form button').element as HTMLButtonElement
+    button.focus()
+    button.click()
+    await flushPromises()
+    expect(document.activeElement).toBe(button)
     expect(wrapper.find('[role="alert"]').text()).toBe(
       'Trop de tentatives. Réessayez dans un instant.',
     )
     expect((password.element as HTMLInputElement).value).toBe('un mot de passe')
     expect(wrapper.find('form button').attributes('disabled')).toBeUndefined()
     expect(wrapper.find('[role="alert"] button').exists()).toBe(false)
+  })
+
+  it('joue le 429 et la panne avec les e-mails réservés des données fictives', async () => {
+    const { wrapper, email, password } = await openLogin()
+    await email.setValue(FAKE_RATE_LIMITED_EMAIL)
+    await password.setValue('un mot de passe')
+    await submit(wrapper)
+    expect(wrapper.find('[role="alert"]').text()).toBe(
+      'Trop de tentatives. Réessayez dans un instant.',
+    )
+    await email.setValue(FAKE_UNREACHABLE_EMAIL)
+    await submit(wrapper)
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.text()).toContain('Impossible de joindre QC-auto. Vérifiez votre connexion.')
+    expect(alert.find('button').text()).toBe('Réessayer')
+    expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull()
   })
 
   it('propose « Réessayer » quand le service est injoignable, et réessaie', async () => {
@@ -179,15 +201,19 @@ describe("E1 Connexion, avant l'étape 3 (compte QC-auto seulement)", () => {
     expect(router.currentRoute.value.name).toBe('lots')
   })
 
-  it('désactive le bouton pendant la connexion : pas de double envoi', async () => {
+  it('occupe le bouton pendant la connexion : focus gardé, pas de double envoi', async () => {
     const { wrapper, email, password } = await openLogin('/connexion', { fake: { delayMs: 30 } })
     await email.setValue(ADMIN_EMAIL)
     await password.setValue('un mot de passe')
     await wrapper.find('form').trigger('submit')
     const button = wrapper.find('form button')
     expect(button.text()).toBe('Connexion…')
-    expect(button.attributes('disabled')).toBeDefined()
+    expect(button.attributes('disabled')).toBeUndefined()
+    expect(button.attributes('aria-disabled')).toBe('true')
     expect(wrapper.find('form').attributes('aria-busy')).toBe('true')
+    // Un second envoi pendant la connexion est ignoré.
+    await wrapper.find('form').trigger('submit')
+    expect(button.text()).toBe('Connexion…')
     await new Promise((resolve) => setTimeout(resolve, 60))
     await flushPromises()
   })

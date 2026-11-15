@@ -89,3 +89,11 @@ export function noteStatusLabel(
 export function ruleRan(status: string): boolean {
   return status === 'EXECUTED'
 }
+
+/** L'auteur d'une réponse quand IDAH ne le donne pas (contrat 0.17). */
+export const UNKNOWN_AUTHOR = 'Auteur inconnu'
+
+/** L'auteur d'une réponse tel que reçu, ou « Auteur inconnu » s'il manque. */
+export function replyAuthorLabel(author: string | null | undefined): string {
+  return author?.trim() || UNKNOWN_AUTHOR
+}

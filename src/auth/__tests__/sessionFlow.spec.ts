@@ -11,6 +11,7 @@ import { readToken, saveToken, TOKEN_STORAGE_KEY } from '@/auth/token'
 import { fakeToken } from '@/mocks/session'
 import { createAppRouter } from '@/router'
 import { createTestApi } from '../../../tests/support/api'
+import { takeConsoleCalls } from '../../../tests/support/consoleGuard'
 import { mountAs } from '../../../tests/support/mountAs'
 
 function flowWith(fake = {}) {
@@ -127,8 +128,8 @@ describe('la connexion, suite', () => {
     expect(() => mountComponent(Child)).toThrow(
       "Le cycle de la session n'est pas fourni à l'application.",
     )
-    vi.mocked(console.warn).mockClear()
-    vi.mocked(console.error).mockClear()
+    // Vue signale l'erreur dans la console : ce test la provoque exprès, il la reprend.
+    expect(takeConsoleCalls().map((call) => call.method)).toContain('warn')
   })
 })
 

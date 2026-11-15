@@ -75,15 +75,17 @@ const shown = computed(() =>
 )
 const campaign = computed(() => runs.value.find((run) => run.campaign)?.campaign ?? null)
 
-/** « Campagne démo · 3 contrôles, du plus récent au plus ancien. » */
-const subtitle = computed(() =>
-  [
-    campaign.value,
-    `${plural(runs.value.length, 'contrôle', 'contrôles')}, du plus récent au plus ancien.`,
-  ]
-    .filter(Boolean)
-    .join(' · '),
-)
+/**
+ * « Campagne démo · 3 contrôles, du plus récent au plus ancien. » Avec une portée, le nombre
+ * annoncé est celui qui reste affiché : « 2 contrôles sur 3 » (revue de F-4).
+ */
+const subtitle = computed(() => {
+  const count =
+    scope.value === 'all'
+      ? plural(runs.value.length, 'contrôle', 'contrôles')
+      : `${plural(shown.value.length, 'contrôle', 'contrôles')} sur ${formatNumber(runs.value.length)}`
+  return [campaign.value, `${count}, du plus récent au plus ancien.`].filter(Boolean).join(' · ')
+})
 
 function scopeOf(run: DatasetRun): string {
   return run.entry_id === null ? 'lot entier' : run.media ? `une vidéo · ${run.media}` : 'une vidéo'

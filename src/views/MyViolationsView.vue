@@ -15,6 +15,7 @@ import SeverityBadge from '@/components/common/SeverityBadge.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { closeDetails } from '@/composables/closeDetails'
 import { useResource } from '@/composables/useResource'
+import { UNKNOWN_AUTHOR } from '@/labels'
 import { formatNumber, plural } from '@/labels/format'
 
 /**
@@ -124,11 +125,30 @@ function objectOf(violation: MyViolation): string {
   return [violation.idah_name, image].filter(Boolean).join(' · ')
 }
 
-/** « Vous » pour une réponse de la personne connectée ; jamais l'e-mail d'une autre. */
+/**
+ * « Vous » pour une réponse de la personne connectée, « Une autre personne » sinon, jamais
+ * l'e-mail d'une autre. Sans auteur (IDAH ne l'a pas donné, contrat 0.17), on ne sait pas
+ * qui a répondu : « Auteur inconnu ».
+ */
 function authorOf(reply: NoteReply): string {
+  const author = reply.author?.trim().toLowerCase()
+  if (!author) {
+    return UNKNOWN_AUTHOR
+  }
   const own = session.me?.email?.trim().toLowerCase()
-  return own && reply.author.trim().toLowerCase() === own ? 'Vous' : 'Une autre personne'
+  return own && author === own ? 'Vous' : 'Une autre personne'
 }
+
+/**
+ * Sans alerte, « jamais contrôlé » et « contrôlé sans alerte » ne se distinguent pas :
+ * une formule vraie dans les deux cas (maquette E6, revue de F-5).
+ */
+const emptyText = computed(
+  () =>
+    `${state.value === 'todo' ? 'Aucune alerte à corriger.' : 'Aucune alerte sur vos vidéos.'} ` +
+    'Les vidéos que vous soumettez dans IDAH sont contrôlées automatiquement ; leurs alertes ' +
+    'apparaissent ici.',
+)
 
 const STATE_CHOICES: { value: State; label: string }[] = [
   { value: 'todo', label: 'À corriger (note ouverte ou pas de note)' },
@@ -158,12 +178,8 @@ const STATE_CHOICES: { value: State; label: string }[] = [
   />
 
   <template v-else-if="mine.data.value">
-    <EmptyState v-if="mine.data.value.total === 0 && state === 'todo'">
-      <span aria-hidden="true">✓ </span>Aucune alerte à corriger. Vos dernières vidéos contrôlées
-      n'ont aucune alerte ouverte.
-    </EmptyState>
-    <EmptyState v-else-if="mine.data.value.total === 0">
-      Aucune alerte sur vos vidéos contrôlées.
+    <EmptyState v-if="mine.data.value.total === 0">
+      <span v-if="state === 'todo'" aria-hidden="true">✓ </span>{{ emptyText }}
     </EmptyState>
 
     <template v-else>
@@ -189,7 +205,7 @@ const STATE_CHOICES: { value: State; label: string }[] = [
           </p>
           <p class="meta">
             <SeverityBadge :value="rulesByCode.get(violation.rule)?.severity ?? null" />
-            <NoteStatus :note="violation.note" />
+            <NoteStatus :note="violation.note" standalone />
             · <code>{{ violation.rule }}</code>
           </p>
           <!-- Échap complète le clavier de <details> (regles.md §9) : le gestionnaire doit être sur <details> pour agir aussi quand le focus est dans le contenu déplié. -->
