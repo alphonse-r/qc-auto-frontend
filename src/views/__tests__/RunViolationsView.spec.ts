@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -127,6 +130,22 @@ describe("E5 Alertes d'un contrôle", () => {
     const { wrapper } = await openAlerts(`/controles/42/alertes?video=${ENTRY_2}`)
     expect(rows(wrapper)).toHaveLength(1)
     expect(wrapper.find('.active-filters li').text()).toContain('Vidéo : video_demo_002.mp4')
+  })
+
+  it('borne la largeur des listes de filtres, pour que la page ne déborde pas', () => {
+    // jsdom ne calcule pas la mise en page : on vérifie les règles dans la feuille de l'écran.
+    const source = readFileSync(resolve(process.cwd(), 'src/views/RunViolationsView.vue'), 'utf8')
+    expect(/\.filter \{([^}]*)\}/.exec(source)?.[1]).toContain('max-width: 100%')
+    expect(/\nselect \{([^}]*)\}/.exec(source)?.[1]).toContain('max-width: min(360px, 100%)')
+  })
+
+  it('place le tableau des alertes dans une zone qui défile, nommée « Tableau des alertes »', async () => {
+    const { wrapper } = await openAlerts()
+    expect(wrapper.find('[role="region"][aria-label="Tableau des alertes"] table').exists()).toBe(
+      true,
+    )
+    // La ligne de compte, cible du focus après un changement de page, reste hors de la zone.
+    expect(wrapper.find('[role="region"] [data-page-count]').exists()).toBe(false)
   })
 
   it('« Tout effacer » retire tous les filtres, et rend le focus au premier filtre', async () => {
