@@ -45,7 +45,9 @@ describe("E3 Historique d'un lot", () => {
         .findAll('tbody tr')
         .map((row) => row.findAll('td').at(-1)!.text().replace(/\s+/g, ' ')),
     ).toEqual(['idah-42, session IDAH', 'Admin Démo, compte admin', 'Inconnu'])
-    expect(admin.wrapper.find('[role="region"][aria-label="Contrôles du lot"]').exists()).toBe(true)
+    expect(
+      admin.wrapper.find('[role="region"][aria-label="Tableau des contrôles du lot"]').exists(),
+    ).toBe(true)
 
     const pm = await openLot('/lots/LOT_DEMO_01', 'projectManager')
     expect(pm.wrapper.findAll('thead th').map((th) => th.text())).not.toContain('Lancé par')

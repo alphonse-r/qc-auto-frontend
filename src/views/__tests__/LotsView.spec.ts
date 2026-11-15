@@ -80,9 +80,11 @@ describe('E2 Lots', () => {
       'Identité non gardée, émetteur : QC-auto',
       'admin-local, jeton admin',
     ])
-    expect(wrapper.find('[role="region"][aria-label="Derniers contrôles"] table').exists()).toBe(
-      true,
-    )
+    // Le nom de la zone ne reprend pas le titre de la section, « Derniers contrôles » : sinon
+    // deux régions imbriquées porteraient le même nom (regles.md, section 8).
+    expect(
+      wrapper.find('[role="region"][aria-label="Tableau des derniers contrôles"] table').exists(),
+    ).toBe(true)
   })
 
   it("n'ajoute pas la colonne pour le project manager : ni en-tête, ni cellule", async () => {

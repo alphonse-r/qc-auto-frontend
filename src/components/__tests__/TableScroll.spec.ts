@@ -10,11 +10,11 @@ describe('TableScroll', () => {
 
   it("est une zone nommée, qui n'ajoute pas d'étape de tabulation tant qu'elle ne déborde pas", () => {
     const wrapper = mount(TableScroll, {
-      props: { label: 'Derniers contrôles' },
+      props: { label: 'Tableau des derniers contrôles' },
       slots: { default: '<table><tbody><tr><td>1</td></tr></tbody></table>' },
     })
     expect(wrapper.attributes('role')).toBe('region')
-    expect(wrapper.attributes('aria-label')).toBe('Derniers contrôles')
+    expect(wrapper.attributes('aria-label')).toBe('Tableau des derniers contrôles')
     expect(wrapper.attributes('tabindex')).toBeUndefined()
     expect(wrapper.find('table').exists()).toBe(true)
   })
@@ -33,7 +33,7 @@ describe('TableScroll', () => {
       },
     )
     const wrapper = mount(TableScroll, {
-      props: { label: 'Contrôles du lot' },
+      props: { label: 'Tableau des contrôles du lot' },
       slots: { default: '<table></table>' },
     })
     const element = wrapper.element as HTMLElement

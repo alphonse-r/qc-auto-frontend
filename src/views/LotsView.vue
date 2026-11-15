@@ -143,7 +143,7 @@ function scopeOf(run: RunSummary): string {
       </EmptyState>
 
       <template v-else>
-        <TableScroll label="Derniers contrôles">
+        <TableScroll label="Tableau des derniers contrôles">
           <table class="data-table">
             <thead>
               <tr>

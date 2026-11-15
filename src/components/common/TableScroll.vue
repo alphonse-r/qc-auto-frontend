@@ -8,6 +8,10 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
  * La zone n'est focalisable (`tabindex="0"`) que lorsqu'elle déborde vraiment : on la fait
  * alors défiler aux flèches. Sinon, elle n'ajoute aucune étape de tabulation. Le débordement
  * est remesuré à chaque changement de taille (ResizeObserver).
+ *
+ * Son nom (`label`) commence par « Tableau » et ne reprend jamais le titre de la section qui
+ * la contient : sinon, le lecteur d'écran annoncerait deux régions du même nom (regles.md,
+ * section 8).
  */
 defineProps<{ label: string }>()
 

@@ -200,7 +200,7 @@ const SCOPE_CHOICES: { value: Scope; label: string }[] = [
         </template>
       </EmptyState>
 
-      <TableScroll v-else label="Contrôles du lot">
+      <TableScroll v-else label="Tableau des contrôles du lot">
         <table class="data-table">
           <thead>
             <tr>
