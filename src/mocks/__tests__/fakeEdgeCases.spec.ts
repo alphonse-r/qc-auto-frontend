@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { MY_VIOLATIONS, RUN_VIOLATIONS, RUNS } from '@/mocks/fixtures/runs'
+import {
+  DATASET_RUNS,
+  MY_VIOLATIONS,
+  RUN_SUMMARIES,
+  RUN_VIOLATIONS,
+  RUNS,
+} from '@/mocks/fixtures/runs'
 import { createFakeTransport } from '@/mocks/transport'
 import { createTestApi, TEST_API_BASE_URL } from '../../../tests/support/api'
 
@@ -149,8 +155,17 @@ describe('les données fictives, format des dates', () => {
         expect(reply.written_at ?? 'Z').toMatch(/Z$/)
       }
     }
-    for (const run of Object.values(RUNS)) {
-      expect(run.started_at).toMatch(/\+00:00$/)
+    // started_at partout où un contrôle apparaît : détail, listes, historiques, alertes de
+    // l'opérateur (remarque de qa).
+    const startedAt = [
+      ...Object.values(RUNS),
+      ...RUN_SUMMARIES,
+      ...Object.values(DATASET_RUNS).flatMap((history) => history.runs),
+      ...MY_VIOLATIONS,
+    ].map((item) => item.started_at)
+    expect(startedAt.length).toBeGreaterThan(0)
+    for (const value of startedAt) {
+      expect(value).toMatch(/\+00:00$/)
     }
   })
 })
