@@ -474,6 +474,16 @@ function detailSummary(violation: Violation): string {
   margin-bottom: 10px;
 }
 
+/*
+ * Une liste prend la largeur de sa plus longue option (un titre de règle) : à 360 px, la
+ * liste « Règle » faisait déborder la page de 38 px. Le filtre peut donc rétrécir, et la
+ * liste ne dépasse jamais sa place (revue de ux-designer).
+ */
+.filter {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .filter label {
   display: block;
   font-weight: 600;
@@ -488,7 +498,7 @@ select {
   border: 1px solid var(--color-control-border);
   border-radius: var(--radius);
   background: var(--color-surface);
-  max-width: 360px;
+  max-width: min(360px, 100%);
 }
 
 .results {
