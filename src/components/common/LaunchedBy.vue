@@ -62,6 +62,13 @@ const sentenceTail = computed(() =>
 <style scoped>
 .launched-by {
   display: block;
+  /*
+   * overflow-wrap: anywhere laisse passer à la ligne une identité de 64 caractères sans
+   * espace, mais fait tomber la largeur minimale de la colonne à une lettre : à 200 %, les
+   * mots étaient coupés au milieu (« Incon / nu »). min-width garde des mots entiers ; la
+   * zone du tableau défile alors un peu plus (revue de ux-designer).
+   */
+  min-width: 10em;
   overflow-wrap: anywhere;
 }
 

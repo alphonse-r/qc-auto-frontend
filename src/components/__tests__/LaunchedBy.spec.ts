@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -20,6 +23,17 @@ describe('LaunchedBy, cellule de liste', () => {
     expect(wrapper.find('.kind').text()).toBe('compte admin')
     expect(wrapper.find('.visually-hidden').text()).toBe(',')
     expect(read(wrapper.text())).toBe('Noé Admin, compte admin')
+  })
+
+  it('garde une largeur minimale à la cellule, pour ne pas couper les mots au milieu', () => {
+    // jsdom ne calcule pas la mise en page : on vérifie la règle dans la feuille du composant.
+    const source = readFileSync(
+      resolve(process.cwd(), 'src/components/common/LaunchedBy.vue'),
+      'utf8',
+    )
+    const rule = /\.launched-by \{([^}]*)\}/.exec(source)?.[1] ?? ''
+    expect(rule).toContain('min-width: 10em')
+    expect(rule).toContain('overflow-wrap: anywhere')
   })
 
   it('met un identifiant en chasse fixe, et grise « Inconnu » sans sorte', () => {
