@@ -15,6 +15,7 @@ import NoteStatus from '@/components/common/NoteStatus.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import RecipientBadge from '@/components/common/RecipientBadge.vue'
 import SeverityBadge from '@/components/common/SeverityBadge.vue'
+import TableScroll from '@/components/common/TableScroll.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { closeDetails } from '@/composables/closeDetails'
 import { useResource } from '@/composables/useResource'
@@ -360,90 +361,94 @@ function detailSummary(violation: Violation): string {
       </EmptyState>
 
       <template v-else>
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th scope="col">Gravité</th>
-              <th scope="col">Alerte</th>
-              <th scope="col">Vidéo</th>
-              <th scope="col" class="num">Image</th>
-              <th scope="col">Destinataire</th>
-              <th scope="col">Note</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(violation, index) in violations.data.value.violations" :key="index">
-              <td><SeverityBadge :value="rulesByCode.get(violation.rule)?.severity ?? null" /></td>
-              <td class="alert">
-                <p class="title">
-                  {{ titleOf(violation.rule)
-                  }}<template v-if="violation.idah_name"> · {{ violation.idah_name }}</template>
-                </p>
-                <p class="api-text">{{ violation.message }}</p>
-                <!-- Échap complète le clavier de <details> (regles.md §9) : le gestionnaire doit être sur <details> pour agir aussi quand le focus est dans le contenu déplié. -->
-                <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
-                <details @keydown.esc="closeDetails">
-                  <summary>{{ detailSummary(violation) }}</summary>
-                  <p v-if="rulesByCode.get(violation.rule)?.recommendation" class="api-text">
-                    Recommandation : {{ rulesByCode.get(violation.rule)?.recommendation }}
+        <TableScroll label="Tableau des alertes">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Gravité</th>
+                <th scope="col">Alerte</th>
+                <th scope="col">Vidéo</th>
+                <th scope="col" class="num">Image</th>
+                <th scope="col">Destinataire</th>
+                <th scope="col">Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(violation, index) in violations.data.value.violations" :key="index">
+                <td>
+                  <SeverityBadge :value="rulesByCode.get(violation.rule)?.severity ?? null" />
+                </td>
+                <td class="alert">
+                  <p class="title">
+                    {{ titleOf(violation.rule)
+                    }}<template v-if="violation.idah_name"> · {{ violation.idah_name }}</template>
                   </p>
-                  <div v-if="violation.note && violation.note.replies.length > 0" class="replies">
-                    <h3>Réponses écrites sous la note dans IDAH</h3>
-                    <div
-                      v-for="(reply, replyIndex) in violation.note.replies"
-                      :key="replyIndex"
-                      class="reply"
-                    >
-                      <p class="reply-meta">
-                        {{ replyAuthorLabel(reply.author)
-                        }}<template v-if="reply.written_at">
-                          · <DateTime :value="reply.written_at"
-                        /></template>
-                      </p>
-                      <p class="api-text">{{ reply.text }}</p>
+                  <p class="api-text">{{ violation.message }}</p>
+                  <!-- Échap complète le clavier de <details> (regles.md §9) : le gestionnaire doit être sur <details> pour agir aussi quand le focus est dans le contenu déplié. -->
+                  <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
+                  <details @keydown.esc="closeDetails">
+                    <summary>{{ detailSummary(violation) }}</summary>
+                    <p v-if="rulesByCode.get(violation.rule)?.recommendation" class="api-text">
+                      Recommandation : {{ rulesByCode.get(violation.rule)?.recommendation }}
+                    </p>
+                    <div v-if="violation.note && violation.note.replies.length > 0" class="replies">
+                      <h3>Réponses écrites sous la note dans IDAH</h3>
+                      <div
+                        v-for="(reply, replyIndex) in violation.note.replies"
+                        :key="replyIndex"
+                        class="reply"
+                      >
+                        <p class="reply-meta">
+                          {{ replyAuthorLabel(reply.author)
+                          }}<template v-if="reply.written_at">
+                            · <DateTime :value="reply.written_at"
+                          /></template>
+                        </p>
+                        <p class="api-text">{{ reply.text }}</p>
+                      </div>
                     </div>
-                  </div>
-                  <ul class="meta">
-                    <li v-if="violation.category">Catégorie : {{ violation.category }}</li>
-                    <li v-if="violation.track_id">
-                      Identifiant de l'objet : <code>{{ violation.track_id }}</code>
-                      <template v-if="canCopy">
-                        <button
-                          type="button"
-                          class="link-button"
-                          @click="copyTrack(index, violation.track_id)"
-                        >
-                          Copier
-                        </button>
-                        <span role="status" class="copy-feedback">{{
-                          copyFeedbackText(index)
-                        }}</span>
-                      </template>
-                    </li>
-                    <li v-if="violation.annotator">Auteur : {{ violation.annotator }}</li>
-                    <li>
-                      Règle : <code>{{ violation.rule }}</code>
-                    </li>
-                  </ul>
-                </details>
-              </td>
-              <td>
-                {{
-                  violation.entry_id === null
-                    ? 'lot entier'
-                    : (violation.media ?? violation.entry_id)
-                }}
-              </td>
-              <td class="num">
-                {{ violation.frame === null ? '–' : formatNumber(violation.frame) }}
-              </td>
-              <td>
-                <RecipientBadge :value="rulesByCode.get(violation.rule)?.recipient ?? null" />
-              </td>
-              <td><NoteStatus :note="violation.note" checked /></td>
-            </tr>
-          </tbody>
-        </table>
+                    <ul class="meta">
+                      <li v-if="violation.category">Catégorie : {{ violation.category }}</li>
+                      <li v-if="violation.track_id">
+                        Identifiant de l'objet : <code>{{ violation.track_id }}</code>
+                        <template v-if="canCopy">
+                          <button
+                            type="button"
+                            class="link-button"
+                            @click="copyTrack(index, violation.track_id)"
+                          >
+                            Copier
+                          </button>
+                          <span role="status" class="copy-feedback">{{
+                            copyFeedbackText(index)
+                          }}</span>
+                        </template>
+                      </li>
+                      <li v-if="violation.annotator">Auteur : {{ violation.annotator }}</li>
+                      <li>
+                        Règle : <code>{{ violation.rule }}</code>
+                      </li>
+                    </ul>
+                  </details>
+                </td>
+                <td>
+                  {{
+                    violation.entry_id === null
+                      ? 'lot entier'
+                      : (violation.media ?? violation.entry_id)
+                  }}
+                </td>
+                <td class="num">
+                  {{ violation.frame === null ? '–' : formatNumber(violation.frame) }}
+                </td>
+                <td>
+                  <RecipientBadge :value="rulesByCode.get(violation.rule)?.recipient ?? null" />
+                </td>
+                <td><NoteStatus :note="violation.note" checked /></td>
+              </tr>
+            </tbody>
+          </table>
+        </TableScroll>
         <PaginationBar
           :offset="violations.data.value.offset"
           :limit="violations.data.value.limit"

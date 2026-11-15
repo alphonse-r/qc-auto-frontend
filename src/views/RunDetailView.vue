@@ -17,6 +17,7 @@ import RecipientBadge from '@/components/common/RecipientBadge.vue'
 import RuleStatusLabel from '@/components/common/RuleStatusLabel.vue'
 import SeverityBadge from '@/components/common/SeverityBadge.vue'
 import LaunchedBy from '@/components/common/LaunchedBy.vue'
+import TableScroll from '@/components/common/TableScroll.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { originLabel, ruleRan } from '@/labels'
@@ -209,41 +210,43 @@ function scopeLine(current: Run): string {
         :retryable="catalogue.error.value.retryable"
         @retry="catalogue.reload"
       />
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th scope="col">Règle</th>
-            <th scope="col">État</th>
-            <th scope="col" class="num">Alertes</th>
-            <th scope="col">Gravité</th>
-            <th scope="col">Destinataire</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="rule in orderedRules(data)" :key="rule.code">
-            <td>
-              <span v-if="descriptions.get(rule.code)" class="description api-text">{{
-                descriptions.get(rule.code)
-              }}</span>
-              <RouterLink
-                v-if="ruleRan(rule.status) && rule.violations > 0"
-                class="mono"
-                :to="{
-                  name: 'run-violations',
-                  params: { runId: data.run_id },
-                  query: { regle: rule.code },
-                }"
-                >{{ rule.code }}</RouterLink
-              >
-              <span v-else class="mono">{{ rule.code }}</span>
-            </td>
-            <td><RuleStatusLabel :status="rule.status" :reason="rule.reason" /></td>
-            <td class="num">{{ ruleRan(rule.status) ? formatNumber(rule.violations) : '–' }}</td>
-            <td><SeverityBadge :value="rule.severity" /></td>
-            <td><RecipientBadge :value="rule.recipient" /></td>
-          </tr>
-        </tbody>
-      </table>
+      <TableScroll label="Tableau des règles">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Règle</th>
+              <th scope="col">État</th>
+              <th scope="col" class="num">Alertes</th>
+              <th scope="col">Gravité</th>
+              <th scope="col">Destinataire</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="rule in orderedRules(data)" :key="rule.code">
+              <td>
+                <span v-if="descriptions.get(rule.code)" class="description api-text">{{
+                  descriptions.get(rule.code)
+                }}</span>
+                <RouterLink
+                  v-if="ruleRan(rule.status) && rule.violations > 0"
+                  class="mono"
+                  :to="{
+                    name: 'run-violations',
+                    params: { runId: data.run_id },
+                    query: { regle: rule.code },
+                  }"
+                  >{{ rule.code }}</RouterLink
+                >
+                <span v-else class="mono">{{ rule.code }}</span>
+              </td>
+              <td><RuleStatusLabel :status="rule.status" :reason="rule.reason" /></td>
+              <td class="num">{{ ruleRan(rule.status) ? formatNumber(rule.violations) : '–' }}</td>
+              <td><SeverityBadge :value="rule.severity" /></td>
+              <td><RecipientBadge :value="rule.recipient" /></td>
+            </tr>
+          </tbody>
+        </table>
+      </TableScroll>
     </section>
 
     <section aria-labelledby="videos-title">
@@ -282,31 +285,33 @@ function scopeLine(current: Run): string {
           @retry="entries.reload"
         />
         <template v-else-if="entries.data.value">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Vidéo</th>
-                <th scope="col" class="num">Alertes</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="entry in entries.data.value.entries" :key="entry.entry_id">
-                <td>
-                  <RouterLink
-                    v-if="entry.violations > 0"
-                    :to="{
-                      name: 'run-violations',
-                      params: { runId: data.run_id },
-                      query: { video: entry.entry_id },
-                    }"
-                    >{{ entry.media ?? entry.entry_id }}</RouterLink
-                  >
-                  <span v-else>{{ entry.media ?? entry.entry_id }}</span>
-                </td>
-                <td class="num">{{ formatNumber(entry.violations) }}</td>
-              </tr>
-            </tbody>
-          </table>
+          <TableScroll label="Tableau des vidéos">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Vidéo</th>
+                  <th scope="col" class="num">Alertes</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="entry in entries.data.value.entries" :key="entry.entry_id">
+                  <td>
+                    <RouterLink
+                      v-if="entry.violations > 0"
+                      :to="{
+                        name: 'run-violations',
+                        params: { runId: data.run_id },
+                        query: { video: entry.entry_id },
+                      }"
+                      >{{ entry.media ?? entry.entry_id }}</RouterLink
+                    >
+                    <span v-else>{{ entry.media ?? entry.entry_id }}</span>
+                  </td>
+                  <td class="num">{{ formatNumber(entry.violations) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </TableScroll>
           <PaginationBar
             :offset="entries.data.value.offset"
             :limit="entries.data.value.limit"

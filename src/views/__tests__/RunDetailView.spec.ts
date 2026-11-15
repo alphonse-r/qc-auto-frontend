@@ -186,6 +186,22 @@ describe("E4 Détail d'un contrôle", () => {
     expect(wrapper.text()).not.toContain('Lancé par')
   })
 
+  it('place chaque tableau dans une zone qui défile, nommée « Tableau des … »', async () => {
+    const { wrapper } = await openRun()
+    for (const [name, title] of [
+      ['Tableau des règles', 'Règles'],
+      ['Tableau des vidéos', 'Vidéos'],
+    ] as const) {
+      const region = wrapper.find(`[role="region"][aria-label="${name}"]`)
+      expect(region.find('table').exists(), name).toBe(true)
+      // Le nom ne reprend pas le titre de la section qui contient la zone (regles.md §8).
+      const section = region.element.closest('section')!
+      expect(section.querySelector('h2')!.textContent!.trim().startsWith(title)).toBe(true)
+      expect(name).not.toBe(section.querySelector('h2')!.textContent!.trim())
+    }
+    expect(wrapper.findAll('table').length).toBe(wrapper.findAll('[role="region"] table').length)
+  })
+
   it("compte les alertes par le journal quand le total n'est pas encore fourni", async () => {
     const { violations, ...withoutTotal } = RUNS[42]!
     const { wrapper } = await openRun('/controles/42', 'admin', runReply(withoutTotal))

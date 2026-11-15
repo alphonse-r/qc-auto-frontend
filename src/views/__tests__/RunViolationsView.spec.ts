@@ -129,6 +129,15 @@ describe("E5 Alertes d'un contrôle", () => {
     expect(wrapper.find('.active-filters li').text()).toContain('Vidéo : video_demo_002.mp4')
   })
 
+  it('place le tableau des alertes dans une zone qui défile, nommée « Tableau des alertes »', async () => {
+    const { wrapper } = await openAlerts()
+    expect(wrapper.find('[role="region"][aria-label="Tableau des alertes"] table').exists()).toBe(
+      true,
+    )
+    // La ligne de compte, cible du focus après un changement de page, reste hors de la zone.
+    expect(wrapper.find('[role="region"] [data-page-count]').exists()).toBe(false)
+  })
+
   it('« Tout effacer » retire tous les filtres, et rend le focus au premier filtre', async () => {
     const { wrapper, router } = await openAlerts(
       `/controles/42/alertes?regle=TRK_KEYFRAME_SPACING&video=${ENTRY_1}`,
