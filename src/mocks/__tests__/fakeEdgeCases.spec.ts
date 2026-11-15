@@ -211,6 +211,10 @@ describe('le faux serveur, campagnes', () => {
     await expect(client.request('GET', '/campaigns/abc')).rejects.toMatchObject({
       kind: 'invalid',
     })
+    // Un entier négatif passe la validation du serveur : 404, pas 422 (remarque de qa).
+    await expect(client.request('GET', '/campaigns/-1')).rejects.toMatchObject({
+      kind: 'notFound',
+    })
     await expect(api.listCampaigns({ limit: 0, offset: 0 })).rejects.toMatchObject({
       kind: 'invalid',
     })

@@ -347,7 +347,9 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     'GET',
     '/campaigns/:campaignId',
     ({ params }) => {
-      if (!/^\d+$/.test(params.campaignId!)) {
+      // Comme le serveur : campaign_id est un entier, un négatif passe la validation et
+      // répond 404 ; seul ce qui n'est pas un entier répond 422.
+      if (!/^-?\d+$/.test(params.campaignId!)) {
         return validationError('campaign_id', params.campaignId)
       }
       const campaign = CAMPAIGNS.find((c) => c.id === Number(params.campaignId))
