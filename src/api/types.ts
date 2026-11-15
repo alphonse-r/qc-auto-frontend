@@ -163,9 +163,12 @@ export interface Run extends WithLaunchedBy {
   media?: string | null
   /** À faire évoluer : null quand aucune alerte du run n'a de note dans IDAH. */
   notes?: { closed_without_fix: number } | null
-  /** À faire évoluer (demande une migration) : absents d'ici là. */
-  scope?: Scope
-  warnings?: string[]
+  /**
+   * Contrat 0.27 : toujours présents. `null` veut dire « non enregistré » (contrôle d'avant
+   * la migration 012) ; une liste vide, « aucun avertissement ».
+   */
+  scope: Scope | null
+  warnings: string[] | null
 }
 
 /** Une vidéo d'un contrôle. */
