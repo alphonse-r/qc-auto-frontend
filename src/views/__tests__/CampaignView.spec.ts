@@ -109,7 +109,7 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
               name: 'Campagne démo',
               dataset_pattern: null,
               created_at: '2026-11-01T08:00:00Z',
-              has_referential: false,
+              referential_status: 'none',
               disabled_rules: [],
               thresholds: 'texte',
             },
@@ -134,7 +134,7 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
               name: '<img src=x onerror=alert(1)>',
               dataset_pattern: '<b>LOT</b>',
               created_at: '2026-11-01T08:00:00Z',
-              has_referential: false,
+              referential_status: 'none',
               disabled_rules: ['<script>alert(1)</script>'],
               thresholds: { '<img src=y onerror=alert(2)>': { '<b>seuil</b>': '<i>v</i>' } },
             },
@@ -190,6 +190,44 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
     await router.push('/campagnes/5')
     await flushPromises()
     expect(wrapper.find('main h1').text()).toBe('Campagne essai')
+  })
+
+  it("dit l'état du référentiel de secours : déclaré, aucun, illisible avec sa conséquence", async () => {
+    const declared = await openCampaign('/campagnes/3')
+    expect(declared.wrapper.find('.context').text()).toContain('référentiel de secours déclaré')
+    expect(declared.wrapper.find('.warning-block').exists()).toBe(false)
+
+    const none = await openCampaign('/campagnes/5')
+    expect(none.wrapper.find('.context').text()).toContain('aucun référentiel de secours')
+
+    // Illisible : le moteur ne contrôle pas les lots de la campagne ; dit en toutes lettres.
+    const unreadable = await openCampaign('/campagnes/7')
+    expect(unreadable.wrapper.find('.warning-block').text()).toBe(
+      "⚠ Référentiel de secours illisible : le contrôle des lots de cette campagne échoue tant qu'il n'est pas corrigé en base.",
+    )
+    expect(unreadable.wrapper.find('.context').text()).not.toContain('référentiel')
+  })
+
+  it('affiche telle quelle une valeur inconnue du référentiel', async () => {
+    const { wrapper } = await openCampaign('/campagnes/5', {
+      fake: {
+        overrides: {
+          'GET /campaigns/5': {
+            status: 200,
+            body: {
+              id: 5,
+              name: 'Campagne essai',
+              dataset_pattern: null,
+              created_at: '2026-11-05T14:30:00Z',
+              referential_status: 'inconnu_demo',
+              disabled_rules: [],
+              thresholds: {},
+            },
+          },
+        },
+      },
+    })
+    expect(wrapper.find('.context').text()).toContain('référentiel de secours : inconnu_demo')
   })
 
   it('ne propose aucun champ ni aucun bouton', async () => {

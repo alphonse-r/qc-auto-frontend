@@ -95,3 +95,26 @@ export function thresholdRows(thresholds: unknown, rules: Rule[] | null): Thresh
   }
   return { kind: 'rows', rows }
 }
+
+/**
+ * Le référentiel de secours, tel que le moteur le lit (contrat 0.36). `warning` : l'état
+ * empêche le contrôle des lots de la campagne ; l'écran le dit en toutes lettres, pas par la
+ * seule couleur. Une valeur inconnue s'affiche telle quelle.
+ */
+export function referentialLabel(status: string): { text: string; warning: boolean } {
+  switch (status) {
+    case 'none':
+      return { text: 'aucun référentiel de secours', warning: false }
+    case 'declared':
+      return { text: 'référentiel de secours déclaré', warning: false }
+    case 'unreadable':
+      return {
+        text:
+          'Référentiel de secours illisible : le contrôle des lots de cette campagne échoue ' +
+          "tant qu'il n'est pas corrigé en base.",
+        warning: true,
+      }
+    default:
+      return { text: `référentiel de secours : ${status}`, warning: false }
+  }
+}

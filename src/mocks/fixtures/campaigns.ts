@@ -3,7 +3,7 @@
  * d'une campagne réelle. Elles couvrent les cas limites que la table, remplie à la main,
  * peut vraiment porter : un motif à null, des seuils vides, un code inconnu du catalogue,
  * un seuil inconnu, une valeur qui n'est pas un nombre, une règle dont la valeur n'est pas
- * un objet.
+ * un objet, un référentiel illisible.
  */
 import type { CampaignDetail, CampaignSummary } from '@/api/types'
 
@@ -13,7 +13,7 @@ export const CAMPAIGNS: CampaignDetail[] = [
     name: 'Campagne démo',
     dataset_pattern: 'LOT\\_DEMO\\_%',
     created_at: '2026-11-01T08:00:00Z',
-    has_referential: true,
+    referential_status: 'declared',
     disabled_rules: ['GEO_OUT_OF_BOUNDS'],
     thresholds: { TRK_KEYFRAME_SPACING: { spacing: 5, factor: 2 } },
   },
@@ -22,7 +22,7 @@ export const CAMPAIGNS: CampaignDetail[] = [
     name: 'Campagne essai',
     dataset_pattern: null,
     created_at: '2026-11-05T14:30:00Z',
-    has_referential: false,
+    referential_status: 'none',
     disabled_rules: [],
     thresholds: {},
   },
@@ -31,7 +31,8 @@ export const CAMPAIGNS: CampaignDetail[] = [
     name: 'Campagne mal remplie',
     dataset_pattern: 'LOT\\_ESSAI\\_%',
     created_at: '2026-11-08T09:15:00Z',
-    has_referential: false,
+    // Un référentiel mal rempli à la main : le contrôle de ses lots échoue (contrat 0.36).
+    referential_status: 'unreadable',
     disabled_rules: ['CODE_INCONNU_DEMO', 'GRP_LABEL_CONFLICT'],
     thresholds: {
       // Un seuil connu, un seuil inconnu, une valeur qui n'est pas un nombre.

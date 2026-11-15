@@ -9,7 +9,7 @@ import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
 import { useResource } from '@/composables/useResource'
-import { thresholdRows } from '@/labels/campaign'
+import { referentialLabel, thresholdRows } from '@/labels/campaign'
 
 /**
  * E9 Campagne, en lecture seule, pour l'admin (contrat 0.33 et 0.34). La campagne est
@@ -43,6 +43,10 @@ const disabledRules = computed(() =>
     const rule = rules.value?.find((candidate) => candidate.code === code) ?? null
     return { code, description: rule?.description ?? null, unknown: rules.value !== null && !rule }
   }),
+)
+
+const referential = computed(() =>
+  referentialLabel(campaign.data.value?.referential_status ?? 'none'),
 )
 
 const thresholds = computed(() =>
@@ -82,14 +86,12 @@ const thresholds = computed(() =>
       </li>
       <li v-else>Aucun motif : la campagne n'est jamais déduite d'un nom de lot</li>
       <li>créée le <DateTime :value="campaign.data.value.created_at" /></li>
-      <li>
-        {{
-          campaign.data.value.has_referential
-            ? 'référentiel de secours déclaré'
-            : 'aucun référentiel de secours'
-        }}
-      </li>
+      <li v-if="!referential.warning">{{ referential.text }}</li>
     </ul>
+    <!-- Un référentiel illisible bloque le contrôle des lots : dit en toutes lettres (contrat 0.36). -->
+    <p v-if="referential.warning" class="warning-block">
+      <span aria-hidden="true">⚠ </span>{{ referential.text }}
+    </p>
     <p class="help">Lecture seule.</p>
 
     <p v-if="catalogue.error.value" class="notice" role="status">
@@ -201,6 +203,13 @@ code,
 .notice {
   border: 1px solid var(--color-border);
   border-left: 4px solid var(--color-action);
+  padding: 8px 12px;
+  border-radius: var(--radius);
+}
+.warning-block {
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-error-text);
+  background: var(--color-warning-background);
   padding: 8px 12px;
   border-radius: var(--radius);
 }
