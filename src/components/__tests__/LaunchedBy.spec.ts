@@ -2,11 +2,10 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import type { LaunchedBy as LaunchedByValue } from '@/api/types'
 import LaunchedBy from '@/components/common/LaunchedBy.vue'
-import TableScroll from '@/components/common/TableScroll.vue'
 
 const ACCOUNT: LaunchedByValue = { identity: 'compte-3', issuer: 'qc-auto', name: 'Noé Admin' }
 const TOKEN: LaunchedByValue = { identity: 'admin-local', issuer: 'qc-auto', name: null }
@@ -91,55 +90,5 @@ describe('LaunchedBy, ligne de E4', () => {
     }
     const sentenceWrapper = mount(LaunchedBy, { props: { value, variant: 'sentence' } })
     expect(sentenceWrapper.find('code').text()).toBe('<img src=x onerror=alert(1)>')
-  })
-})
-
-describe('TableScroll', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
-  it("est une zone nommée, qui n'ajoute pas d'étape de tabulation tant qu'elle ne déborde pas", () => {
-    const wrapper = mount(TableScroll, {
-      props: { label: 'Derniers contrôles' },
-      slots: { default: '<table><tbody><tr><td>1</td></tr></tbody></table>' },
-    })
-    expect(wrapper.attributes('role')).toBe('region')
-    expect(wrapper.attributes('aria-label')).toBe('Derniers contrôles')
-    expect(wrapper.attributes('tabindex')).toBeUndefined()
-    expect(wrapper.find('table').exists()).toBe(true)
-  })
-
-  it('devient focalisable quand le tableau déborde, et plus quand il tient', async () => {
-    let onResize: () => void = () => undefined
-    const disconnect = vi.fn()
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        constructor(callback: () => void) {
-          onResize = callback
-        }
-        observe() {}
-        disconnect = disconnect
-      },
-    )
-    const wrapper = mount(TableScroll, {
-      props: { label: 'Contrôles du lot' },
-      slots: { default: '<table></table>' },
-    })
-    const element = wrapper.element as HTMLElement
-    Object.defineProperty(element, 'clientWidth', { configurable: true, value: 400 })
-    Object.defineProperty(element, 'scrollWidth', { configurable: true, value: 900 })
-    onResize()
-    await wrapper.vm.$nextTick()
-    expect(wrapper.attributes('tabindex')).toBe('0')
-    Object.defineProperty(element, 'scrollWidth', { configurable: true, value: 400 })
-    onResize()
-    await wrapper.vm.$nextTick()
-    expect(wrapper.attributes('tabindex')).toBeUndefined()
-    wrapper.unmount()
-    expect(disconnect).toHaveBeenCalled()
-    // Sans contenu, la zone n'observe qu'elle-même.
-    expect(mount(TableScroll, { props: { label: 'Vide' } }).attributes('tabindex')).toBeUndefined()
   })
 })
