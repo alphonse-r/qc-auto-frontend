@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
  * Test de fumée du démarrage (src/main.ts) : la vraie application, branchée sur un `fetch`
@@ -27,8 +27,28 @@ const json = (body: unknown) =>
     headers: { 'Content-Type': 'application/json' },
   })
 
+/**
+ * Le délai du démarrage à froid : il couvre la transformation de tous les modules de
+ * l'application sous forte charge (sous la couverture, et pendant que les autres fichiers
+ * démarrent), jamais le temps d'un test. Le délai des tests ne bouge pas.
+ */
+const DELAI_DU_DEMARRAGE_MS = 60_000
+
 describe("le démarrage de l'application", () => {
   let root: HTMLElement
+
+  // Un démarrage complet, payé une fois avant les tests, par le chemin le plus court
+  // (aucune adresse, donc aucun appel) : il fait transformer tous les modules de main.ts,
+  // que le premier test paierait sinon dans son propre délai (plan
+  // tests-front-demarrage-hors-delai.md). Chaque test garde ensuite son propre démarrage,
+  // sur des modules remis à zéro par startApp.
+  beforeAll(async () => {
+    const racine = appRoot()
+    vi.stubEnv('VITE_API_BASE_URL', '')
+    await startApp()
+    racine.remove()
+    vi.unstubAllEnvs()
+  }, DELAI_DU_DEMARRAGE_MS)
 
   beforeEach(() => {
     root = appRoot()
