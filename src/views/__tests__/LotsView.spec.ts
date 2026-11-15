@@ -66,6 +66,33 @@ describe('E2 Lots', () => {
     expect(rows[1]!.findAll('td')[5]!.text()).toBe('0')
   })
 
+  it("montre à l'admin qui a lancé chaque contrôle, en dernière colonne", async () => {
+    const { wrapper } = await openLots()
+    const headers = wrapper.findAll('thead th').map((th) => th.text())
+    expect(headers.at(-1)).toBe('Lancé par')
+    const launchers = wrapper
+      .findAll('tbody tr')
+      .map((row) => row.findAll('td').at(-1)!.text().replace(/\s+/g, ' '))
+    expect(launchers).toEqual([
+      'idah-42, session IDAH',
+      'Admin Démo, compte admin',
+      'Inconnu',
+      'Identité non gardée, émetteur : QC-auto',
+    ])
+    expect(wrapper.find('[role="region"][aria-label="Derniers contrôles"] table').exists()).toBe(
+      true,
+    )
+  })
+
+  it("n'ajoute pas la colonne pour le project manager : ni en-tête, ni cellule", async () => {
+    const { wrapper } = await openLots('projectManager')
+    expect(wrapper.findAll('thead th').map((th) => th.text())).not.toContain('Lancé par')
+    const columns = wrapper.findAll('thead th').length
+    for (const row of wrapper.findAll('tbody tr')) {
+      expect(row.findAll('td')).toHaveLength(columns)
+    }
+  })
+
   it('mène au lot et au contrôle par de vrais liens', async () => {
     const { wrapper } = await openLots()
     const links = wrapper.findAll('tbody tr')[1]!.findAll('a')

@@ -12,6 +12,8 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
+import LaunchedBy from '@/components/common/LaunchedBy.vue'
+import TableScroll from '@/components/common/TableScroll.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { originLabel } from '@/labels'
@@ -40,6 +42,9 @@ onMounted(() => {
   void health.reload()
 })
 watch(offset, () => void runs.reload())
+
+/** « Lancé par » : l'admin seulement, décidé sur le type d'accès (maquette lance-par.html). */
+const showLauncher = computed(() => session.allows('run.launchedBy'))
 
 const fallback = computed(
   () => runs.error.value !== null && ['notFound', 'forbidden'].includes(runs.error.value.kind),
@@ -138,43 +143,47 @@ function scopeOf(run: RunSummary): string {
       </EmptyState>
 
       <template v-else>
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th scope="col">Lot</th>
-              <th scope="col">Date du contrôle</th>
-              <th scope="col">Portée</th>
-              <th scope="col">Origine</th>
-              <th scope="col" class="num">Alertes</th>
-              <th scope="col" class="num">Notes fermées sans correction</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="run in runs.data.value.runs" :key="run.run_id">
-              <td>
-                <RouterLink :to="{ name: 'lot', params: { dataset: run.dataset } }">{{
-                  run.dataset
-                }}</RouterLink>
-              </td>
-              <td>
-                <RouterLink :to="{ name: 'run', params: { runId: run.run_id } }">
-                  <span class="visually-hidden">Contrôle n° {{ run.run_id }}, </span>
-                  <DateTime :value="run.started_at" />
-                </RouterLink>
-              </td>
-              <td>{{ scopeOf(run) }}</td>
-              <td>{{ originLabel(run.origin).text }}</td>
-              <td class="num">{{ formatNumber(run.violations) }}</td>
-              <td class="num">
-                <template v-if="run.closed_without_fix === undefined">–</template>
-                <template v-else-if="run.closed_without_fix > 0">
-                  <span aria-hidden="true">⚠ </span>{{ formatNumber(run.closed_without_fix) }}
-                </template>
-                <template v-else>0</template>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <TableScroll label="Derniers contrôles">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Lot</th>
+                <th scope="col">Date du contrôle</th>
+                <th scope="col">Portée</th>
+                <th scope="col">Origine</th>
+                <th scope="col" class="num">Alertes</th>
+                <th scope="col" class="num">Notes fermées sans correction</th>
+                <th v-if="showLauncher" scope="col">Lancé par</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="run in runs.data.value.runs" :key="run.run_id">
+                <td>
+                  <RouterLink :to="{ name: 'lot', params: { dataset: run.dataset } }">{{
+                    run.dataset
+                  }}</RouterLink>
+                </td>
+                <td>
+                  <RouterLink :to="{ name: 'run', params: { runId: run.run_id } }">
+                    <span class="visually-hidden">Contrôle n° {{ run.run_id }}, </span>
+                    <DateTime :value="run.started_at" />
+                  </RouterLink>
+                </td>
+                <td>{{ scopeOf(run) }}</td>
+                <td>{{ originLabel(run.origin).text }}</td>
+                <td class="num">{{ formatNumber(run.violations) }}</td>
+                <td class="num">
+                  <template v-if="run.closed_without_fix === undefined">–</template>
+                  <template v-else-if="run.closed_without_fix > 0">
+                    <span aria-hidden="true">⚠ </span>{{ formatNumber(run.closed_without_fix) }}
+                  </template>
+                  <template v-else>0</template>
+                </td>
+                <td v-if="showLauncher"><LaunchedBy :value="run.launched_by" /></td>
+              </tr>
+            </tbody>
+          </table>
+        </TableScroll>
         <PaginationBar
           :offset="runs.data.value.offset"
           :limit="runs.data.value.limit"

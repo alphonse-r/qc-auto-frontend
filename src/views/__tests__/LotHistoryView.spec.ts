@@ -37,6 +37,23 @@ describe("E3 Historique d'un lot", () => {
     expect(first.find('a').attributes('href')).toBe('/controles/43')
   })
 
+  it("montre à l'admin qui a lancé chaque contrôle du lot ; pas au project manager", async () => {
+    const admin = await openLot()
+    expect(admin.wrapper.findAll('thead th').at(-1)!.text()).toBe('Lancé par')
+    expect(
+      admin.wrapper
+        .findAll('tbody tr')
+        .map((row) => row.findAll('td').at(-1)!.text().replace(/\s+/g, ' ')),
+    ).toEqual(['idah-42, session IDAH', 'Admin Démo, compte admin', 'Inconnu'])
+    expect(admin.wrapper.find('[role="region"][aria-label="Contrôles du lot"]').exists()).toBe(true)
+
+    const pm = await openLot('/lots/LOT_DEMO_01', 'projectManager')
+    expect(pm.wrapper.findAll('thead th').map((th) => th.text())).not.toContain('Lancé par')
+    expect(pm.wrapper.findAll('tbody tr')[0]!.findAll('td')).toHaveLength(
+      pm.wrapper.findAll('thead th').length,
+    )
+  })
+
   it("filtre par portée, dans l'adresse", async () => {
     const { wrapper, router } = await openLot()
     const radios = wrapper.findAll('input[name="portee"]')

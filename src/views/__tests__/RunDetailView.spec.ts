@@ -157,6 +157,35 @@ describe("E4 Détail d'un contrôle", () => {
     expect(wrapper.find('main a[href="/controles/42/alertes"]').text()).toBe("Voir l'alerte")
   })
 
+  it("dit à l'admin qui a lancé le contrôle, entre le sous-titre et les chiffres", async () => {
+    const line = async (path: string) => {
+      const { wrapper } = await openRun(path)
+      const block = wrapper.find('.launched-by-sentence')
+      return {
+        text: block.find('p').text().replace(/\s+/g, ' '),
+        help: block.find('.help').exists() ? block.find('.help').text() : null,
+        afterSubtitle: block.element.previousElementSibling?.classList.contains('subtitle'),
+      }
+    }
+    expect(await line('/controles/42')).toEqual({
+      text: 'Lancé par : Admin Démo · compte admin (compte-3)',
+      help: null,
+      afterSubtitle: true,
+    })
+    const unknown = await line('/controles/37')
+    expect(unknown.text).toBe('Lancé par : inconnu')
+    expect(unknown.help).toContain('en ligne de commande')
+    const notKept = await line('/controles/50')
+    expect(notKept.text).toBe('Lancé par : identité non gardée · émetteur : QC-auto')
+    expect(notKept.help).toContain('adresse e-mail')
+  })
+
+  it('ne montre pas la ligne « Lancé par » au project manager', async () => {
+    const { wrapper } = await openRun('/controles/42', 'projectManager')
+    expect(wrapper.find('.launched-by-sentence').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Lancé par')
+  })
+
   it("compte les alertes par le journal quand le total n'est pas encore fourni", async () => {
     const { violations, ...withoutTotal } = RUNS[42]!
     const { wrapper } = await openRun('/controles/42', 'admin', runReply(withoutTotal))
