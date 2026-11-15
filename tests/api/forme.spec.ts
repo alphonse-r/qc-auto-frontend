@@ -50,11 +50,11 @@ const FICTIONAL_LOT = requiredPath('QC_API_LOT_FICTIF')
 /**
  * Écarts connus du contrat : des champs « à faire évoluer » que le backend n'envoie pas
  * encore. Chacun renvoie à son repère ; un écart qui n'est pas ici fait échouer le test.
+ * Aucun aujourd'hui : les champs de GET /rules (MANQUE-9, MANQUE-14) sont livrés depuis le
+ * contrat 0.18, et launched_by depuis le 0.20. Contre une API plus ancienne, le test
+ * échoue, et il a raison.
  */
-const KNOWN_GAPS: Record<string, string[]> = {
-  // MANQUE-9 (titre et action des notes) et MANQUE-14 (paramètres des règles).
-  rules: ['$[].note_title', '$[].note_action', '$[].params'],
-}
+const KNOWN_GAPS: Record<string, string[]> = {}
 
 /** Ce que le rapport final liste : les champs reçus que les données fictives n'ont pas. */
 const extras: Record<string, string[]> = {}
