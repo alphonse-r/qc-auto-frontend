@@ -97,3 +97,107 @@ export const UNKNOWN_AUTHOR = 'Auteur inconnu'
 export function replyAuthorLabel(author: string | null | undefined): string {
   return author?.trim() || UNKNOWN_AUTHOR
 }
+
+/**
+ * Ce qu'on affiche pour `launched_by` (maquette lance-par.html, contrat 0.20), dans l'ordre
+ * de décision de la maquette. L'écran ne lit pas le préfixe de `identity` : il décide sur
+ * `name`, `identity` et `issuer` seulement. Une forme inattendue donne « Inconnu ».
+ */
+export interface LaunchedByLabel {
+  /** Ligne 1 d'une liste (E2, E3). */
+  who: string
+  /** Le même, dans la phrase de E4 (« inconnu », « identité non gardée » en minuscule). */
+  whoInSentence: string
+  /** Vrai si `who` est un identifiant, affiché en chasse fixe. */
+  whoIsIdentifier: boolean
+  /** Ligne 2 d'une liste : la sorte (« compte admin », « session IDAH »…), ou null. */
+  kind: string | null
+  /** E4 : complément après la sorte (« fabriqué sur le serveur, sans compte »), ou null. */
+  sentenceDetail: string | null
+  /** E4, compte admin : l'identifiant entre parenthèses, ou null. */
+  sentenceIdentifier: string | null
+  /** E4, cas 4 et 5 : la phrase d'explication, visible sous la ligne. */
+  explanation: string | null
+  /** Cas 4 et 5 : affiché en gris (le mot porte le sens, pas la couleur). */
+  muted: boolean
+}
+
+const ISSUER_LABELS: Record<string, string> = { 'qc-auto': 'QC-auto', idah: 'IDAH' }
+
+function issuerLabel(issuer: string): string {
+  return ISSUER_LABELS[issuer] ?? issuer
+}
+
+const UNKNOWN_LAUNCHER: LaunchedByLabel = {
+  who: 'Inconnu',
+  whoInSentence: 'inconnu',
+  whoIsIdentifier: false,
+  kind: null,
+  sentenceDetail: null,
+  sentenceIdentifier: null,
+  explanation:
+    "Contrôle lancé en ligne de commande, ou avant que QC-auto n'enregistre qui lance les contrôles.",
+  muted: true,
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== ''
+}
+
+export function launchedByLabel(value: unknown): LaunchedByLabel {
+  if (typeof value !== 'object' || value === null) {
+    return UNKNOWN_LAUNCHER
+  }
+  const { identity, issuer, name } = value as Record<string, unknown>
+  if (!isText(issuer)) {
+    return UNKNOWN_LAUNCHER
+  }
+  const base = {
+    whoIsIdentifier: true,
+    sentenceDetail: null,
+    sentenceIdentifier: null,
+    explanation: null,
+    muted: false,
+  }
+  if (isText(name)) {
+    return {
+      ...base,
+      who: name,
+      whoInSentence: name,
+      whoIsIdentifier: false,
+      kind: 'compte admin',
+      sentenceIdentifier: isText(identity) ? identity : null,
+    }
+  }
+  if (!isText(identity)) {
+    return {
+      ...base,
+      who: 'Identité non gardée',
+      whoInSentence: 'identité non gardée',
+      whoIsIdentifier: false,
+      kind: `émetteur : ${issuerLabel(issuer)}`,
+      explanation:
+        "L'identité de ce jeton ressemblait à une adresse e-mail : QC-auto ne l'a pas enregistrée.",
+      muted: true,
+    }
+  }
+  if (issuer === 'idah') {
+    return {
+      ...base,
+      who: identity,
+      whoInSentence: identity,
+      kind: 'session IDAH',
+      sentenceDetail: '(identifiant de la personne dans IDAH)',
+    }
+  }
+  if (issuer === 'qc-auto') {
+    return {
+      ...base,
+      who: identity,
+      whoInSentence: identity,
+      kind: 'jeton admin',
+      sentenceDetail: 'fabriqué sur le serveur, sans compte',
+    }
+  }
+  return { ...base, who: identity, whoInSentence: identity, kind: `émetteur : ${issuer}` }
+}

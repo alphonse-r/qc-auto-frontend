@@ -22,7 +22,7 @@ describe('E2 Lots', () => {
   it("liste les derniers contrôles, avec la portée, l'origine et les notes fermées sans correction", async () => {
     const { wrapper } = await openLots()
     const rows = wrapper.findAll('tbody tr')
-    expect(rows).toHaveLength(4)
+    expect(rows).toHaveLength(5)
     // Une ligne par contrôle : la colonne dit la date de ce contrôle, pas « le dernier ».
     expect(wrapper.findAll('thead th').map((th) => th.text())).toContain('Date du contrôle')
     const first = rows[0]!.findAll('td').map((cell) => cell.text())
@@ -64,6 +64,36 @@ describe('E2 Lots', () => {
     const rows = wrapper.findAll('tbody tr')
     expect(rows[0]!.findAll('td')[5]!.text()).toBe('⚠ 1')
     expect(rows[1]!.findAll('td')[5]!.text()).toBe('0')
+  })
+
+  it("montre à l'admin qui a lancé chaque contrôle, en dernière colonne", async () => {
+    const { wrapper } = await openLots()
+    const headers = wrapper.findAll('thead th').map((th) => th.text())
+    expect(headers.at(-1)).toBe('Lancé par')
+    const launchers = wrapper
+      .findAll('tbody tr')
+      .map((row) => row.findAll('td').at(-1)!.text().replace(/\s+/g, ' '))
+    expect(launchers).toEqual([
+      'idah-42, session IDAH',
+      'Admin Démo, compte admin',
+      'Inconnu',
+      'Identité non gardée, émetteur : QC-auto',
+      'admin-local, jeton admin',
+    ])
+    // Le nom de la zone ne reprend pas le titre de la section, « Derniers contrôles » : sinon
+    // deux régions imbriquées porteraient le même nom (regles.md, section 8).
+    expect(
+      wrapper.find('[role="region"][aria-label="Tableau des derniers contrôles"] table').exists(),
+    ).toBe(true)
+  })
+
+  it("n'ajoute pas la colonne pour le project manager : ni en-tête, ni cellule", async () => {
+    const { wrapper } = await openLots('projectManager')
+    expect(wrapper.findAll('thead th').map((th) => th.text())).not.toContain('Lancé par')
+    const columns = wrapper.findAll('thead th').length
+    for (const row of wrapper.findAll('tbody tr')) {
+      expect(row.findAll('td')).toHaveLength(columns)
+    }
   })
 
   it('mène au lot et au contrôle par de vrais liens', async () => {

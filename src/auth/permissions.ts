@@ -13,6 +13,12 @@ import type { AccessType } from '@/auth/access'
 export const PERMISSIONS = {
   /** E7 : lancer un contrôle depuis le frontend. */
   'run.launch': ['admin'],
+  /**
+   * E2, E3, E4 : voir qui a lancé un contrôle. Décidé sur le type d'accès, jamais sur la
+   * valeur : pour qui n'est pas admin, le serveur rend `null`, qui veut dire « pas pour
+   * vous », pas « personne » (contrat 0.20, maquette lance-par.html).
+   */
+  'run.launchedBy': ['admin'],
   /** E8 : créer une campagne. */
   'campaign.create': ['admin'],
   /** E9 : nom, motif de noms de lots, référentiel de secours. */

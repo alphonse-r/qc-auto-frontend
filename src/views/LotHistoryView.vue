@@ -11,6 +11,8 @@ import DateTime from '@/components/common/DateTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
+import LaunchedBy from '@/components/common/LaunchedBy.vue'
+import TableScroll from '@/components/common/TableScroll.vue'
 import { useResource } from '@/composables/useResource'
 import { originLabel } from '@/labels'
 import { formatNumber, plural } from '@/labels/format'
@@ -96,6 +98,9 @@ const shown = computed(() =>
       (appliedScope.value === 'lot' ? run.entry_id === null : run.entry_id !== null),
   ),
 )
+/** « Lancé par » : l'admin seulement, décidé sur le type d'accès (maquette lance-par.html). */
+const showLauncher = computed(() => session.allows('run.launchedBy'))
+
 const campaign = computed(() => runs.value.find((run) => run.campaign)?.campaign ?? null)
 
 /**
@@ -195,30 +200,34 @@ const SCOPE_CHOICES: { value: Scope; label: string }[] = [
         </template>
       </EmptyState>
 
-      <table v-else class="data-table">
-        <thead>
-          <tr>
-            <th scope="col">Contrôle</th>
-            <th scope="col">Date</th>
-            <th scope="col">Portée</th>
-            <th scope="col">Origine</th>
-            <th scope="col" class="num">Alertes</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="run in shown" :key="run.run_id">
-            <td>
-              <RouterLink :to="{ name: 'run', params: { runId: run.run_id } }"
-                >n° {{ run.run_id }}</RouterLink
-              >
-            </td>
-            <td><DateTime :value="run.started_at" /></td>
-            <td>{{ scopeOf(run) }}</td>
-            <td>{{ originLabel(run.origin).text }}</td>
-            <td class="num">{{ formatNumber(run.violations) }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <TableScroll v-else label="Tableau des contrôles du lot">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Contrôle</th>
+              <th scope="col">Date</th>
+              <th scope="col">Portée</th>
+              <th scope="col">Origine</th>
+              <th scope="col" class="num">Alertes</th>
+              <th v-if="showLauncher" scope="col">Lancé par</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="run in shown" :key="run.run_id">
+              <td>
+                <RouterLink :to="{ name: 'run', params: { runId: run.run_id } }"
+                  >n° {{ run.run_id }}</RouterLink
+                >
+              </td>
+              <td><DateTime :value="run.started_at" /></td>
+              <td>{{ scopeOf(run) }}</td>
+              <td>{{ originLabel(run.origin).text }}</td>
+              <td class="num">{{ formatNumber(run.violations) }}</td>
+              <td v-if="showLauncher"><LaunchedBy :value="run.launched_by" /></td>
+            </tr>
+          </tbody>
+        </table>
+      </TableScroll>
 
       <p class="help">La comparaison de chaque contrôle au précédent s'affiche dans son détail.</p>
     </template>

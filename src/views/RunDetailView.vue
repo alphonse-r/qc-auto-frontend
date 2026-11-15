@@ -16,6 +16,7 @@ import PaginationBar from '@/components/common/PaginationBar.vue'
 import RecipientBadge from '@/components/common/RecipientBadge.vue'
 import RuleStatusLabel from '@/components/common/RuleStatusLabel.vue'
 import SeverityBadge from '@/components/common/SeverityBadge.vue'
+import LaunchedBy from '@/components/common/LaunchedBy.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { originLabel, ruleRan } from '@/labels'
@@ -139,6 +140,12 @@ function scopeLine(current: Run): string {
       origine {{ originLabel(data.origin).text
       }}<template v-if="data.campaign"> · {{ data.campaign }}</template>
     </p>
+    <!-- « Lancé par » : l'admin seulement, entre le sous-titre et les chiffres (maquette lance-par.html). -->
+    <LaunchedBy
+      v-if="session.allows('run.launchedBy')"
+      :value="data.launched_by"
+      variant="sentence"
+    />
 
     <section aria-labelledby="summary-title" class="summary">
       <h2 id="summary-title" class="visually-hidden">Résumé</h2>

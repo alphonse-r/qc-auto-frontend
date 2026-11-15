@@ -24,7 +24,7 @@ describe('le faux serveur, à travers le vrai client', () => {
         (r) => r.run_id,
       ),
     ).toEqual([43, 42, 37])
-    expect((await api.listRuns(PAGE)).runs).toHaveLength(4)
+    expect((await api.listRuns(PAGE)).runs).toHaveLength(5)
     expect((await api.listDatasets(PAGE)).datasets).toHaveLength(2)
     expect((await api.getMe()).right).toBe('admin')
   })
@@ -199,7 +199,7 @@ describe('les refus de validation du faux serveur', () => {
 
   it("filtrent les contrôles par lot, et respectent l'annulation", async () => {
     const { api } = createTestApi('projectManager', { delayMs: 50 })
-    expect((await api.listRuns({ limit: 50, offset: 0 }, 'LOT_DEMO_02')).total).toBe(1)
+    expect((await api.listRuns({ limit: 50, offset: 0 }, 'LOT_DEMO_02')).total).toBe(2)
     const controller = new AbortController()
     const pending = api.listRules(controller.signal)
     controller.abort()
