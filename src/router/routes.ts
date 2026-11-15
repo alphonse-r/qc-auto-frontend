@@ -2,12 +2,13 @@ import type { RouteRecordRaw } from 'vue-router'
 
 import { ACCESS_TYPES, landingRoute, type AccessType } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
+import CampaignsView from '@/views/CampaignsView.vue'
+import CampaignView from '@/views/CampaignView.vue'
 import LaunchRunView from '@/views/LaunchRunView.vue'
 import LoginView from '@/views/LoginView.vue'
 import LotHistoryView from '@/views/LotHistoryView.vue'
 import LotsView from '@/views/LotsView.vue'
 import MyViolationsView from '@/views/MyViolationsView.vue'
-import PlaceholderView from '@/views/PlaceholderView.vue'
 import RunDetailView from '@/views/RunDetailView.vue'
 import RunViolationsView from '@/views/RunViolationsView.vue'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
@@ -17,7 +18,6 @@ const PM_AND_ADMIN: readonly AccessType[] = ['projectManager', 'admin']
 
 /**
  * Les écrans, leur adresse et à qui ils sont ouverts (docs/ux/parcours.md, section 4).
- * Les écrans encore à construire affichent PlaceholderView ; chaque tâche remplace le sien.
  */
 export const routes: RouteRecordRaw[] = [
   {
@@ -75,14 +75,15 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/campagnes',
     name: 'campaigns',
-    component: PlaceholderView,
-    meta: { title: 'Campagnes', access: PM_AND_ADMIN, section: 'campaigns' },
+    component: CampaignsView,
+    // Lecture seule, pour l'admin (contrat 0.33). Le project manager attend D1.
+    meta: { title: 'Campagnes', access: ['admin'], section: 'campaigns' },
   },
   {
     path: '/campagnes/:campaignId(\\d+)',
     name: 'campaign',
-    component: PlaceholderView,
-    meta: { title: 'Configuration de la campagne', access: PM_AND_ADMIN, section: 'campaigns' },
+    component: CampaignView,
+    meta: { title: 'Campagne', access: ['admin'], section: 'campaigns' },
   },
   {
     // Repli seulement : un écran refusé affiche « Accès refusé » à sa propre adresse.

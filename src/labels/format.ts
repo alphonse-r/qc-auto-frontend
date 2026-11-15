@@ -37,3 +37,16 @@ export function formatRange(offset: number, count: number, total: number | null)
   const range = `${formatNumber(first)} à ${formatNumber(offset + count)}`
   return total === null ? range : `${range} sur ${formatNumber(total)}`
 }
+
+/**
+ * Un nombre de configuration (un seuil, sa valeur par défaut), sans arrondi : l'admin lit
+ * ce que le moteur lira. Autant de chiffres significatifs que l'écriture la plus courte du
+ * nombre en a : « 0,12345 », « 1 284 », et « 0,000000001 » pour 1e-9 (jamais « 0 »).
+ */
+export function formatSetting(value: number): string {
+  const mantissa = String(Math.abs(value)).toLowerCase().split('e')[0]!
+  const digits = mantissa.replace('.', '').replace(/^0+/, '').replace(/0+$/, '').length
+  return new Intl.NumberFormat('fr-FR', {
+    maximumSignificantDigits: Math.min(21, Math.max(1, digits)),
+  }).format(value)
+}

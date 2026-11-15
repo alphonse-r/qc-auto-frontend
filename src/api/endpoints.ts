@@ -1,5 +1,7 @@
 import { apiPath, type ApiClient } from '@/api/client'
 import type {
+  CampaignDetail,
+  CampaignList,
   DatasetList,
   DatasetRuns,
   Health,
@@ -74,6 +76,12 @@ export function createApi(client: ApiClient) {
 
     listDatasets: (page: PageRequest, signal?: AbortSignal) =>
       client.request<DatasetList>('GET', '/datasets', { query: { ...page }, signal }),
+
+    listCampaigns: (page: PageRequest, signal?: AbortSignal) =>
+      client.request<CampaignList>('GET', '/campaigns', { query: { ...page }, signal }),
+
+    getCampaign: (campaignId: number, signal?: AbortSignal) =>
+      client.request<CampaignDetail>('GET', apiPath`/campaigns/${campaignId}`, { signal }),
 
     listMyViolations: (state: 'todo' | 'all', page: PageRequest, signal?: AbortSignal) =>
       client.request<MyViolations>('GET', '/me/violations', { query: { state, ...page }, signal }),

@@ -1,0 +1,106 @@
+import { flushPromises } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+
+import App from '@/App.vue'
+import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
+
+async function openList(options: MountAsOptions = {}) {
+  const mounted = await mountAs('admin', App, '/campagnes', options)
+  await flushPromises()
+  return mounted
+}
+
+const listReply = (campaigns: unknown[], total = campaigns.length) => ({
+  fake: {
+    overrides: {
+      'GET /campaigns': { status: 200, body: { total, limit: 50, offset: 0, campaigns } },
+    },
+  },
+})
+
+describe("E8 Campagnes, en lecture seule pour l'admin", () => {
+  it('liste les campagnes avec leur motif, leurs comptes et leur date de création', async () => {
+    const { wrapper } = await openList()
+    expect(wrapper.find('main h1').text()).toBe('Campagnes')
+    expect(wrapper.find('[data-page-count]').text()).toBe('3 campagnes')
+    expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual([
+      'Campagne',
+      'Lots concernés (motif)',
+      'Règles désactivées',
+      'Seuils enregistrés',
+      'Créée le',
+    ])
+    const rows = wrapper.findAll('tbody tr').map((row) => row.findAll('td').map((td) => td.text()))
+    expect(rows.map((cells) => cells.slice(0, 4))).toEqual([
+      ['Campagne démo', 'LOT\\_DEMO\\_%', '1', '2'],
+      ['Campagne essai', "aucun motif, jamais déduite d'un nom de lot", '0', '0'],
+      ['Campagne mal remplie', 'LOT\\_ESSAI\\_%', '2', '5'],
+    ])
+    expect(wrapper.find('tbody a').attributes('href')).toBe('/campagnes/3')
+    expect(wrapper.find('[role="region"][aria-label="Tableau des campagnes"] table').exists()).toBe(
+      true,
+    )
+  })
+
+  it('affiche le motif comme du texte, sans en déduire aucun lot', async () => {
+    const { wrapper } = await openList()
+    expect(wrapper.find('code.pattern').text()).toBe('LOT\\_DEMO\\_%')
+    // Aucun lot n'est cherché ni listé à partir du motif.
+    expect(wrapper.text()).not.toContain('LOT_DEMO_01')
+    expect(
+      wrapper.findAll('main a').every((a) => a.attributes('href')?.startsWith('/campagnes/')),
+    ).toBe(true)
+  })
+
+  it("ne propose aucun champ ni aucun bouton d'action", async () => {
+    const { wrapper } = await openList()
+    expect(wrapper.find('main input, main select, main textarea').exists()).toBe(false)
+    const buttons = wrapper.findAll('main button').map((button) => button.text())
+    // Seuls les boutons de la pagination existent.
+    expect(buttons).toEqual(['Précédent', 'Suivant'])
+  })
+
+  it('affiche comme du texte un nom et un motif piégés', async () => {
+    const { wrapper } = await openList(
+      listReply([
+        {
+          id: 9,
+          name: '<img src=x onerror=alert(1)>',
+          dataset_pattern: '<script>alert(1)</script>',
+          created_at: '2026-11-01T08:00:00Z',
+          disabled_rules_count: 0,
+          thresholds_count: 0,
+        },
+      ]),
+    )
+    expect(wrapper.text()).toContain('<img src=x onerror=alert(1)>')
+    expect(wrapper.text()).toContain('<script>alert(1)</script>')
+    expect(wrapper.find('main img').exists()).toBe(false)
+    expect(wrapper.find('main script').exists()).toBe(false)
+  })
+
+  it("dit quand aucune campagne n'est enregistrée, et propose « Réessayer » en cas de panne", async () => {
+    const empty = await openList(listReply([]))
+    expect(empty.wrapper.text()).toContain('Aucune campagne enregistrée.')
+    const down = await openList({ fake: { overrides: { 'GET /campaigns': { status: 503 } } } })
+    expect(down.wrapper.find('[role="alert"] button').text()).toBe('Réessayer')
+  })
+
+  it("annonce l'étendue de la page quand les campagnes tiennent sur plusieurs pages", async () => {
+    const one = {
+      id: 3,
+      name: 'Campagne démo',
+      dataset_pattern: null,
+      created_at: '2026-11-01T08:00:00Z',
+      disabled_rules_count: 0,
+      thresholds_count: 0,
+    }
+    const { wrapper } = await openList(
+      listReply(
+        Array.from({ length: 50 }, () => one),
+        120,
+      ),
+    )
+    expect(wrapper.find('[data-page-count]').text()).toBe('Campagnes 1 à 50 sur 120')
+  })
+})

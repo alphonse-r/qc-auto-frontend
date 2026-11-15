@@ -7,6 +7,7 @@ import {
   RUN_VIOLATIONS,
   RUNS,
 } from '@/mocks/fixtures/runs'
+import { countThresholds } from '@/mocks/fixtures/campaigns'
 import { createFakeTransport } from '@/mocks/transport'
 import { createTestApi, TEST_API_BASE_URL } from '../../../tests/support/api'
 
@@ -167,5 +168,49 @@ describe('les données fictives, format des dates', () => {
     for (const value of startedAt) {
       expect(value).toMatch(/\+00:00$/)
     }
+  })
+})
+
+/** Les campagnes en lecture seule (contrat 0.33 et 0.34). */
+describe('le faux serveur, campagnes', () => {
+  const page = { limit: 50, offset: 0 }
+
+  it("les liste triées par nom, avec les comptes du serveur, pour l'admin seulement", async () => {
+    const list = await createTestApi('admin').api.listCampaigns(page)
+    expect(list.campaigns.map((c) => [c.name, c.disabled_rules_count, c.thresholds_count])).toEqual(
+      [
+        ['Campagne démo', 1, 2],
+        ['Campagne essai', 0, 0],
+        // 3 seuils de TRK_KEYFRAME_SPACING, 1 pour la règle inconnue, 1 pour la valeur posée
+        // à la place des seuils de GEO_OUT_OF_BOUNDS (contrat 0.34).
+        ['Campagne mal remplie', 2, 5],
+      ],
+    )
+    for (const access of ['projectManager', 'operator'] as const) {
+      await expect(createTestApi(access).api.listCampaigns(page)).rejects.toMatchObject({
+        kind: 'forbidden',
+      })
+    }
+  })
+
+  it('compte zéro seuil pour des thresholds qui ne sont pas un objet (contrat 0.34)', () => {
+    expect(countThresholds('texte')).toBe(0)
+    expect(countThresholds(null)).toBe(0)
+    expect(countThresholds([1, 2])).toBe(0)
+    expect(countThresholds({ A: { x: 1, y: 2 }, B: 3, C: [1] })).toBe(4)
+  })
+
+  it("répond 404 pour une campagne inconnue, et 422 pour un identifiant qui n'est pas un entier", async () => {
+    const { api, client } = createTestApi('admin')
+    await expect(api.getCampaign(42)).rejects.toMatchObject({
+      kind: 'notFound',
+      message: 'Campagne 42 inconnue',
+    })
+    await expect(client.request('GET', '/campaigns/abc')).rejects.toMatchObject({
+      kind: 'invalid',
+    })
+    await expect(api.listCampaigns({ limit: 0, offset: 0 })).rejects.toMatchObject({
+      kind: 'invalid',
+    })
   })
 })
