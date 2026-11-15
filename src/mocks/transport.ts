@@ -87,6 +87,35 @@ export const UNREADABLE_REFERENTIAL = detail(
   'La campagne de ce lot déclare un référentiel illisible : corrigez-le en base avant de ' +
     'contrôler ce lot. Le nom de la campagne est dans les journaux du serveur.',
 )
+
+/**
+ * Un lot fictif de la « Campagne démo » (n° 3, motif `LOT\_DEMO\_%`, référentiel
+ * `declared`) qui ne porte pas sa propre nomenclature : son contrôle lit le fichier de
+ * référentiel de la campagne, et ce fichier ne se lit pas. `LOT_DEMO_01` porte la sienne,
+ * et son contrôle ne lit pas le fichier : il passe, comme dans le serveur.
+ *
+ * Limite acceptée (revue d'architect) : le faux serveur ne joue ce refus, comme celui du
+ * référentiel illisible, que pour `POST /runs/dataset` et `POST /runs/entry`. Le vrai
+ * serveur refuserait aussi un fichier de lot de cette campagne par `POST /runs/file` ou
+ * `POST /runs/upload`, mais le faux serveur n'y lit aucun nom de lot.
+ */
+export const UNREADABLE_REFERENTIAL_FILE_LOT = 'LOT_DEMO_SANS_NOMENCLATURE'
+
+/** Le refus des routes de contrôle pour un tel lot, phrase exacte du contrat 0.40. */
+export const UNREADABLE_REFERENTIAL_FILE = detail(
+  422,
+  "Le référentiel de la campagne de ce lot est illisible : son fichier est absent, ou n'est " +
+    'pas une liste de classes en JSON. Corrigez-le avant de contrôler ce lot. Le nom de la ' +
+    'campagne est dans les journaux du serveur.',
+)
+
+/** Le refus du référentiel pour ce lot, s'il y en a un (contrats 0.39 et 0.40). */
+function referentialRefusal(datasetId: unknown): FakeReply | null {
+  if (datasetId === UNREADABLE_REFERENTIAL_LOT) return UNREADABLE_REFERENTIAL
+  if (datasetId === UNREADABLE_REFERENTIAL_FILE_LOT) return UNREADABLE_REFERENTIAL_FILE
+  return null
+}
+
 const FORBIDDEN = detail(403, 'Droit insuffisant pour cette action.')
 
 /** Une erreur de validation à la façon de FastAPI, qui recopie la valeur reçue (`input`). */
@@ -402,8 +431,9 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
           'Aucune campagne ne correspond à ce lot. Déclarez sa campagne en base avant de le contrôler.',
         )
       }
-      if (datasetId === UNREADABLE_REFERENTIAL_LOT) {
-        return UNREADABLE_REFERENTIAL
+      const refusal = referentialRefusal(datasetId)
+      if (refusal) {
+        return refusal
       }
       return typeof datasetId === 'string' && datasetId !== ''
         ? json(201, launchedRun('LOT_DEMO_01', null))
@@ -424,9 +454,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (typeof entryId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(entryId)) {
         return validationError('entry_id', entryId)
       }
-      return datasetId === UNREADABLE_REFERENTIAL_LOT
-        ? UNREADABLE_REFERENTIAL
-        : json(201, launchedRun('LOT_DEMO_01', entryId))
+      return referentialRefusal(datasetId) ?? json(201, launchedRun('LOT_DEMO_01', entryId))
     },
     { allowed: ['admin'] },
   ],
