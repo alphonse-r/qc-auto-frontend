@@ -73,6 +73,20 @@ const json = (status: number, body: unknown): FakeReply => ({ status, body })
 const detail = (status: number, text: string): FakeReply => json(status, { detail: text })
 
 const UNAUTHENTICATED = detail(401, 'Jeton absent, invalide ou expiré.')
+
+/**
+ * Un lot fictif de la « Campagne mal remplie » (n° 7, motif `LOT\_ESSAI\_%`), dont le
+ * référentiel est illisible. Le lot est désigné par son nom : le faux serveur ne calcule
+ * aucune correspondance de motif.
+ */
+export const UNREADABLE_REFERENTIAL_LOT = 'LOT_ESSAI_01'
+
+/** Le refus des routes de contrôle pour un tel lot, phrase exacte du contrat 0.39. */
+export const UNREADABLE_REFERENTIAL = detail(
+  422,
+  'La campagne de ce lot déclare un référentiel illisible : corrigez-le en base avant de ' +
+    'contrôler ce lot. Le nom de la campagne est dans les journaux du serveur.',
+)
 const FORBIDDEN = detail(403, 'Droit insuffisant pour cette action.')
 
 /** Une erreur de validation à la façon de FastAPI, qui recopie la valeur reçue (`input`). */
@@ -388,6 +402,9 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
           'Aucune campagne ne correspond à ce lot. Déclarez sa campagne en base avant de le contrôler.',
         )
       }
+      if (datasetId === UNREADABLE_REFERENTIAL_LOT) {
+        return UNREADABLE_REFERENTIAL
+      }
       return typeof datasetId === 'string' && datasetId !== ''
         ? json(201, launchedRun('LOT_DEMO_01', null))
         : validationError('dataset_id', datasetId)
@@ -399,10 +416,17 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     'POST',
     '/runs/entry',
     ({ json: body }) => {
-      const { entry_id: entryId } = (body ?? {}) as { entry_id?: unknown }
-      return typeof entryId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(entryId)
-        ? json(201, launchedRun('LOT_DEMO_01', entryId))
-        : validationError('entry_id', entryId)
+      const { dataset_id: datasetId, entry_id: entryId } = (body ?? {}) as {
+        dataset_id?: unknown
+        entry_id?: unknown
+      }
+      // Le corps est validé avant toute lecture de la campagne, comme dans le serveur.
+      if (typeof entryId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(entryId)) {
+        return validationError('entry_id', entryId)
+      }
+      return datasetId === UNREADABLE_REFERENTIAL_LOT
+        ? UNREADABLE_REFERENTIAL
+        : json(201, launchedRun('LOT_DEMO_01', entryId))
     },
     { allowed: ['admin'] },
   ],
