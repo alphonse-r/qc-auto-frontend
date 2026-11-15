@@ -108,6 +108,16 @@ watch(
   },
 )
 
+/**
+ * Le contrôle n'existe pas : son journal ou ses alertes ont répondu 404, c'est le même fait
+ * (contrat 0.30). Les deux demandes partent ensemble et l'ordre d'arrivée n'est pas
+ * garanti : quelle que soit la première, l'écran dit la même phrase, jamais l'erreur brute
+ * des alertes (revue d'architect).
+ */
+const runMissing = computed(
+  () => run.error.value?.kind === 'notFound' || violations.error.value?.kind === 'notFound',
+)
+
 const rulesByCode = computed(
   () => new Map<string, Rule>((catalogue.data.value ?? []).map((item) => [item.code, item])),
 )
@@ -245,12 +255,13 @@ function detailSummary(violation: Violation): string {
   />
   <h1 tabindex="-1">Alertes du contrôle n° {{ runId }}</h1>
 
-  <template v-if="run.error.value">
-    <template v-if="run.error.value.kind === 'notFound'">
-      <p>Ce contrôle n'existe pas ou n'existe plus.</p>
-      <p><RouterLink :to="{ name: 'lots' }">Retour aux lots</RouterLink></p>
-    </template>
-    <template v-else-if="run.error.value.kind === 'forbidden'">
+  <template v-if="runMissing">
+    <p>Ce contrôle n'existe pas ou n'existe plus.</p>
+    <p><RouterLink :to="{ name: 'lots' }">Retour aux lots</RouterLink></p>
+  </template>
+
+  <template v-else-if="run.error.value">
+    <template v-if="run.error.value.kind === 'forbidden'">
       <p>Vous n'avez pas accès à ce contrôle.</p>
       <p v-if="session.access">
         <RouterLink :to="landingRoute(session.access)">{{

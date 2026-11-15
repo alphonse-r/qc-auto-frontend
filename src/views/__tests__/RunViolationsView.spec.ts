@@ -5,6 +5,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import App from '@/App.vue'
+import type { FakeReply } from '@/mocks/transport'
 import { RUN_VIOLATIONS } from '@/mocks/fixtures/runs'
 import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
 
@@ -340,6 +341,64 @@ describe("E5 Alertes d'un contrôle", () => {
     expect((await openAlerts('/controles/37/alertes')).wrapper.text()).toContain(
       'Aucune alerte sur ce contrôle.',
     )
+  })
+
+  it("pour un contrôle inconnu, n'affiche qu'un seul message, alors que trois appels répondent 404", async () => {
+    const { wrapper } = await openAlerts('/controles/9999/alertes')
+    expect(wrapper.text()).toContain("Ce contrôle n'existe pas ou n'existe plus.")
+    // Le journal, les vidéos et les alertes répondent 404 (contrat 0.30) : aucune autre
+    // erreur ne s'ajoute au message.
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Introuvable')
+    expect(wrapper.findAll('table')).toHaveLength(0)
+  })
+
+  it("pour un contrôle inconnu, ne montre jamais l'erreur brute des alertes, quel que soit l'ordre d'arrivée", async () => {
+    // Le journal reste en suspens ; les alertes répondent 404 les premières.
+    let releaseRun: (reply: FakeReply) => void = () => undefined
+    const { wrapper } = await mountAs('admin', App, '/controles/9999/alertes', {
+      fake: {
+        overrides: {
+          'GET /runs/9999': () =>
+            new Promise<FakeReply>((resolve) => {
+              releaseRun = resolve
+            }),
+        },
+      },
+    })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Run 9999 inconnu')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain("Ce contrôle n'existe pas ou n'existe plus.")
+    // Le journal arrive ensuite, en 404 lui aussi : rien ne change.
+    releaseRun({ status: 404, body: { detail: 'Run 9999 inconnu' } })
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text().match(/Ce contrôle n'existe pas ou n'existe plus\./g)).toHaveLength(1)
+  })
+
+  it('pour un contrôle inconnu, dit la même phrase quand le journal répond 404 le premier', async () => {
+    // L'ordre inverse : les alertes restent en suspens ; le journal répond 404 le premier.
+    let releaseViolations: (reply: FakeReply) => void = () => undefined
+    const { wrapper } = await mountAs('admin', App, '/controles/9999/alertes', {
+      fake: {
+        overrides: {
+          'GET /runs/9999/violations': () =>
+            new Promise<FakeReply>((resolve) => {
+              releaseViolations = resolve
+            }),
+        },
+      },
+    })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Run 9999 inconnu')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain("Ce contrôle n'existe pas ou n'existe plus.")
+    // Les alertes arrivent ensuite, en 404 elles aussi : rien ne change.
+    releaseViolations({ status: 404, body: { detail: 'Run 9999 inconnu' } })
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text().match(/Ce contrôle n'existe pas ou n'existe plus\./g)).toHaveLength(1)
   })
 
   it('dit quand le contrôle est introuvable, refusé ou indisponible', async () => {

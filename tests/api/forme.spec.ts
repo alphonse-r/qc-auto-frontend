@@ -192,8 +192,12 @@ describe("les refus de l'API locale", () => {
     expect((await kindOf(anonymous.listRules())).kind).toBe('unauthenticated')
   })
 
-  it('404 pour un contrôle inconnu', async () => {
+  it('404 pour un contrôle inconnu, sur son journal comme sur ses alertes', async () => {
     expect((await kindOf(real.getRun(999_999_999))).kind).toBe('notFound')
+    // Contrat 0.30 : les alertes d'un contrôle inconnu répondent 404, et non une page vide.
+    expect(
+      (await kindOf(real.listRunViolations(999_999_999, {}, { limit: 50, offset: 0 }))).kind,
+    ).toBe('notFound')
   })
 
   it("422 pour un filtre mal formé, sans jamais lire la liste d'erreurs (input)", async () => {

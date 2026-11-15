@@ -53,6 +53,9 @@ export interface FakeRequest {
 
 type Handler = (request: FakeRequest) => FakeReply
 
+/** Une réponse imposée qu'un test peut tenir en suspens, pour jouer un ordre d'arrivée. */
+type AsyncHandler = (request: FakeRequest) => Promise<FakeReply>
+
 export interface FakeTransportOptions {
   /** L'adresse de l'API (config.apiBaseUrl) : son chemin éventuel (« /api ») est retiré. */
   baseUrl?: string
@@ -62,7 +65,7 @@ export interface FakeTransportOptions {
    * Réponses imposées, par « MÉTHODE /chemin » exact (sans la requête) : pour provoquer
    * une erreur dans un test, par exemple `{ 'GET /runs/42': { status: 503, … } }`.
    */
-  overrides?: Record<string, FakeReply | Handler>
+  overrides?: Record<string, FakeReply | Handler | AsyncHandler>
 }
 
 const json = (status: number, body: unknown): FakeReply => ({ status, body })
@@ -267,7 +270,11 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (isReply(page)) return page
       const rule = query.get('rule')
       const entryId = query.get('entry_id')
-      // Écart connu du contrat : un run inconnu répond 200 avec une liste vide.
+      // Comme le serveur (contrat 0.30) : la pagination est vérifiée d'abord, puis un run
+      // inconnu répond 404. Un run qui existe sans alerte garde 200 et une liste vide.
+      if (!RUNS[Number(params.runId)]) {
+        return detail(404, `Run ${params.runId} inconnu`)
+      }
       const all = visibleViolations(RUN_VIOLATIONS[Number(params.runId)] ?? [], access)
       const filtered = all.filter(
         (v) => (!rule || v.rule === rule) && (!entryId || v.entry_id === entryId),
@@ -473,7 +480,7 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
 
     const override = options.overrides?.[`${method} ${path}`]
     if (override) {
-      const reply = typeof override === 'function' ? override(request) : override
+      const reply = await (typeof override === 'function' ? override(request) : override)
       // Comme fetch avec `redirect: 'error'` : une redirection devient une erreur de réseau.
       if (init.redirect === 'error' && reply.status >= 300 && reply.status < 400) {
         throw new TypeError('Failed to fetch')
