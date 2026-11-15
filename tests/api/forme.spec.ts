@@ -23,6 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ApiClient } from '@/api/client'
 import { createApi, type Api } from '@/api/endpoints'
 import { isApiError } from '@/api/errors'
+import { countThresholds } from '@/mocks/fixtures/campaigns'
 import { FAKE_ADMIN_EMAIL } from '@/mocks/session'
 import { createTestApi } from '../support/api'
 import { compareShape, withoutKnownGaps } from '../support/shape'
@@ -172,6 +173,28 @@ describe("la forme des réponses de l'API locale", () => {
       await fake.listRuns({ limit: 50, offset: 0 }),
     )
   })
+
+  it('GET /campaigns et GET /campaigns/{campaign_id}, avec leurs comptes', async () => {
+    const page = { limit: 50, offset: 0 }
+    const list = await real.listCampaigns(page)
+    expectSameShape('campaigns', list, await fake.listCampaigns(page))
+    expect(list.campaigns.length, 'une campagne fictive en base').toBeGreaterThan(0)
+    // Contrat 0.33 : `thresholds` accepte n'importe quelle valeur JSON, et l'écran le lit
+    // comme `unknown`. Un exemple à null exige le champ sans fixer sa forme.
+    const example = { ...(await fake.getCampaign(3)), thresholds: null }
+    for (const summary of list.campaigns) {
+      const detail = await real.getCampaign(summary.id)
+      expectSameShape('campaign', detail, example)
+      expect(['none', 'declared', 'unreadable'], 'referential_status (contrat 0.36)').toContain(
+        detail.referential_status,
+      )
+      // Les comptes de la liste suivent la règle du faux serveur (contrat 0.34).
+      expect(summary.disabled_rules_count, 'disabled_rules_count').toBe(
+        detail.disabled_rules.length,
+      )
+      expect(summary.thresholds_count, 'thresholds_count').toBe(countThresholds(detail.thresholds))
+    }
+  })
 })
 
 describe("les refus de l'API locale", () => {
@@ -198,6 +221,14 @@ describe("les refus de l'API locale", () => {
     expect(
       (await kindOf(real.listRunViolations(999_999_999, {}, { limit: 50, offset: 0 }))).kind,
     ).toBe('notFound')
+  })
+
+  it('404 pour une campagne inconnue, même négative ; 422 pour un identifiant non entier', async () => {
+    expect((await kindOf(real.getCampaign(999_999_999))).kind).toBe('notFound')
+    // Le serveur valide un entier : un négatif passe la validation et répond 404, comme
+    // le faux serveur.
+    expect((await kindOf(real.getCampaign(-1))).kind).toBe('notFound')
+    expect(await kindOf(real.getCampaign(1.5))).toEqual({ kind: 'invalid', detail: null })
   })
 
   it("422 pour un filtre mal formé, sans jamais lire la liste d'erreurs (input)", async () => {
