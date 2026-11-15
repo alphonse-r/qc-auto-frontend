@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { formatNumber } from '@/labels/format'
+import { formatRange } from '@/labels/format'
 import BaseButton from '@/components/base/BaseButton.vue'
 
 /**
@@ -14,16 +14,11 @@ import BaseButton from '@/components/base/BaseButton.vue'
 const props = defineProps<{ offset: number; limit: number; count: number; total: number | null }>()
 const emit = defineEmits<{ change: [offset: number] }>()
 
-const first = computed(() => (props.count === 0 ? 0 : props.offset + 1))
-const last = computed(() => props.offset + props.count)
 const hasPrevious = computed(() => props.offset > 0)
 const hasNext = computed(() =>
-  props.total === null ? props.count === props.limit : last.value < props.total,
+  props.total === null ? props.count === props.limit : props.offset + props.count < props.total,
 )
-const summary = computed(() => {
-  const range = `${formatNumber(first.value)} à ${formatNumber(last.value)}`
-  return props.total === null ? range : `${range} sur ${formatNumber(props.total)}`
-})
+const summary = computed(() => formatRange(props.offset, props.count, props.total))
 </script>
 
 <template>
