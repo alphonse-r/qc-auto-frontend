@@ -123,7 +123,7 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
     expect(wrapper.find('[aria-label="Tableau des seuils"]').exists()).toBe(false)
   })
 
-  it('affiche comme du texte un nom, un code de règle et un nom de seuil piégés', async () => {
+  it('affiche comme du texte un nom, un code de règle, un nom de seuil et un état de référentiel piégés', async () => {
     const { wrapper } = await openCampaign('/campagnes/3', {
       fake: {
         overrides: {
@@ -134,7 +134,8 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
               name: '<img src=x onerror=alert(1)>',
               dataset_pattern: '<b>LOT</b>',
               created_at: '2026-11-01T08:00:00Z',
-              referential_status: 'none',
+              // Un texte ouvert, rendu tel quel quand il est inconnu (remarque de qa).
+              referential_status: '<img src=z onerror=alert(3)>',
               disabled_rules: ['<script>alert(1)</script>'],
               thresholds: { '<img src=y onerror=alert(2)>': { '<b>seuil</b>': '<i>v</i>' } },
             },
@@ -150,6 +151,7 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
       '<img src=y onerror=alert(2)>',
       '<b>seuil</b>',
       '"<i>v</i>"',
+      'référentiel de secours : <img src=z onerror=alert(3)>',
     ]) {
       expect(main.text()).toContain(text)
     }
