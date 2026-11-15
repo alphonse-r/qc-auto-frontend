@@ -27,14 +27,16 @@ const ENTRY_5 = '0190a0b1-0000-7000-8000-000000000005'
 /**
  * Qui a lancé chaque run, tel qu'un admin le reçoit (contrat 0.20) : un compte admin avec
  * son nom (42), une session d'IDAH sans nom (43), un jeton dont l'identité n'est pas gardée
- * (50), et un run sans appelant connu (37, un ancien contrôle, d'avant l'étape 5). Le faux
- * serveur rend `null` à qui n'est pas admin. Aucun e-mail.
+ * (50), le jeton fabriqué par la commande du serveur, sans compte (51), et un run sans
+ * appelant connu (37, un ancien contrôle, d'avant l'étape 5) : les cinq cas de la maquette
+ * lance-par.html. Le faux serveur rend `null` à qui n'est pas admin. Aucun e-mail.
  */
 export const LAUNCHED_BY = {
   42: { identity: 'compte-3', issuer: 'qc-auto', name: 'Admin Démo' },
   43: { identity: 'idah-42', issuer: 'idah', name: null },
   37: null,
   50: { identity: null, issuer: 'qc-auto', name: null },
+  51: { identity: 'admin-local', issuer: 'qc-auto', name: null },
 } satisfies Record<number, LaunchedBy | null>
 
 /** GET /runs/{run_id}, par identifiant. */
@@ -244,6 +246,15 @@ export const RUNS: Record<number, Run> = {
   },
 }
 
+// Un contrôle de fichier plus ancien du même lot, lancé avec le jeton de la commande du
+// serveur (tools/jeton_admin.py) : une identité sans compte, donc sans nom.
+RUNS[51] = {
+  ...RUNS[50]!,
+  run_id: 51,
+  started_at: '2026-11-11T14:00:00+00:00',
+  launched_by: LAUNCHED_BY[51],
+}
+
 /** GET /runs/{run_id}/entries, par identifiant de contrôle. */
 export const RUN_ENTRIES: Record<number, RunEntry[]> = {
   42: [
@@ -259,6 +270,7 @@ export const RUN_ENTRIES: Record<number, RunEntry[]> = {
     { entry_id: ENTRY_2, media: 'video_demo_002.mp4', violations: 3 },
   ],
   50: [{ entry_id: 'demo_court_01', media: 'video_demo_101.mp4', violations: 0 }],
+  51: [{ entry_id: 'demo_court_01', media: 'video_demo_101.mp4', violations: 0 }],
 }
 
 /** GET /runs/{run_id}/violations, par identifiant de contrôle, triées par règle, vidéo, image. */
@@ -397,6 +409,7 @@ export const RUN_VIOLATIONS: Record<number, Violation[]> = {
   ],
   37: [],
   50: [],
+  51: [],
 }
 
 /** GET /datasets/{dataset}/runs, par nom de lot, du plus récent au plus ancien. */
@@ -441,6 +454,16 @@ export const DATASET_RUNS: Record<string, DatasetRuns> = {
         run_id: 50,
         launched_by: LAUNCHED_BY[50],
         started_at: '2026-11-12T09:15:00+00:00',
+        origin: 'api',
+        violations: 0,
+        entry_id: null,
+        media: null,
+        campaign: null,
+      },
+      {
+        run_id: 51,
+        launched_by: LAUNCHED_BY[51],
+        started_at: '2026-11-11T14:00:00+00:00',
         origin: 'api',
         violations: 0,
         entry_id: null,
@@ -495,6 +518,17 @@ export const RUN_SUMMARIES: RunSummary[] = [
     dataset: 'LOT_DEMO_02',
     campaign: null,
     started_at: '2026-11-12T09:15:00+00:00',
+    origin: 'api',
+    violations: 0,
+    entry_id: null,
+    media: null,
+  },
+  {
+    run_id: 51,
+    launched_by: LAUNCHED_BY[51],
+    dataset: 'LOT_DEMO_02',
+    campaign: null,
+    started_at: '2026-11-11T14:00:00+00:00',
     origin: 'api',
     violations: 0,
     entry_id: null,

@@ -140,7 +140,7 @@ describe("E3 Historique d'un lot", () => {
     await wrapper.find('.link-button').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.portee).toBeUndefined()
-    expect(rowIds(wrapper)).toEqual(['n° 50'])
+    expect(rowIds(wrapper)).toEqual(['n° 50', 'n° 51'])
     const lotOnly = await openLot('/lots/LOT_DEMO_01?portee=lot')
     expect(rowIds(lotOnly.wrapper)).toEqual(['n° 42', 'n° 37'])
   })
@@ -169,7 +169,7 @@ describe("E3 Historique d'un lot", () => {
     await router.push('/lots/LOT_DEMO_02')
     await flushPromises()
     expect(wrapper.find('main h1').text()).toBe('LOT_DEMO_02')
-    expect(rowIds(wrapper)).toEqual(['n° 50'])
+    expect(rowIds(wrapper)).toEqual(['n° 50', 'n° 51'])
   })
 
   it("écrit « une vidéo » quand le nom de la vidéo n'est pas encore fourni", async () => {

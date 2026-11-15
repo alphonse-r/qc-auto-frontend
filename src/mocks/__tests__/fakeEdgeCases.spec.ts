@@ -69,7 +69,7 @@ describe('le faux serveur, cas limites', () => {
 describe('le faux serveur, qui a lancé un contrôle', () => {
   const page = { limit: 50, offset: 0 }
 
-  it("rend à l'admin les quatre formes : compte admin, session d'IDAH, identité non gardée, inconnu", async () => {
+  it("rend à l'admin les cinq formes : compte admin, session d'IDAH, identité non gardée, jeton de la commande, inconnu", async () => {
     const { api } = createTestApi('admin')
     const byRun = Object.fromEntries(
       (await api.listRuns(page)).runs.map((run) => [run.run_id, run.launched_by]),
@@ -79,6 +79,7 @@ describe('le faux serveur, qui a lancé un contrôle', () => {
       43: { identity: 'idah-42', issuer: 'idah', name: null },
       37: null,
       50: { identity: null, issuer: 'qc-auto', name: null },
+      51: { identity: 'admin-local', issuer: 'qc-auto', name: null },
     })
     expect((await api.getRun(42)).launched_by?.name).toBe('Admin Démo')
     const history = await api.listDatasetRuns('LOT_DEMO_01', page)

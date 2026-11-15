@@ -22,7 +22,7 @@ describe('E2 Lots', () => {
   it("liste les derniers contrôles, avec la portée, l'origine et les notes fermées sans correction", async () => {
     const { wrapper } = await openLots()
     const rows = wrapper.findAll('tbody tr')
-    expect(rows).toHaveLength(4)
+    expect(rows).toHaveLength(5)
     // Une ligne par contrôle : la colonne dit la date de ce contrôle, pas « le dernier ».
     expect(wrapper.findAll('thead th').map((th) => th.text())).toContain('Date du contrôle')
     const first = rows[0]!.findAll('td').map((cell) => cell.text())
@@ -78,6 +78,7 @@ describe('E2 Lots', () => {
       'Admin Démo, compte admin',
       'Inconnu',
       'Identité non gardée, émetteur : QC-auto',
+      'admin-local, jeton admin',
     ])
     expect(wrapper.find('[role="region"][aria-label="Derniers contrôles"] table').exists()).toBe(
       true,
