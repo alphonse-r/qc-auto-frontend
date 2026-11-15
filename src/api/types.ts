@@ -51,6 +51,27 @@ export interface RuleParam {
   description?: string | null
 }
 
+/**
+ * Qui a lancé un contrôle (contrat 0.20, « Qui a lancé un contrôle »). `identity` est un
+ * identifiant, jamais un e-mail ; `name` est le nom du compte admin, ou null.
+ */
+export interface LaunchedBy {
+  identity: string | null
+  issuer: string
+  name: string | null
+}
+
+/**
+ * `launched_by` sur un run. Le contrat le dit toujours présent : `null` pour qui n'est pas
+ * admin, et pour un run sans appelant connu. Facultatif ici par transition seulement,
+ * parce que l'API locale figée sur un ancien commit ne le rend pas encore : il devient
+ * obligatoire au plus tard avec son affichage (temps 2). D'ici là, aucun code ne traite
+ * « absent » autrement que `null`.
+ */
+export interface WithLaunchedBy {
+  launched_by?: LaunchedBy | null
+}
+
 /** Une entrée de GET /rules (section 3). */
 export interface Rule {
   code: string
@@ -125,7 +146,7 @@ export interface RunResult {
 }
 
 /** GET /runs/{run_id} (section 3). */
-export interface Run {
+export interface Run extends WithLaunchedBy {
   run_id: number
   dataset: string
   campaign: string | null
@@ -208,7 +229,7 @@ export interface RunViolations extends Page {
 }
 
 /** Un contrôle dans l'historique d'un lot. */
-export interface DatasetRun {
+export interface DatasetRun extends WithLaunchedBy {
   run_id: number
   /** Contrat 0.16 : la même ligne que dans GET /runs. À faire évoluer. */
   dataset?: string
@@ -235,7 +256,7 @@ export interface DatasetRuns {
 }
 
 /** Un contrôle de GET /runs (section 4, à créer). */
-export interface RunSummary {
+export interface RunSummary extends WithLaunchedBy {
   run_id: number
   dataset: string
   campaign: string | null

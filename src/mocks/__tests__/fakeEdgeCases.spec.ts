@@ -64,3 +64,41 @@ describe('le faux serveur, cas limites', () => {
     expect(response.status).toBe(200)
   })
 })
+
+/** `launched_by` comme le serveur le rend (contrat 0.20). */
+describe('le faux serveur, qui a lancé un contrôle', () => {
+  const page = { limit: 50, offset: 0 }
+
+  it("rend à l'admin les quatre formes : compte admin, session d'IDAH, identité non gardée, inconnu", async () => {
+    const { api } = createTestApi('admin')
+    const byRun = Object.fromEntries(
+      (await api.listRuns(page)).runs.map((run) => [run.run_id, run.launched_by]),
+    )
+    expect(byRun).toEqual({
+      42: { identity: 'compte-3', issuer: 'qc-auto', name: 'Admin Démo' },
+      43: { identity: 'idah-42', issuer: 'idah', name: null },
+      37: { identity: null, issuer: 'qc-auto', name: null },
+      50: null,
+    })
+    expect((await api.getRun(42)).launched_by?.name).toBe('Admin Démo')
+    const history = await api.listDatasetRuns('LOT_DEMO_01', page)
+    expect(history.runs.map((run) => run.launched_by?.issuer ?? null)).toEqual([
+      'idah',
+      'qc-auto',
+      'qc-auto',
+    ])
+  })
+
+  it("rend null au project manager, sur le détail d'un run et sur l'historique d'un lot", async () => {
+    const { api } = createTestApi('projectManager')
+    expect((await api.getRun(42)).launched_by).toBeNull()
+    const history = await api.listDatasetRuns('LOT_DEMO_01', page)
+    expect(history.runs.every((run) => run.launched_by === null)).toBe(true)
+    expect((await api.listRuns(page)).runs.every((run) => run.launched_by === null)).toBe(true)
+  })
+
+  it("n'y met jamais d'e-mail", async () => {
+    const { api } = createTestApi('admin')
+    expect(JSON.stringify((await api.listRuns(page)).runs)).not.toContain('@')
+  })
+})
