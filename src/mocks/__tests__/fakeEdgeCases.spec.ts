@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { RUNS } from '@/mocks/fixtures/runs'
+import {
+  DATASET_RUNS,
+  MY_VIOLATIONS,
+  RUN_SUMMARIES,
+  RUN_VIOLATIONS,
+  RUNS,
+} from '@/mocks/fixtures/runs'
 import { createFakeTransport } from '@/mocks/transport'
 import { createTestApi, TEST_API_BASE_URL } from '../../../tests/support/api'
 
@@ -132,6 +138,34 @@ describe('les données fictives, cohérence des périmètres', () => {
         [run.scope!.entries_controlled, run.scope!.entries_total],
         `contrôle ${run.run_id}`,
       ).toEqual([1, 1])
+    }
+  })
+})
+
+/** Les dates comme le serveur les écrit (contrat 0.31). */
+describe('les données fictives, format des dates', () => {
+  it("écrivent les dates des notes en « Z », et le début d'un contrôle en « +00:00 »", () => {
+    const notes = [...Object.values(RUN_VIOLATIONS).flat(), ...MY_VIOLATIONS]
+      .map((violation) => violation.note)
+      .filter((note) => note !== null)
+    expect(notes.length).toBeGreaterThan(0)
+    for (const note of notes) {
+      expect(note.checked_at ?? 'Z').toMatch(/Z$/)
+      for (const reply of note.replies) {
+        expect(reply.written_at ?? 'Z').toMatch(/Z$/)
+      }
+    }
+    // started_at partout où un contrôle apparaît : détail, listes, historiques, alertes de
+    // l'opérateur (remarque de qa).
+    const startedAt = [
+      ...Object.values(RUNS),
+      ...RUN_SUMMARIES,
+      ...Object.values(DATASET_RUNS).flatMap((history) => history.runs),
+      ...MY_VIOLATIONS,
+    ].map((item) => item.started_at)
+    expect(startedAt.length).toBeGreaterThan(0)
+    for (const value of startedAt) {
+      expect(value).toMatch(/\+00:00$/)
     }
   })
 })

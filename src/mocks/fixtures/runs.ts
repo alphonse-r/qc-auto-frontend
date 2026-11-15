@@ -318,12 +318,12 @@ export const RUN_VIOLATIONS: Record<number, Violation[]> = {
       note: {
         id: '0190a0b1-0000-7000-8000-0000000000ab',
         status: 'open',
-        checked_at: '2026-11-14T10:00:00+00:00',
+        checked_at: '2026-11-14T10:00:00Z',
         closed_without_fix: false,
         replies: [
           {
             author: 'annotateur.b@exemple.test',
-            written_at: '2026-11-14T09:40:00+00:00',
+            written_at: '2026-11-14T09:40:00Z',
             text: "<script>alert('jeton')</script>\nJe regarde demain.",
           },
         ],
@@ -342,7 +342,7 @@ export const RUN_VIOLATIONS: Record<number, Violation[]> = {
       note: {
         id: '0190a0b1-0000-7000-8000-0000000000ac',
         status: 'deleted',
-        checked_at: '2026-11-14T10:00:00+00:00',
+        checked_at: '2026-11-14T10:00:00Z',
         closed_without_fix: false,
         // IDAH peut ne donner ni l'auteur ni la date d'une réponse (contrat 0.17).
         replies: [{ author: null, written_at: null, text: 'Réponse fictive, sans auteur connu.' }],
@@ -373,12 +373,12 @@ export const RUN_VIOLATIONS: Record<number, Violation[]> = {
       note: {
         id: '0190a0b1-0000-7000-8000-0000000000aa',
         status: 'resolved',
-        checked_at: '2026-11-14T10:00:00+00:00',
+        checked_at: '2026-11-14T10:00:00Z',
         closed_without_fix: true,
         replies: [
           {
             author: 'annotateur.demo@exemple.test',
-            written_at: '2026-11-14T09:15:00+00:00',
+            written_at: '2026-11-14T09:15:00Z',
             text: "L'objet sort du champ <img src=x onerror=alert(1)>",
           },
         ],
@@ -585,12 +585,12 @@ export const MY_VIOLATIONS: MyViolation[] = [
     note: {
       id: '0190a0b1-0000-7000-8000-0000000000ad',
       status: 'open',
-      checked_at: '2026-11-14T10:00:00+00:00',
+      checked_at: '2026-11-14T10:00:00Z',
       closed_without_fix: false,
       replies: [
         {
           author: 'annotateur.demo@exemple.test',
-          written_at: '2026-11-14T10:20:00+00:00',
+          written_at: '2026-11-14T10:20:00Z',
           text: 'Corrigé sur ma copie,\nje resoumets ce soir.',
         },
       ],
@@ -612,10 +612,10 @@ export const MY_VIOLATIONS: MyViolation[] = [
     note: {
       id: '0190a0b1-0000-7000-8000-0000000000ae',
       status: 'resolved',
-      checked_at: '2026-11-14T10:00:00+00:00',
+      checked_at: '2026-11-14T10:00:00Z',
       closed_without_fix: false,
       // IDAH peut ne pas donner l'auteur d'une réponse (contrat 0.17).
-      replies: [{ author: null, written_at: '2026-11-14T10:40:00+00:00', text: 'Vu, merci.' }],
+      replies: [{ author: null, written_at: '2026-11-14T10:40:00Z', text: 'Vu, merci.' }],
     },
   },
 ]
