@@ -24,7 +24,6 @@ const ENTRY_3 = '0190a0b1-0000-7000-8000-000000000003'
 const ENTRY_4 = '0190a0b1-0000-7000-8000-000000000004'
 const ENTRY_5 = '0190a0b1-0000-7000-8000-000000000005'
 
-/** GET /runs/{run_id}, par identifiant. */
 /**
  * Qui a lancé chaque run, tel qu'un admin le reçoit (contrat 0.20) : un compte admin avec
  * son nom, une session d'IDAH sans nom, un jeton dont l'identité n'est pas gardée, et un
@@ -37,6 +36,7 @@ export const LAUNCHED_BY = {
   50: null,
 } satisfies Record<number, LaunchedBy | null>
 
+/** GET /runs/{run_id}, par identifiant. */
 export const RUNS: Record<number, Run> = {
   42: {
     run_id: 42,

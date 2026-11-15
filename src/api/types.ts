@@ -253,7 +253,7 @@ export interface DatasetRuns {
   offset?: number
 }
 
-/** Un contrôle de GET /runs (section 4, à créer). */
+/** Un contrôle de GET /runs (section 4, existe depuis le contrat 0.19). */
 export interface RunSummary extends WithLaunchedBy {
   run_id: number
   dataset: string
@@ -266,7 +266,7 @@ export interface RunSummary extends WithLaunchedBy {
   closed_without_fix?: number
 }
 
-/** GET /runs (section 4, à créer). */
+/** GET /runs (section 4, existe depuis le contrat 0.19). */
 export interface RunList extends Page {
   runs: RunSummary[]
 }
