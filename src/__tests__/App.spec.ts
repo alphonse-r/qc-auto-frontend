@@ -18,13 +18,15 @@ const SCREENS: { path: string; open: readonly AccessType[] }[] = [
   { path: '/controles/42/alertes', open: ['projectManager', 'admin'] },
   { path: '/mes-alertes', open: ['operator'] },
   { path: '/lancer', open: ['admin'] },
-  { path: '/campagnes', open: ['projectManager', 'admin'] },
-  { path: '/campagnes/3', open: ['projectManager', 'admin'] },
+  // Les campagnes, en lecture seule, sont à l'admin seulement (contrat 0.33) ; le project
+  // manager attend D1.
+  { path: '/campagnes', open: ['admin'] },
+  { path: '/campagnes/3', open: ['admin'] },
 ]
 
 const MENUS: Record<AccessType, string[]> = {
   operator: ['Mes alertes'],
-  projectManager: ['Lots', 'Campagnes'],
+  projectManager: ['Lots'],
   admin: ['Lots', 'Campagnes', 'Lancer un contrôle'],
 }
 

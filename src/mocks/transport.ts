@@ -11,6 +11,7 @@
 import type { Transport } from '@/api/client'
 import type { RunResult, Violation } from '@/api/types'
 import type { AccessType } from '@/auth/access'
+import { CAMPAIGNS, campaignSummary } from '@/mocks/fixtures/campaigns'
 import { HEALTH, RULES } from '@/mocks/fixtures/rules'
 import {
   DATASET_RUNS,
@@ -321,6 +322,40 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       return json(200, { ...page, datasets: DATASETS.slice(page.offset, page.offset + page.limit) })
     },
     { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/campaigns',
+    // Contrat 0.33 : triées par nom puis par id, paginées ; admin seulement.
+    ({ query }) => {
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      const campaigns = [...CAMPAIGNS]
+        .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
+        .map(campaignSummary)
+      return json(200, {
+        total: campaigns.length,
+        ...page,
+        campaigns: campaigns.slice(page.offset, page.offset + page.limit),
+      })
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'GET',
+    '/campaigns/:campaignId',
+    ({ params }) => {
+      // Comme le serveur : campaign_id est un entier, un négatif passe la validation et
+      // répond 404 ; seul ce qui n'est pas un entier répond 422.
+      if (!/^-?\d+$/.test(params.campaignId!)) {
+        return validationError('campaign_id', params.campaignId)
+      }
+      const campaign = CAMPAIGNS.find((c) => c.id === Number(params.campaignId))
+      return campaign ? json(200, campaign) : detail(404, `Campagne ${params.campaignId} inconnue`)
+    },
+    { allowed: ['admin'] },
   ],
 
   [

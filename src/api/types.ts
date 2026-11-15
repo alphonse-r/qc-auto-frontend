@@ -330,3 +330,41 @@ export interface Me {
   profile: OpenString<'annotateur' | 'project_manager' | 'admin'>
   expires_at: IsoDate
 }
+
+/** Une campagne de GET /campaigns (contrat 0.33, admin seulement). */
+export interface CampaignSummary {
+  id: number
+  name: string
+  /** Motif LIKE de SQL, affiché comme du texte, jamais interprété ; null : aucun motif. */
+  dataset_pattern: string | null
+  created_at: IsoDate
+  disabled_rules_count: number
+  thresholds_count: number
+}
+
+/** GET /campaigns, paginée. */
+export interface CampaignList extends Page {
+  campaigns: CampaignSummary[]
+}
+
+/** GET /campaigns/{campaign_id} : ce que la table des campagnes porte, en lecture seule. */
+export interface CampaignDetail {
+  id: number
+  name: string
+  dataset_pattern: string | null
+  created_at: IsoDate
+  /**
+   * Ce que le moteur lit du référentiel de secours (contrat 0.36) : `none`, `declared`, ou
+   * `unreadable` (la colonne porte autre chose, et le contrôle des lots de la campagne échoue
+   * tant qu'elle n'est pas corrigée en base). Une autre valeur s'affiche telle quelle.
+   */
+  referential_status: OpenString<'none' | 'declared' | 'unreadable'>
+  /** Les codes des règles désactivées, tels qu'enregistrés (un code peut être inconnu). */
+  disabled_rules: string[]
+  /**
+   * Les seuils, tels qu'enregistrés : la table est remplie à la main, le serveur ne corrige
+   * rien. Forme attendue : un objet par code de règle, puis par seuil, avec un nombre. Tout
+   * le reste s'affiche comme du texte, signalé comme non reconnu.
+   */
+  thresholds: unknown
+}
