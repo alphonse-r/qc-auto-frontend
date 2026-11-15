@@ -66,8 +66,11 @@ export function createApi(client: ApiClient) {
         signal,
       }),
 
-    listDatasetRuns: (dataset: string, signal?: AbortSignal) =>
-      client.request<DatasetRuns>('GET', apiPath`/datasets/${dataset}/runs`, { signal }),
+    listDatasetRuns: (dataset: string, page: PageRequest, signal?: AbortSignal) =>
+      client.request<DatasetRuns>('GET', apiPath`/datasets/${dataset}/runs`, {
+        query: { ...page },
+        signal,
+      }),
 
     listDatasets: (page: PageRequest, signal?: AbortSignal) =>
       client.request<DatasetList>('GET', '/datasets', { query: { ...page }, signal }),

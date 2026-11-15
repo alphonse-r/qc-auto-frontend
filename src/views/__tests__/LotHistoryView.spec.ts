@@ -2,6 +2,8 @@ import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import App from '@/App.vue'
+import { formatNumber } from '@/labels/format'
+import { DATASET_RUNS } from '@/mocks/fixtures/runs'
 import { RECENT_LOTS_STORAGE_KEY } from '@/stores/recentLots'
 import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
 
@@ -52,6 +54,51 @@ describe("E3 Historique d'un lot", () => {
     await radios[0]!.setValue(true)
     await flushPromises()
     expect(router.currentRoute.value.query.portee).toBeUndefined()
+  })
+
+  it("demande l'historique avec une limite explicite, et compte par le total du serveur", async () => {
+    let seenLimit: string | null = null
+    const { wrapper } = await openLot('/lots/LOT_DEMO_01', 'admin', {
+      fake: {
+        overrides: {
+          'GET /datasets/LOT_DEMO_01/runs': (request) => {
+            seenLimit = request.query.get('limit')
+            return {
+              status: 200,
+              body: { ...DATASET_RUNS.LOT_DEMO_01, total: 3, limit: 1000, offset: 0 },
+            }
+          },
+        },
+      },
+    })
+    expect(seenLimit).toBe('1000')
+    expect(wrapper.find('fieldset.scope').exists()).toBe(true)
+  })
+
+  it("sur un historique partiel, dit combien de contrôles il montre, ne filtre pas la portée et la retire de l'adresse", async () => {
+    const { wrapper, router } = await openLot('/lots/LOT_DEMO_01?portee=video', 'admin', {
+      fake: {
+        overrides: {
+          'GET /datasets/LOT_DEMO_01/runs': {
+            status: 200,
+            body: { ...DATASET_RUNS.LOT_DEMO_01, total: 1234, limit: 1000, offset: 0 },
+          },
+        },
+      },
+    })
+    expect(wrapper.find('fieldset.scope').exists()).toBe(false)
+    expect(wrapper.findAll('.notice p').map((p) => p.text())).toEqual([
+      `Seuls les 3 contrôles les plus récents sont affichés, sur ${formatNumber(1234)} au total.`,
+      "Le choix de la portée n'est pas proposé : il ne porterait que sur une partie de l'historique.",
+    ])
+    expect(wrapper.find('.notice').attributes('role')).toBe('status')
+    // La portée de l'adresse n'est pas appliquée à une liste partielle, et elle en est
+    // retirée : une adresse partagée ne prétend pas un filtre qui n'agit pas.
+    expect(rowIds(wrapper)).toEqual(['n° 43', 'n° 42', 'n° 37'])
+    expect(router.currentRoute.value.query.portee).toBeUndefined()
+    expect(wrapper.find('.subtitle').text()).toBe(
+      `Campagne démo · ${formatNumber(1234)} contrôles, du plus récent au plus ancien.`,
+    )
   })
 
   it('garde le focus sur le choix de portée : les options se parcourent aux flèches', async () => {

@@ -8,12 +8,14 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:api": "VITE_API_MOCK=false vite",
     "build": "vite build",
     "preview": "vite preview",
     "type-check": "vue-tsc --build",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
+    "test:api": "vitest run --config vitest.api.config.ts",
     "test:watch": "vitest",
     "check": "npm run lint && npm run type-check && npm run test -- --coverage && npm run build && node --test scripts/verifier-dist.essai.mjs && node scripts/verifier-dist.mjs && npm audit --omit=dev && npm audit --audit-level=high && npm audit signatures"
   },

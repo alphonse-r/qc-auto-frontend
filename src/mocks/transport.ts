@@ -272,9 +272,21 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/datasets/:dataset/runs',
-    // Écart connu du contrat : un nom inconnu répond 200 avec une liste vide.
-    ({ params }) =>
-      json(200, DATASET_RUNS[params.dataset!] ?? { dataset: params.dataset, runs: [] }),
+    // Écart connu du contrat : un nom inconnu répond 200 avec une liste vide. Paginée
+    // depuis le contrat 0.16, chaque run portant le nom de son lot.
+    ({ params, query }) => {
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      const dataset = params.dataset!
+      if (dataset.length > 256) return validationError('dataset', dataset)
+      const runs = (DATASET_RUNS[dataset]?.runs ?? []).map((run) => ({ ...run, dataset }))
+      return json(200, {
+        dataset,
+        total: runs.length,
+        ...page,
+        runs: runs.slice(page.offset, page.offset + page.limit),
+      })
+    },
     { allowed: ['projectManager', 'admin'] },
   ],
 

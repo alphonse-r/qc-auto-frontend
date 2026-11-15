@@ -17,6 +17,13 @@ describe('le faux serveur, cas limites', () => {
     const admin = createTestApi('admin').api
     await expect(admin.listRunEntries(42, bad)).rejects.toMatchObject({ kind: 'invalid' })
     await expect(admin.listDatasets(bad)).rejects.toMatchObject({ kind: 'invalid' })
+    await expect(admin.listDatasetRuns('LOT_DEMO_01', bad)).rejects.toMatchObject({
+      kind: 'invalid',
+    })
+    // Un nom de lot de plus de 256 caractères : 422, comme le serveur (contrat 0.16).
+    await expect(
+      admin.listDatasetRuns('L'.repeat(257), { limit: 50, offset: 0 }),
+    ).rejects.toMatchObject({ kind: 'invalid' })
     await expect(createTestApi('operator').api.listMyViolations('todo', bad)).rejects.toMatchObject(
       {
         kind: 'invalid',
