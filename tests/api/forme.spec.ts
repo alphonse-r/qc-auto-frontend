@@ -54,17 +54,26 @@ const FICTIONAL_LOT = requiredPath('QC_API_LOT_FICTIF')
 const KNOWN_GAPS: Record<string, string[]> = {
   // MANQUE-9 (titre et action des notes) et MANQUE-14 (paramètres des règles).
   rules: ['$[].note_title', '$[].note_action', '$[].params'],
-  // MANQUE-8b : le périmètre et les avertissements d'un run ne sont pas encore enregistrés.
-  run: ['$.scope', '$.warnings'],
 }
 
 /** Ce que le rapport final liste : les champs reçus que les données fictives n'ont pas. */
 const extras: Record<string, string[]> = {}
+/** Et les écarts connus effectivement constatés, pour savoir quand l'un d'eux disparaît. */
+const knownGapsSeen: Record<string, string[]> = {}
+
+/** Les dictionnaires des réponses : leurs clés dépendent des données (étapes du flux). */
+const MAPS = ['$.scope.entries_by_stage']
 
 function expectSameShape(route: string, real: unknown, example: unknown): void {
-  const report = compareShape(real, example)
+  const report = compareShape(real, example, { maps: MAPS })
   if (report.extra.length > 0) {
     extras[route] = report.extra
+  }
+  const known = report.issues.filter(
+    (issue) => !withoutKnownGaps([issue], KNOWN_GAPS[route] ?? []).length,
+  )
+  if (known.length > 0) {
+    knownGapsSeen[route] = [...new Set(known.map((issue) => issue.replace(/\[\d+\]/g, '[]')))]
   }
   expect(withoutKnownGaps(report.issues, KNOWN_GAPS[route] ?? []), route).toEqual([])
 }
@@ -88,11 +97,13 @@ beforeAll(async () => {
 
 afterAll(() => {
   // Des noms de champs seulement, jamais une valeur reçue.
-  const lines = Object.entries(extras).map(([route, fields]) => `  ${route} : ${fields.join(', ')}`)
+  const list = (entries: Record<string, string[]>) =>
+    Object.entries(entries)
+      .map(([route, fields]) => `  ${route} : ${fields.join(', ')}`)
+      .join('\n')
   process.stdout.write(
-    lines.length > 0
-      ? `\nChamps reçus que les données fictives n'ont pas :\n${lines.join('\n')}\n`
-      : '\nAucun champ reçu en plus des données fictives.\n',
+    `\nChamps reçus que les données fictives n'ont pas :\n${list(extras) || '  aucun'}\n` +
+      `Écarts connus du contrat constatés :\n${list(knownGapsSeen) || '  aucun'}\n`,
   )
 })
 
@@ -113,8 +124,8 @@ describe("la forme des réponses de l'API locale", () => {
   it('POST /runs/file et POST /runs/upload, avec le lot fictif seulement', async () => {
     const fromFile = await real.launchFileRun(basename(FICTIONAL_LOT))
     expect(fromFile.run_id).toBeGreaterThan(0)
-    expectSameShape('runs/file', fromFile, await fake.launchFileRun('lot_demo_01.upd'))
     fileRunId = fromFile.run_id
+    expectSameShape('runs/file', fromFile, await fake.launchFileRun('lot_demo_01.upd'))
 
     const bytes = readFileSync(FICTIONAL_LOT)
     const upload = new File([bytes], basename(FICTIONAL_LOT))

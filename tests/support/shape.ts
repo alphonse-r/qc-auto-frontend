@@ -12,7 +12,9 @@
  * - un champ réel absent de l'exemple est listé à part (`extra`), sans être une faute :
  *   le frontend ignore ce qu'il ne connaît pas ;
  * - un tableau : chaque élément réel est comparé à la fusion des éléments de l'exemple
- *   (tous leurs champs, avec la première valeur non nulle de chacun).
+ *   (tous leurs champs, avec la première valeur non nulle de chacun) ;
+ * - un dictionnaire, désigné par son chemin dans `maps` (par exemple les vidéos par étape,
+ *   `{ "review": 3 }`) : ses clés dépendent des données, seul le type des valeurs compte.
  *
  * Seuls des noms de champs et des types sortent d'ici, jamais une valeur : un e-mail reçu
  * ne peut pas finir dans un message d'échec.
@@ -53,7 +55,22 @@ function mergeItems(items: unknown[]): unknown {
   return merged
 }
 
-function walk(real: unknown, example: unknown, path: string, report: ShapeReport): void {
+interface WalkOptions {
+  /** Les chemins des dictionnaires, `[]` valant pour n'importe quel élément d'une liste. */
+  maps: string[]
+}
+
+function genericPath(path: string): string {
+  return path.replace(/\[\d+\]/g, '[]')
+}
+
+function walk(
+  real: unknown,
+  example: unknown,
+  path: string,
+  report: ShapeReport,
+  options: WalkOptions,
+): void {
   const expected = kindOf(example)
   const actual = kindOf(real)
   if (expected === 'null' || actual === 'null') {
@@ -65,17 +82,26 @@ function walk(real: unknown, example: unknown, path: string, report: ShapeReport
   }
   if (actual === 'array') {
     const template = mergeItems(example as unknown[])
-    ;(real as unknown[]).forEach((item, index) => walk(item, template, `${path}[${index}]`, report))
+    ;(real as unknown[]).forEach((item, index) =>
+      walk(item, template, `${path}[${index}]`, report, options),
+    )
     return
   }
   if (actual === 'object') {
     const realObject = real as Record<string, unknown>
     const exampleObject = example as Record<string, unknown>
+    if (options.maps.includes(genericPath(path))) {
+      const template = mergeItems(Object.values(exampleObject))
+      for (const [key, value] of Object.entries(realObject)) {
+        walk(value, template, `${path}.${key}`, report, options)
+      }
+      return
+    }
     for (const key of Object.keys(exampleObject)) {
       if (!(key in realObject)) {
         report.issues.push(`${path}.${key} : absent`)
       } else {
-        walk(realObject[key], exampleObject[key], `${path}.${key}`, report)
+        walk(realObject[key], exampleObject[key], `${path}.${key}`, report, options)
       }
     }
     for (const key of Object.keys(realObject)) {
@@ -87,11 +113,15 @@ function walk(real: unknown, example: unknown, path: string, report: ShapeReport
 }
 
 /** Les écarts de forme entre une réponse réelle et l'exemple fictif de la même route. */
-export function compareShape(real: unknown, example: unknown): ShapeReport {
+export function compareShape(
+  real: unknown,
+  example: unknown,
+  options: Partial<WalkOptions> = {},
+): ShapeReport {
   const report: ShapeReport = { issues: [], extra: [] }
-  walk(real, example, '$', report)
+  walk(real, example, '$', report, { maps: options.maps ?? [] })
   // Un même champ en trop sur chaque élément d'une liste n'est listé qu'une fois.
-  report.extra = [...new Set(report.extra.map((path) => path.replace(/\[\d+\]/g, '[]')))]
+  report.extra = [...new Set(report.extra.map(genericPath))]
   return report
 }
 
@@ -100,8 +130,5 @@ export function compareShape(real: unknown, example: unknown): ShapeReport {
  * pas encore), désignés par leur chemin, `[]` valant pour n'importe quel élément.
  */
 export function withoutKnownGaps(issues: string[], knownGaps: string[]): string[] {
-  return issues.filter((issue) => {
-    const path = issue.split(' : ')[0]!.replace(/\[\d+\]/g, '[]')
-    return !knownGaps.includes(path)
-  })
+  return issues.filter((issue) => !knownGaps.includes(genericPath(issue.split(' : ')[0]!)))
 }

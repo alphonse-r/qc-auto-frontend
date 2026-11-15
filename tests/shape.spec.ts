@@ -59,6 +59,17 @@ describe("le comparateur de forme du test contre l'API locale", () => {
     ])
   })
 
+  it("compare les valeurs d'un dictionnaire, pas ses clés, qui dépendent des données", () => {
+    const example = { scope: { entries_by_stage: { annotate: 1, review: 3 } } }
+    const real = { scope: { entries_by_stage: { review: 2, validation: 'x' } } }
+    expect(compareShape(real, example).issues).toEqual([
+      '$.scope.entries_by_stage.annotate : absent',
+    ])
+    expect(compareShape(real, example, { maps: ['$.scope.entries_by_stage'] }).issues).toEqual([
+      '$.scope.entries_by_stage.validation : string reçu, number attendu',
+    ])
+  })
+
   it("retire les écarts connus du contrat, pour un élément quelconque d'une liste", () => {
     const issues = ['$.scope : absent', '$.rules[3].params : absent', '$.violations : absent']
     expect(withoutKnownGaps(issues, ['$.scope', '$.rules[].params'])).toEqual([
