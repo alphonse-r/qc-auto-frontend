@@ -56,64 +56,109 @@ describe('les témoins', () => {
 
 describe('aucun HTML brut dans la page', () => {
   it('refuse v-html', async () => {
-    expect(await erreurs(composant('<p v-html="texte"></p>'), 'src/SondeGabarit.vue')).not.toEqual(
-      [],
+    expect(await erreurs(composant('<p v-html="texte"></p>'), 'src/SondeGabarit.vue')).toContain(
+      'vue/no-v-html',
     )
   })
 
   it('refuse innerHTML dans le code', async () => {
     const code = 'export function sonde(e: HTMLElement, t: string): void {\n  e.innerHTML = t\n}\n'
-    expect(await erreurs(code, 'src/sonde.ts')).not.toEqual([])
+    expect(await erreurs(code, 'src/sonde.ts')).toContain('no-restricted-syntax')
   })
 
   it('refuse :innerHTML dans un gabarit, qui vaut v-html', async () => {
     expect(
       await erreurs(composant('<p :innerHTML="texte"></p>'), 'src/SondeGabarit.vue'),
-    ).not.toEqual([])
+    ).toContain('vue/no-restricted-v-bind')
   })
 
   it('refuse :outerHTML dans un gabarit', async () => {
     expect(
       await erreurs(composant('<p :outerHTML="texte"></p>'), 'src/SondeGabarit.vue'),
-    ).not.toEqual([])
+    ).toContain('vue/no-restricted-v-bind')
   })
 
   it('refuse les autres écritures de la même liaison', async () => {
-    for (const gabarit of [
-      '<p .innerHTML="texte"></p>',
-      '<p :inner-html="texte"></p>',
-      '<p v-bind:innerHTML="texte"></p>',
-      '<p v-bind="{ innerHTML: texte }"></p>',
-      `<p v-bind="{ 'outerHTML': texte }"></p>`,
+    for (const [gabarit, regle] of [
+      ['<p .innerHTML="texte"></p>', 'vue/no-restricted-v-bind'],
+      ['<p :inner-html="texte"></p>', 'vue/no-restricted-v-bind'],
+      ['<p v-bind:innerHTML="texte"></p>', 'vue/no-restricted-v-bind'],
+      ['<p v-bind="{ innerHTML: texte }"></p>', 'vue/no-restricted-syntax'],
+      [`<p v-bind="{ 'outerHTML': texte }"></p>`, 'vue/no-restricted-syntax'],
     ]) {
-      expect(await erreurs(composant(gabarit), 'src/SondeGabarit.vue'), gabarit).not.toEqual([])
+      expect(await erreurs(composant(gabarit!), 'src/SondeGabarit.vue'), gabarit).toContain(regle)
     }
+  })
+})
+
+describe('les écritures de HTML brut qui passent encore (à fermer)', () => {
+  // Trois écritures de HTML brut que le lint laissait passer, relevées par qa : elles sont
+  // refusées par no-restricted-syntax (RAW_HTML_SYNTAX dans eslint.config.ts).
+  it("refuse l'accès calculé el['innerHTML']", async () => {
+    const code =
+      "export function sonde(e: HTMLElement, t: string): void {\n  e['innerHTML'] = t\n}\n"
+    const trouvees = await erreurs(code, 'src/sonde.ts')
+    expect(trouvees).toContain('no-restricted-syntax')
+    expect(trouvees).not.toContain('syntaxe')
+    const gabarit =
+      'export function sonde(e: HTMLElement, t: string): void {\n  e[`outerHTML`] = t\n}\n'
+    expect(await erreurs(gabarit, 'src/sonde.ts')).toContain('no-restricted-syntax')
+  })
+
+  it('refuse DOMParser.parseFromString en text/html', async () => {
+    const code = script("new DOMParser().parseFromString('<p></p>', 'text/html')")
+    const trouvees = await erreurs(code, 'src/sonde.ts')
+    expect(trouvees).toContain('no-restricted-syntax')
+    expect(trouvees).not.toContain('syntaxe')
+  })
+
+  it('refuse createContextualFragment', async () => {
+    const code = script("document.createRange().createContextualFragment('<p></p>')")
+    const trouvees = await erreurs(code, 'src/sonde.ts')
+    expect(trouvees).toContain('no-restricted-syntax')
+    expect(trouvees).not.toContain('syntaxe')
   })
 })
 
 describe('le stockage du navigateur, seulement là où il est permis', () => {
   it('refuse localStorage et window.sessionStorage hors des modules permis', async () => {
-    expect(await erreurs(script('localStorage'), 'src/sonde.ts')).not.toEqual([])
-    expect(await erreurs(script('window.sessionStorage'), 'src/sonde.ts')).not.toEqual([])
+    expect(await erreurs(script('localStorage'), 'src/sonde.ts')).toContain('no-restricted-globals')
+    expect(await erreurs(script('window.sessionStorage'), 'src/sonde.ts')).toContain(
+      'no-restricted-properties',
+    )
   })
 
   it('refuse globalThis.localStorage', async () => {
-    expect(await erreurs(script('globalThis.localStorage'), 'src/sonde.ts')).not.toEqual([])
+    expect(await erreurs(script('globalThis.localStorage'), 'src/sonde.ts')).toContain(
+      'no-restricted-properties',
+    )
   })
 
   it('refuse self.sessionStorage', async () => {
-    expect(await erreurs(script('self.sessionStorage'), 'src/sonde.ts')).not.toEqual([])
+    expect(await erreurs(script('self.sessionStorage'), 'src/sonde.ts')).toContain(
+      'no-restricted-properties',
+    )
   })
 
   it('refuse globalThis.sessionStorage et self.localStorage', async () => {
-    expect(await erreurs(script('globalThis.sessionStorage'), 'src/sonde.ts')).not.toEqual([])
-    expect(await erreurs(script('self.localStorage'), 'src/sonde.ts')).not.toEqual([])
+    expect(await erreurs(script('globalThis.sessionStorage'), 'src/sonde.ts')).toContain(
+      'no-restricted-properties',
+    )
+    expect(await erreurs(script('self.localStorage'), 'src/sonde.ts')).toContain(
+      'no-restricted-properties',
+    )
   })
 
   it('permet sessionStorage dans le module du jeton, jamais localStorage', async () => {
     expect(await erreurs(script('sessionStorage'), 'src/auth/token.ts')).toEqual([])
-    expect(await erreurs(script('localStorage'), 'src/auth/token.ts')).not.toEqual([])
-    expect(await erreurs(script('globalThis.localStorage'), 'src/auth/token.ts')).not.toEqual([])
-    expect(await erreurs(script('self.localStorage'), 'src/auth/token.ts')).not.toEqual([])
+    expect(await erreurs(script('localStorage'), 'src/auth/token.ts')).toContain(
+      'no-restricted-globals',
+    )
+    expect(await erreurs(script('globalThis.localStorage'), 'src/auth/token.ts')).toContain(
+      'no-restricted-properties',
+    )
+    expect(await erreurs(script('self.localStorage'), 'src/auth/token.ts')).toContain(
+      'no-restricted-properties',
+    )
   })
 })
