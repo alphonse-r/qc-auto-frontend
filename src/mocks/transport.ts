@@ -53,6 +53,9 @@ export interface FakeRequest {
 
 type Handler = (request: FakeRequest) => FakeReply
 
+/** Une réponse imposée qu'un test peut tenir en suspens, pour jouer un ordre d'arrivée. */
+type AsyncHandler = (request: FakeRequest) => Promise<FakeReply>
+
 export interface FakeTransportOptions {
   /** L'adresse de l'API (config.apiBaseUrl) : son chemin éventuel (« /api ») est retiré. */
   baseUrl?: string
@@ -62,7 +65,7 @@ export interface FakeTransportOptions {
    * Réponses imposées, par « MÉTHODE /chemin » exact (sans la requête) : pour provoquer
    * une erreur dans un test, par exemple `{ 'GET /runs/42': { status: 503, … } }`.
    */
-  overrides?: Record<string, FakeReply | Handler>
+  overrides?: Record<string, FakeReply | Handler | AsyncHandler>
 }
 
 const json = (status: number, body: unknown): FakeReply => ({ status, body })
@@ -477,7 +480,7 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
 
     const override = options.overrides?.[`${method} ${path}`]
     if (override) {
-      const reply = typeof override === 'function' ? override(request) : override
+      const reply = await (typeof override === 'function' ? override(request) : override)
       // Comme fetch avec `redirect: 'error'` : une redirection devient une erreur de réseau.
       if (init.redirect === 'error' && reply.status >= 300 && reply.status < 400) {
         throw new TypeError('Failed to fetch')
