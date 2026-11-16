@@ -176,6 +176,12 @@ describe('la connexion fictive par IDAH (contrat 0.46)', () => {
     })
   })
 
+  it('refuse un mot de passe vide en 422 de saisie, comme la vraie API (validation de qa)', async () => {
+    // Le test de forme le vérifie contre l'API locale ; celui-ci le garde sans elle.
+    const { api } = createTestApi(null)
+    await expect(api.idahLogin(FAKE_IDAH_EMAIL, '')).rejects.toMatchObject({ kind: 'invalid' })
+  })
+
   it("rend 502 pour l'e-mail réservé d'IDAH en panne", async () => {
     const { api } = createTestApi(null)
     await expect(api.idahLogin(FAKE_IDAH_DOWN_EMAIL, 'x')).rejects.toMatchObject({
