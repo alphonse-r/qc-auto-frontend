@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { MESSAGES } from '@/api/errors'
 import { MOCK_MARKER, MOCK_MARKER_HEADER } from '@/mocks/marker'
+import { FAKE_IDAH_DOWN_EMAIL, FAKE_IDAH_EMAIL, FAKE_IDAH_TOKEN } from '@/mocks/session'
 import { createFakeTransport } from '@/mocks/transport'
 import { createTestApi, TEST_API_BASE_URL } from '../../../tests/support/api'
 
@@ -153,6 +154,47 @@ describe('la connexion fictive', () => {
       kind: 'unauthenticated',
       detail: 'E-mail ou mot de passe incorrect',
     })
+  })
+})
+
+describe('la connexion fictive par IDAH (contrat 0.46)', () => {
+  it("accepte le compte IDAH fictif et rend un jeton d'un jour au plus", async () => {
+    const { api } = createTestApi(null)
+    const response = await api.idahLogin(FAKE_IDAH_EMAIL, 'un mot de passe')
+    expect(response).toEqual({
+      access_token: FAKE_IDAH_TOKEN,
+      token_type: 'bearer',
+      expires_in: 86000,
+    })
+  })
+
+  it("compare l'e-mail tel quel, casse comprise, comme IDAH", async () => {
+    const { api } = createTestApi(null)
+    await expect(api.idahLogin(FAKE_IDAH_EMAIL.toUpperCase(), 'x')).rejects.toMatchObject({
+      kind: 'unauthenticated',
+      detail: 'E-mail ou mot de passe incorrect',
+    })
+  })
+
+  it('refuse un mot de passe vide en 422 de saisie, comme la vraie API (validation de qa)', async () => {
+    // Le test de forme le vérifie contre l'API locale ; celui-ci le garde sans elle.
+    const { api } = createTestApi(null)
+    await expect(api.idahLogin(FAKE_IDAH_EMAIL, '')).rejects.toMatchObject({ kind: 'invalid' })
+  })
+
+  it("rend 502 pour l'e-mail réservé d'IDAH en panne", async () => {
+    const { api } = createTestApi(null)
+    await expect(api.idahLogin(FAKE_IDAH_DOWN_EMAIL, 'x')).rejects.toMatchObject({
+      kind: 'upstream',
+    })
+  })
+
+  it("refuse en 403 toute route au jeton d'IDAH, GET /auth/me compris, comme le serveur aujourd'hui", async () => {
+    const { api } = createTestApi(null, {}, { getToken: () => FAKE_IDAH_TOKEN })
+    await expect(api.getMe()).rejects.toMatchObject({ kind: 'forbidden' })
+    await expect(api.listRules()).rejects.toMatchObject({ kind: 'forbidden' })
+    // Une route ouverte reste ouverte.
+    expect((await api.getHealth()).status).toBe('ok')
   })
 })
 

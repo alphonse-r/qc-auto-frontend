@@ -41,6 +41,17 @@ export function createApi(client: ApiClient) {
         login: true,
       }),
 
+    /**
+     * Connexion avec un compte IDAH, relayée par QC-auto (contrat 0.46). L'e-mail part tel
+     * qu'il est saisi, casse comprise. Comme pour `login`, un 401 n'y est pas une session
+     * expirée.
+     */
+    idahLogin: (email: string, password: string) =>
+      client.request<LoginResponse>('POST', '/auth/idah/login', {
+        json: { email, password },
+        login: true,
+      }),
+
     getMe: (signal?: AbortSignal) => client.request<Me>('GET', '/auth/me', { signal }),
 
     listRules: (signal?: AbortSignal) => client.request<Rule[]>('GET', '/rules', { signal }),

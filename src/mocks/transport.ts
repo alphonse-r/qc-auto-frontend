@@ -26,6 +26,9 @@ import { MOCK_MARKER, MOCK_MARKER_HEADER } from '@/mocks/marker'
 import {
   accessFromFakeToken,
   FAKE_ADMIN_EMAIL,
+  FAKE_IDAH_DOWN_EMAIL,
+  FAKE_IDAH_EMAIL,
+  FAKE_IDAH_TOKEN,
   FAKE_RATE_LIMITED_EMAIL,
   FAKE_UNREACHABLE_EMAIL,
   fakeMe,
@@ -213,11 +216,8 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     '/auth/login',
     ({ json: body }) => {
       const { email, password } = (body ?? {}) as { email?: unknown; password?: unknown }
-      if (typeof email !== 'string' || typeof password !== 'string') {
-        return json(422, {
-          detail: [{ loc: ['body', 'email'], msg: 'Field required', type: 'missing' }],
-        })
-      }
+      if (typeof email !== 'string') return validationError('email')
+      if (typeof password !== 'string') return validationError('password')
       const address = email.trim().toLowerCase()
       if (address === FAKE_RATE_LIMITED_EMAIL) {
         return { status: 429, rawBody: '<html><body>429 Too Many Requests</body></html>' }
@@ -232,6 +232,36 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
           token_type: 'bearer',
           expires_in: 28800,
         })
+      }
+      return detail(401, 'E-mail ou mot de passe incorrect')
+    },
+    { open: true },
+  ],
+
+  [
+    'POST',
+    '/auth/idah/login',
+    // Contrat 0.46 : l'e-mail part vers IDAH tel qu'il est saisi, casse comprise ; le jeton
+    // d'IDAH est rendu tel quel, avec sa durée (un jour au plus).
+    ({ json: body }) => {
+      const { email, password } = (body ?? {}) as { email?: unknown; password?: unknown }
+      if (
+        typeof email !== 'string' ||
+        email.length < 3 ||
+        email.length > 254 ||
+        !email.includes('@') ||
+        /\s/.test(email)
+      ) {
+        return validationError('email')
+      }
+      if (typeof password !== 'string' || password.length < 1 || password.length > 1024) {
+        return validationError('password')
+      }
+      if (email === FAKE_IDAH_DOWN_EMAIL) {
+        return detail(502, 'IDAH a renvoyé une erreur ; le détail est dans les journaux du serveur')
+      }
+      if (email === FAKE_IDAH_EMAIL) {
+        return json(200, { access_token: FAKE_IDAH_TOKEN, token_type: 'bearer', expires_in: 86000 })
       }
       return detail(401, 'E-mail ou mot de passe incorrect')
     },
@@ -581,6 +611,12 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
       const params = routeMethod === method ? matchPath(pattern, path) : null
       if (!params) {
         continue
+      }
+      // Une session d'IDAH n'ouvre encore aucune route au frontend (contrat 0.46) : 403, et
+      // non 401, puisque le jeton est valable. Écart connu, pour la tâche 6 : le vrai
+      // serveur ouvre déjà POST /runs/entry (le Submit d'IDAH) à une session d'IDAH.
+      if (!rules.open && token === FAKE_IDAH_TOKEN) {
+        return toResponse(FORBIDDEN)
       }
       if (!rules.open && access === null) {
         return toResponse(UNAUTHENTICATED)

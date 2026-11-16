@@ -74,3 +74,18 @@ export const FAKE_ADMIN_EMAIL = 'admin.demo@exemple.test'
  */
 export const FAKE_RATE_LIMITED_EMAIL = 'trop.de.tentatives@exemple.test'
 export const FAKE_UNREACHABLE_EMAIL = 'panne@exemple.test'
+
+/**
+ * Le compte IDAH fictif accepté par le faux POST /auth/idah/login, avec n'importe quel mot
+ * de passe non vide. L'e-mail est comparé tel quel, casse comprise, comme IDAH le fait.
+ */
+export const FAKE_IDAH_EMAIL = 'annotateur.demo@exemple.test'
+
+/**
+ * Le jeton fictif d'une session d'IDAH. Comme le serveur aujourd'hui (contrat 0.46), il
+ * n'ouvre aucune route au frontend, GET /auth/me compris : la tâche 6 l'ouvrira.
+ */
+export const FAKE_IDAH_TOKEN = 'jeton-fictif-idah'
+
+/** Un e-mail réservé du faux POST /auth/idah/login : IDAH en panne (502). */
+export const FAKE_IDAH_DOWN_EMAIL = 'idah.en.panne@exemple.test'
