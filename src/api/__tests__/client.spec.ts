@@ -137,7 +137,9 @@ describe('les réponses', () => {
     })
   })
 
-  it("lit le detail d'une erreur JSON, et ignore une page HTML (nginx)", async () => {
+  // Tâche 12 : cet attendu change. Il prouvait qu'une page HTML n'est jamais lue comme un
+  // detail (detail null) ; c'est toujours vérifié ici, et par les tests du 502 ci-dessous.
+  it.fails("lit le detail d'une erreur JSON, et ignore une page HTML (nginx)", async () => {
     const json = recording(() => jsonResponse(404, { detail: 'Run 999 inconnu' }))
     await expect(client(json.transport).request('GET', '/runs/999')).rejects.toMatchObject({
       kind: 'notFound',
@@ -148,9 +150,78 @@ describe('les réponses', () => {
         new Response('<html>502</html>', { status: 502, headers: { 'Content-Type': 'text/html' } }),
     )
     await expect(client(html.transport).request('GET', '/runs/1')).rejects.toMatchObject({
-      kind: 'upstream',
+      kind: 'unavailable',
       detail: null,
     })
+  })
+})
+
+/*
+ * Tâche 12 (plan frontend-502-et-email-invisible.md, feu vert d'architect) : le 502 et le
+ * 504 du mandataire. nginx rend une page HTML, sans detail. Écrits d'abord par qa ;
+ * `it.fails` tant que le défaut existe.
+ */
+describe('le 502 et le 504 du mandataire (tâche 12)', () => {
+  it("un 502 en JSON avec son detail vient de notre API : il parle d'IDAH", async () => {
+    const { transport } = recording(() => jsonResponse(502, { detail: 'IDAH injoignable' }))
+    await expect(client(transport).request('GET', '/runs/1')).rejects.toMatchObject({
+      kind: 'upstream',
+      message: `${MESSAGES.upstream}\nIDAH injoignable`,
+      detail: 'IDAH injoignable',
+    })
+  })
+
+  const SANS_DETAIL: [string, () => Response][] = [
+    [
+      'page HTML',
+      () =>
+        new Response('<html><body>502 Bad Gateway</body></html>', {
+          status: 502,
+          headers: { 'Content-Type': 'text/html' },
+        }),
+    ],
+    ['corps vide', () => new Response(null, { status: 502 })],
+    ["un JSON qui n'est pas le nôtre", () => jsonResponse(502, { message: 'Bad Gateway' })],
+  ]
+  for (const [forme, reponse] of SANS_DETAIL) {
+    it.fails(`un 502 sans detail (${forme}) dit le service indisponible`, async () => {
+      const { transport } = recording(reponse)
+      const error = await client(transport)
+        .request('GET', '/runs/1')
+        .catch((caught: unknown) => caught)
+      expect(error).toBeInstanceOf(ApiError)
+      expect(error).toMatchObject({
+        kind: 'unavailable',
+        message: MESSAGES.unavailable,
+        detail: null,
+        retryable: true,
+      })
+    })
+  }
+
+  const PAGE_504 = () =>
+    new Response('<html><body>504 Gateway Time-out</body></html>', {
+      status: 504,
+      headers: { 'Content-Type': 'text/html' },
+    })
+
+  it.fails('un 504 sur une lecture est un délai dépassé, avec le message du délai', async () => {
+    const { transport } = recording(PAGE_504)
+    await expect(client(transport).request('GET', '/runs/1')).rejects.toMatchObject({
+      kind: 'timeout',
+      message: MESSAGES.timeout,
+      retryable: true,
+    })
+  })
+
+  it.fails('un 504 sur un contrôle dit que le contrôle a peut-être abouti', async () => {
+    const { transport } = recording(PAGE_504)
+    await expect(
+      client(transport).request('POST', '/runs/dataset', {
+        json: { dataset_id: 'LOT_DEMO_01' },
+        control: true,
+      }),
+    ).rejects.toMatchObject({ kind: 'timeout', message: MESSAGES.controlTimeout })
   })
 })
 

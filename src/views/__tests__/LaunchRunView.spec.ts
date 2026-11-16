@@ -257,6 +257,45 @@ describe('E7 Lancer un contrôle', () => {
     expect(alert.find('a').attributes('href')).toBe('/lots/LOT_DEMO_01')
   })
 
+  // Tâche 12 (plan frontend-502-et-email-invisible.md) : le 504 du mandataire est un délai
+  // dépassé ; pour un contrôle, il a peut-être abouti. Écrit d'abord par qa.
+  it.fails(
+    "un 504 du mandataire dit que le contrôle a peut-être abouti et renvoie à l'historique du lot",
+    async () => {
+      const { wrapper } = await openLaunch('/lancer?lot=LOT_DEMO_01', {
+        fake: {
+          overrides: {
+            'POST /runs/dataset': {
+              status: 504,
+              rawBody: '<html><body>504 Gateway Time-out</body></html>',
+            },
+          },
+        },
+      })
+      await submit(wrapper)
+      const alert = wrapper.find('[role="alert"]')
+      expect(alert.text()).toContain('Le contrôle a peut-être abouti côté serveur.')
+      expect(alert.find('a').attributes('href')).toBe('/lots/LOT_DEMO_01')
+    },
+  )
+
+  it.fails('un 502 du mandataire dit le service indisponible, sans accuser IDAH', async () => {
+    const { wrapper } = await openLaunch('/lancer?lot=LOT_DEMO_01', {
+      fake: {
+        overrides: {
+          'POST /runs/dataset': {
+            status: 502,
+            rawBody: '<html><body>502 Bad Gateway</body></html>',
+          },
+        },
+      },
+    })
+    await submit(wrapper)
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.text()).toContain('Le service est momentanément indisponible.')
+    expect(alert.text()).not.toContain('IDAH')
+  })
+
   it('sans lot connu, un délai dépassé renvoie à la liste des lots', async () => {
     vi.useFakeTimers()
     const { wrapper } = await openLaunch('/lancer?source=file', { fake: { delayMs: 700_000 } })
