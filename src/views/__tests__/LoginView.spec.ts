@@ -358,6 +358,8 @@ describe('E1 Connexion, le choix du compte', () => {
       expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull()
       expect(useSessionStore().me).toBeNull()
       expect(router.currentRoute.value.name).toBe('login')
+      // Ce que le test de la tâche 5 prouvait aussi : le mot de passe n'est pas gardé.
+      expect((password.element as HTMLInputElement).value).toBe('')
     }
   })
 })

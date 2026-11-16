@@ -103,6 +103,13 @@ async function submit(): Promise<void> {
       passwordField.value?.focus()
       return
     }
+    // Le profil refusé (403) après une connexion réussie : le jeton est déjà effacé, et le
+    // mot de passe ne reste pas non plus, pour les deux comptes (revue d'architect).
+    if (error.kind === 'forbidden') {
+      failure.value = { message: error.message, retryable: false }
+      password.value = ''
+      return
+    }
     // IDAH en panne ou non configuré, ou délai dépassé : une seule phrase, sans
     // « Réessayer ». Un 503 ne se répare pas en réessayant, et chaque tentative s'écrit
     // dans le journal d'audit d'IDAH. « Se connecter » reste actif.
