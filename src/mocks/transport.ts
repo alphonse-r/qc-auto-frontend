@@ -118,12 +118,14 @@ function referentialRefusal(datasetId: unknown): FakeReply | null {
 
 const FORBIDDEN = detail(403, 'Droit insuffisant pour cette action.')
 
-/** Une erreur de validation à la façon de FastAPI, qui recopie la valeur reçue (`input`). */
-function validationError(field: string, input: unknown): FakeReply {
+/**
+ * Une erreur de validation à la façon de FastAPI : `loc`, `msg` et `type` seulement, sans
+ * la valeur reçue (contrat 0.42). `loc` y est approximatif : toujours `query`, même pour
+ * un champ du corps ou du chemin. Le frontend ne le lit pas.
+ */
+function validationError(field: string): FakeReply {
   return json(422, {
-    detail: [
-      { loc: ['query', field], msg: 'Input should be a valid value', type: 'value_error', input },
-    ],
+    detail: [{ loc: ['query', field], msg: 'Input should be a valid value', type: 'value_error' }],
   })
 }
 
@@ -132,10 +134,10 @@ function pageOf(query: URLSearchParams): { limit: number; offset: number } | Fak
   const limit = Number(query.get('limit') ?? 500)
   const offset = Number(query.get('offset') ?? 0)
   if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
-    return validationError('limit', query.get('limit'))
+    return validationError('limit')
   }
   if (!Number.isInteger(offset) || offset < 0 || offset > 1_000_000_000) {
-    return validationError('offset', query.get('offset'))
+    return validationError('offset')
   }
   return { limit, offset }
 }
@@ -342,7 +344,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       const page = pageOf(query)
       if (isReply(page)) return page
       const dataset = params.dataset!
-      if (dataset.length > 256) return validationError('dataset', dataset)
+      if (dataset.length > 256) return validationError('dataset')
       const runs = (DATASET_RUNS[dataset]?.runs ?? []).map((run) =>
         withLaunchedByFor({ ...run, dataset }, access),
       )
@@ -393,7 +395,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       // Comme le serveur : campaign_id est un entier, un négatif passe la validation et
       // répond 404 ; seul ce qui n'est pas un entier répond 422.
       if (!/^-?\d+$/.test(params.campaignId!)) {
-        return validationError('campaign_id', params.campaignId)
+        return validationError('campaign_id')
       }
       const campaign = CAMPAIGNS.find((c) => c.id === Number(params.campaignId))
       return campaign ? json(200, campaign) : detail(404, `Campagne ${params.campaignId} inconnue`)
@@ -437,7 +439,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       }
       return typeof datasetId === 'string' && datasetId !== ''
         ? json(201, launchedRun('LOT_DEMO_01', null))
-        : validationError('dataset_id', datasetId)
+        : validationError('dataset_id')
     },
     { allowed: ['admin'] },
   ],
@@ -452,7 +454,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       }
       // Le corps est validé avant toute lecture de la campagne, comme dans le serveur.
       if (typeof entryId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(entryId)) {
-        return validationError('entry_id', entryId)
+        return validationError('entry_id')
       }
       return referentialRefusal(datasetId) ?? json(201, launchedRun('LOT_DEMO_01', entryId))
     },
