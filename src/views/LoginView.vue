@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { toApiError } from '@/api/errors'
@@ -45,6 +45,18 @@ const emailError = ref('')
 const passwordError = ref('')
 const failure = ref<{ message: string; retryable: boolean } | null>(null)
 const busy = ref(false)
+
+/**
+ * Passer d'un compte à l'autre vide le mot de passe et efface le message d'échec : un mot
+ * de passe gardé après une panne ne doit pas partir vers l'autre service (revue
+ * d'architect). Le premier choix ne vide rien, pour qui remplit les champs avant de cocher.
+ */
+watch(account, (now, before) => {
+  if (before !== null && now !== before) {
+    password.value = ''
+    failure.value = null
+  }
+})
 /** Arrivée après une session expirée : affiché jusqu'à la connexion suivante. */
 const expired = computed(() => session.expired)
 

@@ -362,6 +362,69 @@ describe('E1 Connexion, le choix du compte', () => {
   })
 })
 
+describe("E1 Connexion, changer de compte (revue d'architect)", () => {
+  /** Compte les appels aux deux routes de connexion, et rend la réponse donnée. */
+  function counting(reply: FakeReply) {
+    const calls = { 'POST /auth/login': 0, 'POST /auth/idah/login': 0 }
+    const overrides = Object.fromEntries(
+      (Object.keys(calls) as (keyof typeof calls)[]).map((route) => [
+        route,
+        () => {
+          calls[route] += 1
+          return reply
+        },
+      ]),
+    )
+    return { calls, overrides }
+  }
+
+  it("d'IDAH vers QC-auto après une panne : mot de passe vidé, message effacé, rien envoyé", async () => {
+    const { calls, overrides } = counting({ status: 502, body: { detail: 'IDAH en erreur' } })
+    const { wrapper, email, password } = await openLogin(
+      '/connexion',
+      { fake: { overrides } },
+      null,
+    )
+    // Le premier choix ne vide rien : les champs sont remplis avant de cocher.
+    await email.setValue(ADMIN_EMAIL)
+    await password.setValue('un mot de passe')
+    await chooseAccount(wrapper, 'idah')
+    expect((password.element as HTMLInputElement).value).toBe('un mot de passe')
+    await submit(wrapper)
+    expect(wrapper.find('[role="alert"]').text()).toBe(
+      'La connexion par IDAH est indisponible pour le moment.',
+    )
+    expect((password.element as HTMLInputElement).value).toBe('un mot de passe')
+
+    await chooseAccount(wrapper, 'qc-auto')
+    expect((password.element as HTMLInputElement).value).toBe('')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect((email.element as HTMLInputElement).value).toBe(ADMIN_EMAIL)
+    await submit(wrapper)
+    expect(wrapper.text()).toContain('Indiquez votre mot de passe.')
+    expect(calls).toEqual({ 'POST /auth/login': 0, 'POST /auth/idah/login': 1 })
+  })
+
+  it("de QC-auto vers IDAH après un 429 : le mot de passe de l'admin ne part pas vers IDAH", async () => {
+    const { calls, overrides } = counting({ status: 429 })
+    const { wrapper, email, password } = await openLogin('/connexion', { fake: { overrides } })
+    await email.setValue(ADMIN_EMAIL)
+    await password.setValue('un mot de passe')
+    await submit(wrapper)
+    expect(wrapper.find('[role="alert"]').text()).toBe(
+      'Trop de tentatives. Réessayez dans un instant.',
+    )
+    expect((password.element as HTMLInputElement).value).toBe('un mot de passe')
+
+    await chooseAccount(wrapper, 'idah')
+    expect((password.element as HTMLInputElement).value).toBe('')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    await submit(wrapper)
+    expect(wrapper.text()).toContain('Indiquez votre mot de passe.')
+    expect(calls).toEqual({ 'POST /auth/login': 1, 'POST /auth/idah/login': 0 })
+  })
+})
+
 describe('E1 Connexion, avec un compte IDAH', () => {
   afterEach(() => {
     vi.useRealTimers()
