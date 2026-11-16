@@ -2,7 +2,7 @@
  * Test de forme contre l'API locale de l'équipe (plan docs/plans/frontend-branchement-api.md,
  * section 5). Hors de `npm run check` et de la CI : il demande l'API lancée par
  * infra/local/api-pour-frontend.sh, sur 127.0.0.1:8010, avec sa base qc_auto_frontend et
- * son lot fictif. Il se lance par `npm run test:api` (voir le README).
+ * son lot fictif. Il se lance par `npm run test:api` (voir docs/developpement.md).
  *
  * Il appelle les fonctions du client qu'utilisent les écrans, avec le vrai `fetch`, et
  * compare chaque réponse réelle à celle du faux serveur pour la même route : mêmes champs,
@@ -44,7 +44,9 @@ if (API_URL !== ALLOWED_URL) {
 function requiredPath(name: string): string {
   const value = process.env[name]
   if (!value) {
-    throw new Error(`Variable ${name} manquante : voir « Brancher sur l'API locale » au README.`)
+    throw new Error(
+      `Variable ${name} manquante : voir « Brancher sur l'API locale » dans docs/developpement.md.`,
+    )
   }
   return value
 }
