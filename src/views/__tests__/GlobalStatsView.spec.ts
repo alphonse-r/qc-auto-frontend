@@ -56,6 +56,8 @@ const TROP_DE_CALCULS = 'Trop de calculs de statistiques en cours, réessayez da
 const PHRASE_PHOTO =
   "Une vidéo validée dans IDAH, ou renvoyée en annotation, n'est plus contrôlée : elle garde les alertes de son dernier contrôle, corrigées depuis ou non."
 const ORDRE = 'La date de début ne peut pas être après la date de fin.'
+const UNE_FOIS_PAR_LOT =
+  'Une vidéo présente dans plusieurs lots compte une fois par lot : chaque lot a sa propre annotation.'
 
 /** Ce que le faux serveur rend pour une période, avec des retouches. */
 function corps(
@@ -247,6 +249,58 @@ describe("Statistiques de l'ensemble : le tableau par campagne", () => {
     expect(router.currentRoute.value.path).toBe('/campagnes/3/statistiques')
   })
 
+  // Précision 1 d'architect (f1cb8ee) : le lien emporte la période de l'adresse ; sans
+  // période dans l'adresse, il n'en a pas, et les deux écrans prennent le même défaut.
+  it("avec une période dans l'adresse, le lien d'une campagne l'emporte, et son écran la demande", async () => {
+    const { wrapper, demandes } = await ouvrir(ENSEMBLE + PERIODE)
+    const lien = lignes(zone(wrapper, 'Alertes par campagne'))[0]!.find('th a, td a')
+    expect(lien.attributes('href')).toBe(`/campagnes/3/statistiques${PERIODE}`)
+    await lien.trigger('click')
+    await flushPromises()
+    expect(demandes.find((d) => d.route === 'GET /campaigns/3/stats')?.query).toEqual({
+      from: '2026-10-18',
+      to: '2026-11-16',
+    })
+  })
+
+  it.fails(
+    "sans période dans l'adresse, le lien d'une campagne n'en porte pas, et son écran prend le défaut",
+    async () => {
+      const { wrapper, demandes } = await ouvrir(ENSEMBLE)
+      const lien = lignes(zone(wrapper, 'Alertes par campagne'))[0]!.find('th a, td a')
+      expect(lien.attributes('href')).toBe('/campagnes/3/statistiques')
+      await lien.trigger('click')
+      await flushPromises()
+      expect(demandes.find((d) => d.route === 'GET /campaigns/3/stats')?.query).toEqual({})
+    },
+  )
+
+  // Précision 2 d'architect (f1cb8ee) : une campagne compte environ cinq lots ; la ligne
+  // porte déjà leur nombre (`datasets`).
+  it.fails(
+    'une colonne « Lots », après « Contrôles », porte le nombre de lots de chaque ligne',
+    async () => {
+      const { wrapper } = await ouvrir(ENSEMBLE + PERIODE)
+      const tableau = zone(wrapper, 'Alertes par campagne')
+      const entetes = tableau.findAll('thead th').map((th) => th.text())
+      const rang = entetes.indexOf('Lots')
+      expect(rang, entetes.join(' | ')).toBe(entetes.indexOf('Contrôles') + 1)
+      const rangees = lignes(tableau)
+      globalStats().campaigns.forEach((attendue, i) => {
+        expect(rangees[i]!.findAll('th, td')[rang]!.text(), nomDe(attendue)).toBe(
+          String(attendue.datasets),
+        )
+      })
+    },
+  )
+
+  // Contrat 0.63 (décision du propriétaire) : la phrase sous les compteurs, sur les deux
+  // écrans ; elle peut entrer dès cette branche.
+  it.fails('dit qu’une vidéo présente dans plusieurs lots compte une fois par lot', async () => {
+    const { wrapper } = await ouvrir(ENSEMBLE + PERIODE)
+    expect(wrapper.find('main').text()).toContain(UNE_FOIS_PAR_LOT)
+  })
+
   it('une autre page du tableau redemande GET /stats à la page suivante, pour la même période', async () => {
     const base = corps().body
     const ligne = base.campaigns[0]!
@@ -391,6 +445,14 @@ describe("Statistiques de l'ensemble : les états", () => {
       access: 'Admin',
       landing: { href: '/lots', label: 'Voir les lots' },
     })
+  })
+
+  it('en 403, pas de formulaire de période', async () => {
+    // Trouvé à la validation d'ecc3754 : le mutant qui montrait le formulaire en 403
+    // survivait. Même règle que l'écran d'une campagne.
+    const { wrapper } = await ouvrir(ENSEMBLE + PERIODE, { [STATS]: FORBIDDEN_REPLY })
+    expect(wrapper.find('main form').exists()).toBe(false)
+    expect(wrapper.findAll('main label').map((l) => l.text())).not.toContain('Du')
   })
 
   it('503 : la phrase du serveur et « Réessayer », sans relance automatique', async () => {
