@@ -8,7 +8,14 @@
  * - « Campagne mal remplie » (n° 7) : des derniers contrôles avec une règle en échec.
  * E-mails en @exemple.test, inventés.
  */
-import type { AnnotatorStats, CampaignStats } from '@/api/types'
+import type {
+  AnnotatorStats,
+  CampaignStats,
+  CampaignStatsRow,
+  OpenAlerts,
+  RuleCount,
+} from '@/api/types'
+import { CAMPAIGNS } from '@/mocks/fixtures/campaigns'
 
 type StatsBody = Omit<CampaignStats, 'campaign' | 'period'>
 
@@ -111,4 +118,121 @@ export const CAMPAIGN_ANNOTATORS: Record<number, AnnotatorStats[]> = {
       ],
     },
   ],
+}
+
+/**
+ * Les contrôles sans campagne (la ligne de commande, par exemple), pour GET /stats. Ils ont
+ * une activité et des vidéos au dernier contrôle, mais aucune alerte : c'est la ligne au
+ * `top_rule` à `null` qui n'est pas pour autant sans contrôle.
+ */
+export const STATS_WITHOUT_CAMPAIGN: StatsBody = {
+  activity: { runs: 2, datasets: 1, entries: 3 },
+  last_run_at: '2026-11-12T09:30:00Z',
+  open_alerts: {
+    total: 0,
+    covered_entries: 3,
+    runs_with_failed_rules: 0,
+    by_rule: [],
+    by_severity: [],
+    by_recipient: [],
+  },
+}
+
+/** Additionne des répartitions, puis les trie comme le serveur : compte décroissant, puis clé, `null` en dernier. */
+function merge<K extends string, T extends { count: number } & Record<K, string | null>>(
+  lists: T[][],
+  key: K,
+): T[] {
+  const sums = new Map<string | null, T>()
+  for (const row of lists.flat()) {
+    const known = sums.get(row[key])
+    sums.set(row[key], known ? { ...known, count: known.count + row.count } : { ...row })
+  }
+  return [...sums.values()].sort((a, b) => serverOrder(a.count, a[key], b.count, b[key]))
+}
+
+/** L'ordre du serveur : compte décroissant, puis clé, `null` en dernier à compte égal. */
+export function serverOrder(
+  countA: number,
+  keyA: string | null,
+  countB: number,
+  keyB: string | null,
+): number {
+  if (countA !== countB) return countB - countA
+  if (keyA === keyB) return 0
+  if (keyA === null) return 1
+  if (keyB === null) return -1
+  return keyA.localeCompare(keyB)
+}
+
+/** La règle qui signale le plus, ou null sans alerte (la première de la liste triée). */
+function topRule(byRule: RuleCount[]): RuleCount | null {
+  return byRule[0] ? { ...byRule[0] } : null
+}
+
+function rowOf(campaign: CampaignStatsRow['campaign'], body: StatsBody): CampaignStatsRow {
+  return {
+    campaign,
+    ...body.activity,
+    last_run_at: body.last_run_at,
+    open_alerts: body.open_alerts.total,
+    covered_entries: body.open_alerts.covered_entries,
+    top_rule: topRule(body.open_alerts.by_rule),
+  }
+}
+
+/**
+ * GET /stats sans pagination : une ligne par campagne fictive, plus la ligne sans campagne,
+ * triées comme le serveur (alertes décroissantes, puis nom, la ligne sans campagne en
+ * dernier à compte égal). Les chiffres d'ensemble sont calculés comme la somme des lignes,
+ * pour qu'ils ne puissent pas la contredire.
+ */
+export function globalStats(): {
+  activity: CampaignStats['activity']
+  open_alerts: OpenAlerts
+  campaigns: CampaignStatsRow[]
+} {
+  const bodies: [CampaignStatsRow['campaign'], StatsBody][] = [
+    ...CAMPAIGNS.map(
+      (campaign) =>
+        [{ id: campaign.id, name: campaign.name }, CAMPAIGN_STATS[campaign.id]!] as [
+          CampaignStatsRow['campaign'],
+          StatsBody,
+        ],
+    ),
+    [null, STATS_WITHOUT_CAMPAIGN],
+  ]
+  const campaigns = bodies
+    .map(([campaign, body]) => rowOf(campaign, body))
+    .sort((a, b) =>
+      serverOrder(a.open_alerts, a.campaign?.name ?? null, b.open_alerts, b.campaign?.name ?? null),
+    )
+  const sum = (pick: (body: StatsBody) => number) =>
+    bodies.reduce((total, [, body]) => total + pick(body), 0)
+  const alerts = bodies.map(([, body]) => body.open_alerts)
+  return {
+    activity: {
+      runs: sum((body) => body.activity.runs),
+      datasets: sum((body) => body.activity.datasets),
+      entries: sum((body) => body.activity.entries),
+    },
+    open_alerts: {
+      total: sum((body) => body.open_alerts.total),
+      covered_entries: sum((body) => body.open_alerts.covered_entries),
+      runs_with_failed_rules: sum((body) => body.open_alerts.runs_with_failed_rules),
+      by_rule: merge(
+        alerts.map((a) => a.by_rule),
+        'code',
+      ),
+      by_severity: merge(
+        alerts.map((a) => a.by_severity),
+        'severity',
+      ),
+      by_recipient: merge(
+        alerts.map((a) => a.by_recipient),
+        'recipient',
+      ),
+    },
+    campaigns,
+  }
 }
