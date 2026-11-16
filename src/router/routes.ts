@@ -3,6 +3,7 @@ import type { RouteRecordRaw } from 'vue-router'
 import { ACCESS_TYPES, landingRoute, type AccessType } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
 import CampaignsView from '@/views/CampaignsView.vue'
+import CampaignStatsView from '@/views/CampaignStatsView.vue'
 import CampaignView from '@/views/CampaignView.vue'
 import LaunchRunView from '@/views/LaunchRunView.vue'
 import LoginView from '@/views/LoginView.vue'
@@ -84,6 +85,14 @@ export const routes: RouteRecordRaw[] = [
     name: 'campaign',
     component: CampaignView,
     meta: { title: 'Campagne', access: ['admin'], section: 'campaigns' },
+  },
+  {
+    // Les statistiques d'une campagne, admin seulement (contrat 0.56) : la ligne R du
+    // backend les ouvrira plus tard au project manager.
+    path: '/campagnes/:campaignId(\\d+)/statistiques',
+    name: 'campaign-stats',
+    component: CampaignStatsView,
+    meta: { title: 'Statistiques de la campagne', access: ['admin'], section: 'campaigns' },
   },
   {
     // Repli seulement : un écran refusé affiche « Accès refusé » à sa propre adresse.

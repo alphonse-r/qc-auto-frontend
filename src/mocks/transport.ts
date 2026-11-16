@@ -9,9 +9,10 @@
  * Ce filtrage vit ici, jamais dans les écrans.
  */
 import type { Transport } from '@/api/client'
-import type { RunResult, Violation } from '@/api/types'
+import type { CampaignDetail, RunResult, Violation } from '@/api/types'
 import type { AccessType } from '@/auth/access'
 import { CAMPAIGNS, campaignSummary } from '@/mocks/fixtures/campaigns'
+import { CAMPAIGN_ANNOTATORS, CAMPAIGN_STATS } from '@/mocks/fixtures/stats'
 import { HEALTH, RULES } from '@/mocks/fixtures/rules'
 import {
   DATASET_RUNS,
@@ -163,6 +164,53 @@ function validationError(field: string): FakeReply {
   return json(422, {
     detail: [{ loc: ['query', field], msg: 'Input should be a valid value', type: 'value_error' }],
   })
+}
+
+/** La campagne d'une route de statistiques : 422 si l'identifiant n'est pas un entier, 404. */
+function statsCampaign(campaignId: string): CampaignDetail | FakeReply {
+  const campaign = CAMPAIGNS.find((c) => c.id === Number(campaignId))
+  return campaign ?? detail(404, `Campagne ${campaignId} inconnue`)
+}
+
+/** L'identifiant d'une campagne, validé comme le serveur : un entier, sinon 422. */
+function campaignIdError(campaignId: string): FakeReply | null {
+  return /^-?\d+$/.test(campaignId) ? null : validationError('campaign_id')
+}
+
+/** Le jour UTC en cours, `AAAA-MM-JJ`. */
+function todayUtc(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+/** Comme le serveur : la forme `AAAA-MM-JJ` seule, un vrai jour, de 2000 à 2100. */
+function isStatsDay(day: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < '2000-01-01' || day > '2100-12-31') {
+    return false
+  }
+  // Un mois 13 donne une date invalide, dont toISOString lèverait une erreur.
+  const time = Date.parse(`${day}T00:00:00Z`)
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === day
+}
+
+/**
+ * La période des statistiques, comme le serveur : sans `to`, le jour en cours ; sans
+ * `from`, 29 jours avant `to`, ramené au 2000-01-01 s'il tombait avant. 422 : un jour invalide, `from` après `to`, plus de
+ * 366 jours (les deux bornes comprises).
+ */
+function periodOf(query: URLSearchParams): { from: string; to: string } | FakeReply {
+  const to = query.get('to') ?? todayUtc()
+  if (!isStatsDay(to)) return validationError('to')
+  // Sans `from`, 29 jours avant `to`, mais jamais sous le 2000-01-01 (contrat 0.59) : un
+  // 422 punirait une date que l'appelant n'a pas envoyée. Les textes se comparent comme
+  // les jours, puisqu'ils ont la même forme.
+  const computed = new Date(Date.parse(`${to}T00:00:00Z`) - 29 * 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+  const from = query.get('from') ?? (computed < '2000-01-01' ? '2000-01-01' : computed)
+  if (!isStatsDay(from)) return validationError('from')
+  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1
+  if (days < 1 || days > 366) return validationError('from')
+  return { from, to }
 }
 
 /** Lit `limit` et `offset` comme le serveur : bornés, sinon 422. */
@@ -465,6 +513,52 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       }
       const campaign = CAMPAIGNS.find((c) => c.id === Number(params.campaignId))
       return campaign ? json(200, campaign) : detail(404, `Campagne ${params.campaignId} inconnue`)
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'GET',
+    '/campaigns/:campaignId/stats',
+    ({ params, query }) => {
+      // Comme le serveur : les paramètres sont validés (422) avant de lire la base (404).
+      const idError = campaignIdError(params.campaignId!)
+      if (idError) return idError
+      const period = periodOf(query)
+      if (isReply(period)) return period
+      const campaign = statsCampaign(params.campaignId!)
+      if (isReply(campaign)) return campaign
+      return json(200, {
+        campaign: { id: campaign.id, name: campaign.name },
+        period,
+        // Chaque campagne fictive a ses statistiques : un test du faux serveur le vérifie.
+        ...CAMPAIGN_STATS[campaign.id]!,
+      })
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'GET',
+    '/campaigns/:campaignId/stats/annotators',
+    ({ params, query }) => {
+      // Comme le serveur : les paramètres sont validés (422) avant de lire la base (404).
+      const idError = campaignIdError(params.campaignId!)
+      if (idError) return idError
+      const to = query.get('to') ?? todayUtc()
+      if (!isStatsDay(to)) return validationError('to')
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      const campaign = statsCampaign(params.campaignId!)
+      if (isReply(campaign)) return campaign
+      const annotators = CAMPAIGN_ANNOTATORS[campaign.id]!
+      return json(200, {
+        campaign: { id: campaign.id, name: campaign.name },
+        to,
+        total: annotators.length,
+        ...page,
+        annotators: annotators.slice(page.offset, page.offset + page.limit),
+      })
     },
     { allowed: ['admin'] },
   ],

@@ -1,7 +1,9 @@
 import { apiPath, type ApiClient } from '@/api/client'
 import type {
+  CampaignAnnotators,
   CampaignDetail,
   CampaignList,
+  CampaignStats,
   DatasetList,
   DatasetRuns,
   Health,
@@ -14,12 +16,19 @@ import type {
   RunList,
   RunResult,
   RunViolations,
+  StatsDay,
 } from '@/api/types'
 
 /** Pagination : `limit` est toujours passé explicitement (contrat, section 1). */
 export interface PageRequest {
   limit: number
   offset: number
+}
+
+/** La période des statistiques : les deux jours, ou aucun (la période par défaut). */
+export interface StatsPeriodRequest {
+  from?: StatsDay
+  to?: StatsDay
 }
 
 export interface ViolationFilters {
@@ -93,6 +102,29 @@ export function createApi(client: ApiClient) {
 
     getCampaign: (campaignId: number, signal?: AbortSignal) =>
       client.request<CampaignDetail>('GET', apiPath`/campaigns/${campaignId}`, { signal }),
+
+    /**
+     * Les statistiques d'une campagne (contrat 0.56). Sans période, le serveur prend les
+     * 30 derniers jours. À demander l'une après l'autre avec `listCampaignAnnotators`,
+     * jamais ensemble : le serveur n'accepte que deux calculs à la fois.
+     */
+    getCampaignStats: (campaignId: number, period: StatsPeriodRequest, signal?: AbortSignal) =>
+      client.request<CampaignStats>('GET', apiPath`/campaigns/${campaignId}/stats`, {
+        query: { from: period.from, to: period.to },
+        signal,
+      }),
+
+    listCampaignAnnotators: (
+      campaignId: number,
+      to: StatsDay | undefined,
+      page: PageRequest,
+      signal?: AbortSignal,
+    ) =>
+      client.request<CampaignAnnotators>(
+        'GET',
+        apiPath`/campaigns/${campaignId}/stats/annotators`,
+        { query: { to, ...page }, signal },
+      ),
 
     listMyViolations: (state: 'todo' | 'all', page: PageRequest, signal?: AbortSignal) =>
       client.request<MyViolations>('GET', '/me/violations', { query: { state, ...page }, signal }),

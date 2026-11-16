@@ -368,3 +368,75 @@ export interface CampaignDetail {
    */
   thresholds: unknown
 }
+
+/*
+ * Les statistiques (contrat 0.56, « Les statistiques », ligne P du backend). Deux chiffres
+ * à ne pas mélanger : l'activité d'une période, et la photo des alertes au dernier
+ * contrôle de chaque vidéo, à la fin du jour `to`.
+ */
+
+/** Un jour UTC, écrit `AAAA-MM-JJ` : un texte, jamais converti en heure locale. */
+export type StatsDay = string
+
+/** Une ligne d'une répartition. Les listes sont ordonnées, et leur somme égale le total. */
+export interface RuleCount {
+  /** Un code peut être sorti du catalogue : il reste compté sous son code. */
+  code: string
+  count: number
+}
+
+export interface SeverityCount {
+  /** `null` : règle sortie du catalogue. */
+  severity: Severity | null
+  count: number
+}
+
+export interface RecipientCount {
+  /** `null` : règle sortie du catalogue. */
+  recipient: Recipient | null
+  count: number
+}
+
+/** Ce qui a été lancé pendant la période. */
+export interface StatsActivity {
+  runs: number
+  datasets: number
+  entries: number
+}
+
+/** La photo : les alertes au dernier contrôle de chaque vidéo, à la fin du jour `to`. */
+export interface OpenAlerts {
+  total: number
+  /** Les vidéos couvertes par la photo, avec ou sans alerte. */
+  covered_entries: number
+  /** Les derniers contrôles où une règle a planté : la photo est alors incomplète. */
+  runs_with_failed_rules: number
+  by_rule: RuleCount[]
+  by_severity: SeverityCount[]
+  by_recipient: RecipientCount[]
+}
+
+/** GET /campaigns/{campaign_id}/stats. */
+export interface CampaignStats {
+  campaign: { id: number; name: string }
+  period: { from: StatsDay; to: StatsDay }
+  activity: StatsActivity
+  /** Le dernier contrôle de la campagne avant la fin du jour `to` ; null sans contrôle. */
+  last_run_at: IsoDate | null
+  open_alerts: OpenAlerts
+}
+
+/** Une ligne du tableau par annotateur. */
+export interface AnnotatorStats {
+  /** L'e-mail de qui a créé l'objet : donnée personnelle. `null` : alertes d'un lot entier. */
+  annotator: string | null
+  open_alerts: number
+  by_rule: RuleCount[]
+}
+
+/** GET /campaigns/{campaign_id}/stats/annotators, paginée. */
+export interface CampaignAnnotators extends Page {
+  campaign: { id: number; name: string }
+  to: StatsDay
+  annotators: AnnotatorStats[]
+}
