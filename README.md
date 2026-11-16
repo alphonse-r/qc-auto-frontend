@@ -8,8 +8,8 @@ Cette interface affiche ses résultats : les derniers contrôles, l'historique d
 détail d'un contrôle et ses alertes, et les campagnes avec leurs règles désactivées et
 leurs seuils. Elle sert aussi à lancer un contrôle.
 
-Aujourd'hui, contre un vrai serveur, seul un compte admin se connecte. Les écrans du
-project manager et de l'annotateur se voient sur les données d'exemple.
+Aujourd'hui, contre un vrai serveur, seul un compte admin lit les résultats. Les écrans
+du project manager et de l'annotateur se voient sur les données d'exemple.
 
 Le serveur (l'API et le moteur de contrôle) est dans un autre dépôt, `qc-backend`.
 
@@ -64,7 +64,9 @@ Sur l'écran de connexion, choisissez « Compte de l'équipe QC-auto ». Les com
    `QC_CORS_ORIGINS=http://localhost:5173`. Sans elle, le navigateur refuse de lire ses
    réponses, et l'interface dit qu'elle ne peut pas joindre le serveur.
 2. Dans `.env.development.local`, mettez l'adresse du backend dans `VITE_API_BASE_URL`.
-   Lancé comme son README l'indique, il écoute sur `http://127.0.0.1:8000`.
+   Lancé comme son README l'indique, il écoute sur `http://127.0.0.1:8000`. Dans le
+   dossier de travail de l'équipe QC-auto, gardez plutôt l'adresse du modèle, sur le
+   port 8010 : voir [docs/developpement.md](docs/developpement.md).
 3. Lancez l'interface sur ce serveur, au lieu des données d'exemple :
 
    ```bash
