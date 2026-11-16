@@ -542,3 +542,70 @@ describe('E1 Connexion, avec un compte IDAH', () => {
     )
   })
 })
+
+describe("E1 Connexion, la phrase d'IDAH reste au chemin d'IDAH (validation de qa)", () => {
+  const IDAH_UNAVAILABLE = 'La connexion par IDAH est indisponible pour le moment.'
+
+  it('QC-auto injoignable, avec un compte IDAH : le message du réseau, « Réessayer », la même route', async () => {
+    const calls = { idah: 0, qcAuto: 0 }
+    const { wrapper, email, password } = await openLogin(
+      '/connexion',
+      {
+        fake: {
+          overrides: {
+            'POST /auth/idah/login': () => {
+              calls.idah += 1
+              throw new TypeError('Failed to fetch')
+            },
+            'POST /auth/login': () => {
+              calls.qcAuto += 1
+              return { status: 401, body: { detail: 'E-mail ou mot de passe incorrect' } }
+            },
+          },
+        },
+      },
+      'idah',
+    )
+    await email.setValue(FAKE_IDAH_EMAIL)
+    await password.setValue('un mot de passe')
+    await submit(wrapper)
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.text()).toContain('Impossible de joindre QC-auto. Vérifiez votre connexion.')
+    expect(alert.text()).not.toContain(IDAH_UNAVAILABLE)
+    await alert.find('button').trigger('click')
+    await flushPromises()
+    expect(calls).toEqual({ idah: 2, qcAuto: 0 })
+  })
+
+  for (const status of [502, 503]) {
+    it(`un ${status} du compte QC-auto garde son message et « Réessayer », sans la phrase d'IDAH`, async () => {
+      const { wrapper, email, password } = await openLogin('/connexion', {
+        fake: {
+          overrides: { 'POST /auth/login': { status, body: { detail: 'Détail du serveur' } } },
+        },
+      })
+      await email.setValue(ADMIN_EMAIL)
+      await password.setValue('un mot de passe')
+      await submit(wrapper)
+      const alert = wrapper.find('[role="alert"]')
+      expect(alert.text()).not.toContain(IDAH_UNAVAILABLE)
+      expect(alert.find('button').text()).toBe('Réessayer')
+    })
+  }
+
+  it("le délai dépassé du compte QC-auto garde son message et « Réessayer », sans la phrase d'IDAH", async () => {
+    vi.useFakeTimers()
+    const { wrapper, email, password } = await openLogin('/connexion', {
+      fake: { delayMs: 40_000 },
+    })
+    await email.setValue(ADMIN_EMAIL)
+    await password.setValue('un mot de passe')
+    await wrapper.find('form').trigger('submit')
+    await vi.advanceTimersByTimeAsync(30_000)
+    await flushPromises()
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.text()).toContain('Le serveur met trop de temps à répondre.')
+    expect(alert.text()).not.toContain(IDAH_UNAVAILABLE)
+    expect(alert.find('button').text()).toBe('Réessayer')
+  })
+})
