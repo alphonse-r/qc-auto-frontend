@@ -21,10 +21,7 @@ import { clearToken, readToken, saveToken } from '@/auth/token'
 export interface SessionFlow {
   /** Au démarrage : reprend la session si un jeton est gardé. Rend l'erreur qui l'empêche. */
   restore(): Promise<ApiError | null>
-  /**
-   * Connexion avec le compte choisi. Lève une ApiError si elle échoue, ou
-   * IdahSessionNotOpenError si une session d'IDAH n'est pas encore ouverte au frontend.
-   */
+  /** Connexion avec le compte choisi. Lève une ApiError si elle échoue. */
   login(email: string, password: string, returnPath: unknown, account: AccountKind): Promise<void>
   /** La session a expiré ou le jeton est refusé : retour à la connexion. */
   expire(): Promise<void>
@@ -34,18 +31,6 @@ export interface SessionFlow {
 
 /** Le compte choisi sur l'écran de connexion : il décide de la route appelée (maquette E1, D3). */
 export type AccountKind = 'idah' | 'qc-auto'
-
-/**
- * La connexion par IDAH a réussi, mais GET /auth/me refuse ce jeton (403) : QC-auto n'est
- * pas encore ouvert aux sessions d'IDAH (contrat 0.46, jusqu'à la tâche 6). Le jeton est
- * déjà effacé quand cette erreur est levée.
- */
-export class IdahSessionNotOpenError extends Error {
-  constructor() {
-    super("Session d'IDAH pas encore ouverte au frontend")
-    this.name = 'IdahSessionNotOpenError'
-  }
-}
 
 export const SESSION_FLOW_KEY: InjectionKey<SessionFlow> = Symbol('sessionFlow')
 
@@ -101,10 +86,8 @@ export function createSessionFlow(api: Api, router: Router): SessionFlow {
     try {
       open(await api.getMe())
     } catch (caught) {
+      // Le profil n'a pas pu être lu (IDAH en panne, refus…) : rien n'est gardé.
       clearToken()
-      if (account === 'idah' && isApiError(caught) && caught.kind === 'forbidden') {
-        throw new IdahSessionNotOpenError()
-      }
       throw caught
     }
     const access = session.access

@@ -8,7 +8,7 @@ import App from '@/App.vue'
 import { useSessionStore } from '@/auth/session'
 import { createSessionFlow, useSessionFlow } from '@/auth/sessionFlow'
 import { readToken, saveToken, TOKEN_STORAGE_KEY } from '@/auth/token'
-import { fakeToken } from '@/mocks/session'
+import { FAKE_IDAH_PROFILE_DOWN_TOKEN, FAKE_IDAH_TOKENS, fakeToken } from '@/mocks/session'
 import { createAppRouter } from '@/router'
 import { createTestApi } from '../../../tests/support/api'
 import { takeConsoleCalls } from '../../../tests/support/consoleGuard'
@@ -54,6 +54,31 @@ describe('reprendre la session au rechargement de la page', () => {
     })
     await expect(flow.restore()).resolves.toMatchObject({ kind: 'unavailable', retryable: true })
     expect(readToken()).toBe(fakeToken('admin'))
+  })
+
+  it("avec un jeton d'IDAH, la session reprend avec le profil du serveur, sans e-mail ni nom", async () => {
+    saveToken(FAKE_IDAH_TOKENS.project_manager)
+    const { flow, session } = flowWith()
+    await expect(flow.restore()).resolves.toBeNull()
+    expect(session.access).toBe('projectManager')
+    expect(session.me).toMatchObject({ issuer: 'idah', email: null, name: null, right: 'lecteur' })
+    expect(session.displayName).toBe('Project manager')
+  })
+
+  it("IDAH en panne au calcul du profil : le jeton d'IDAH est gardé, l'erreur rendue pour « Réessayer »", async () => {
+    saveToken(FAKE_IDAH_PROFILE_DOWN_TOKEN)
+    const { flow, session } = flowWith()
+    await expect(flow.restore()).resolves.toMatchObject({ kind: 'upstream', retryable: true })
+    expect(readToken()).toBe(FAKE_IDAH_PROFILE_DOWN_TOKEN)
+    expect(session.me).toBeNull()
+  })
+
+  it("un jeton d'IDAH refusé (401) est effacé", async () => {
+    saveToken(FAKE_IDAH_TOKENS.annotateur)
+    const { flow, session } = flowWith({ overrides: { 'GET /auth/me': { status: 401 } } })
+    await expect(flow.restore()).resolves.toBeNull()
+    expect(readToken()).toBeNull()
+    expect(session.expired).toBe(true)
   })
 
   it('une panne du transport au démarrage est rendue comme une erreur réseau', async () => {
@@ -262,5 +287,35 @@ describe('service injoignable au démarrage', () => {
     expect(session.access).toBe('admin')
     expect(mounted.router.currentRoute.value.fullPath).toBe('/campagnes')
     expect(mounted.wrapper.find('main h1').text()).toBe('Campagnes')
+  })
+
+  it('ne relance jamais GET /auth/me de lui-même : « Réessayer » est le seul geste', async () => {
+    vi.useFakeTimers()
+    try {
+      saveToken(FAKE_IDAH_PROFILE_DOWN_TOKEN)
+      let calls = 0
+      const mounted = await mountAs(null, App, '/', {
+        fake: {
+          overrides: {
+            'GET /auth/me': () => {
+              calls += 1
+              return { status: 502, body: { detail: 'IDAH a renvoyé une erreur' } }
+            },
+          },
+        },
+      })
+      const session = useSessionStore()
+      session.startupError = await mounted.flow.restore()
+      await flushPromises()
+      expect(mounted.wrapper.find('main h1').text()).toBe('Service indisponible')
+      expect(readToken()).toBe(FAKE_IDAH_PROFILE_DOWN_TOKEN)
+      await vi.advanceTimersByTimeAsync(3_600_000)
+      expect(calls).toBe(1)
+      await mounted.wrapper.find('main button').trigger('click')
+      await flushPromises()
+      expect(calls).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

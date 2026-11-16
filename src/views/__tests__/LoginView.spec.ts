@@ -10,8 +10,12 @@ import { TOKEN_STORAGE_KEY } from '@/auth/token'
 import {
   FAKE_IDAH_DOWN_EMAIL,
   FAKE_IDAH_EMAIL,
+  FAKE_IDAH_PM_EMAIL,
+  FAKE_IDAH_PROFILE_DOWN_EMAIL,
+  FAKE_IDAH_TOKENS,
   FAKE_RATE_LIMITED_EMAIL,
   FAKE_UNREACHABLE_EMAIL,
+  fakeIdahMe,
 } from '@/mocks/session'
 import type { FakeReply, FakeRequest } from '@/mocks/transport'
 import { createAppRouter } from '@/router'
@@ -335,15 +339,28 @@ describe('E1 Connexion, le choix du compte', () => {
     expect(wrapper.text()).toContain(QC_AUTO_HELP)
   })
 
-  it("le refus du profil (403) ne reçoit la phrase d'IDAH que sur le chemin IDAH", async () => {
-    const { wrapper, email, password } = await openLogin('/connexion', {
-      fake: { overrides: { 'GET /auth/me': { status: 403 } } },
-    })
-    await email.setValue(ADMIN_EMAIL)
-    await password.setValue('un mot de passe')
-    await submit(wrapper)
-    expect(wrapper.find('[role="alert"]').text()).toBe('Accès refusé.')
-    expect(wrapper.text()).not.toContain('Votre compte IDAH est reconnu')
+  it('un refus inattendu du profil (403) dit « Accès refusé. » et efface le jeton, pour les deux comptes', async () => {
+    // Depuis la ligne E du backend, GET /auth/me ne refuse plus une session d'IDAH en 403 :
+    // la phrase « pas encore ouvert » de la tâche 5 est retirée (plan de la tâche 6).
+    for (const [account, address] of [
+      ['qc-auto', ADMIN_EMAIL],
+      ['idah', FAKE_IDAH_EMAIL],
+    ] as const) {
+      const { wrapper, router, email, password } = await openLogin(
+        '/connexion',
+        { fake: { overrides: { 'GET /auth/me': { status: 403 } } } },
+        account,
+      )
+      await email.setValue(address)
+      await password.setValue('un mot de passe')
+      await submit(wrapper)
+      expect(wrapper.find('[role="alert"]').text()).toBe('Accès refusé.')
+      expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull()
+      expect(useSessionStore().me).toBeNull()
+      expect(router.currentRoute.value.name).toBe('login')
+      // Ce que le test de la tâche 5 prouvait aussi : le mot de passe n'est pas gardé.
+      expect((password.element as HTMLInputElement).value).toBe('')
+    }
   })
 })
 
@@ -415,22 +432,115 @@ describe('E1 Connexion, avec un compte IDAH', () => {
     vi.useRealTimers()
   })
 
-  const IDAH_NOT_OPEN = 'Votre compte IDAH est reconnu, mais QC-auto ne vous est pas encore ouvert.'
   const IDAH_UNAVAILABLE = 'La connexion par IDAH est indisponible pour le moment.'
 
-  it('connexion réussie, mais pas encore ouverte (403 du profil) : la phrase, rien de gardé', async () => {
-    const { wrapper, router, email, password } = await openLogin('/connexion', {}, 'idah')
+  async function signInWithIdah(address: string, options: MountAsOptions = {}) {
+    const mounted = await openLogin('/connexion', options, 'idah')
+    await mounted.email.setValue(address)
+    await mounted.password.setValue('un mot de passe')
+    await submit(mounted.wrapper)
+    return mounted
+  }
+
+  it("l'annotateur arrive sur « Mes alertes », encore refusé, sans nom ni lien, avec « Se déconnecter »", async () => {
+    const { wrapper, router } = await signInWithIdah(FAKE_IDAH_EMAIL)
+    expect(router.currentRoute.value.name).toBe('my-violations')
+    expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBe(FAKE_IDAH_TOKENS.annotateur)
+    expect(useSessionStore().access).toBe('operator')
+    // Le profil du serveur, sans e-mail ni nom (ligne E du backend).
+    expect(useSessionStore().me).toMatchObject({ issuer: 'idah', email: null, name: null })
+    expect(wrapper.find('[data-test="display-name"]').text()).toBe('Opérateur')
+    // GET /me/violations ne lui est pas encore ouvert : l'état de la tâche 1.
+    const main = wrapper.find('main')
+    expect(main.find('h1').text()).toBe('Mes alertes')
+    expect(main.text()).toContain('Cette page ne vous est pas ouverte.')
+    expect(main.text()).toContain('Votre accès : Opérateur.')
+    expect(main.findAll('a')).toHaveLength(0)
+    const signOut = wrapper.findAll('header button').find((b) => b.text() === 'Se déconnecter')
+    expect(signOut?.isVisible()).toBe(true)
+  })
+
+  it('le project manager arrive sur « Lots », avec le repli, et « Project manager » sans nom', async () => {
+    const { wrapper, router } = await signInWithIdah(FAKE_IDAH_PM_EMAIL)
+    expect(router.currentRoute.value.name).toBe('lots')
+    expect(useSessionStore().access).toBe('projectManager')
+    expect(wrapper.find('[data-test="display-name"]').text()).toBe('Project manager')
+    expect(wrapper.findAll('header nav a').map((a) => a.text())).toEqual(['Lots'])
+    // GET /runs ne lui est pas encore ouvert : le repli de la maquette.
+    expect(wrapper.find('main h1').text()).toBe('Lots')
+    expect(wrapper.text()).toContain("Saisissez le nom d'un lot pour voir ses contrôles.")
+  })
+
+  it('un profil inconnu mène à « Accès non prévu », jamais à un accès par défaut', async () => {
+    const { wrapper } = await signInWithIdah(FAKE_IDAH_EMAIL, {
+      fake: {
+        overrides: {
+          'GET /auth/me': {
+            status: 200,
+            body: { ...fakeIdahMe('annotateur'), profile: 'relecteur' },
+          },
+        },
+      },
+    })
+    expect(useSessionStore().access).toBeNull()
+    expect(wrapper.find('main h1').text()).toBe('Accès non prévu')
+  })
+
+  it('IDAH en panne au calcul du profil (502 ou 503) : la phrase, le jeton effacé, la saisie gardée', async () => {
+    const down = await signInWithIdah(FAKE_IDAH_PROFILE_DOWN_EMAIL)
+    const unconfigured = await signInWithIdah(FAKE_IDAH_EMAIL, {
+      fake: {
+        overrides: {
+          'GET /auth/me': {
+            status: 503,
+            body: { detail: 'Service IDAH non configuré sur ce serveur' },
+          },
+        },
+      },
+    })
+    for (const { wrapper, router, password } of [down, unconfigured]) {
+      const alert = wrapper.find('[role="alert"]')
+      expect(alert.text()).toBe(IDAH_UNAVAILABLE)
+      expect(alert.find('button').exists()).toBe(false)
+      expect((password.element as HTMLInputElement).value).toBe('un mot de passe')
+      expect(router.currentRoute.value.name).toBe('login')
+    }
+    expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull()
+  })
+
+  it('le profil qui tarde au-delà de 30 s se traite comme une panne, sans relance', async () => {
+    vi.useFakeTimers()
+    let calls = 0
+    let release: (reply: FakeReply) => void = () => undefined
+    const { wrapper, email, password } = await openLogin(
+      '/connexion',
+      {
+        fake: {
+          overrides: {
+            'GET /auth/me': () => {
+              calls += 1
+              return new Promise<FakeReply>((resolve) => {
+                release = resolve
+              })
+            },
+          },
+        },
+      },
+      'idah',
+    )
     await email.setValue(FAKE_IDAH_EMAIL)
     await password.setValue('un mot de passe')
-    await submit(wrapper)
-    const alert = wrapper.find('[role="alert"]')
-    expect(alert.text()).toBe(IDAH_NOT_OPEN)
-    expect(alert.find('button').exists()).toBe(false)
+    await wrapper.find('form').trigger('submit')
+    await vi.advanceTimersByTimeAsync(30_000)
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').text()).toBe(IDAH_UNAVAILABLE)
     expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull()
+    // Aucune relance de lui-même, même longtemps après.
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(calls).toBe(1)
+    release({ status: 200, body: fakeIdahMe('annotateur') })
+    await flushPromises()
     expect(useSessionStore().me).toBeNull()
-    expect((password.element as HTMLInputElement).value).toBe('')
-    expect((email.element as HTMLInputElement).value).toBe(FAKE_IDAH_EMAIL)
-    expect(router.currentRoute.value.name).toBe('login')
   })
 
   it("envoie l'e-mail tel que saisi, casse comprise, sans ses espaces autour", async () => {
