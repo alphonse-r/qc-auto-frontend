@@ -139,7 +139,7 @@ describe('les réponses', () => {
 
   // Tâche 12 : cet attendu change. Il prouvait qu'une page HTML n'est jamais lue comme un
   // detail (detail null) ; c'est toujours vérifié ici, et par les tests du 502 ci-dessous.
-  it.fails("lit le detail d'une erreur JSON, et ignore une page HTML (nginx)", async () => {
+  it("lit le detail d'une erreur JSON, et ignore une page HTML (nginx)", async () => {
     const json = recording(() => jsonResponse(404, { detail: 'Run 999 inconnu' }))
     await expect(client(json.transport).request('GET', '/runs/999')).rejects.toMatchObject({
       kind: 'notFound',
@@ -184,7 +184,7 @@ describe('le 502 et le 504 du mandataire (tâche 12)', () => {
     ["un JSON qui n'est pas le nôtre", () => jsonResponse(502, { message: 'Bad Gateway' })],
   ]
   for (const [forme, reponse] of SANS_DETAIL) {
-    it.fails(`un 502 sans detail (${forme}) dit le service indisponible`, async () => {
+    it(`un 502 sans detail (${forme}) dit le service indisponible`, async () => {
       const { transport } = recording(reponse)
       const error = await client(transport)
         .request('GET', '/runs/1')
@@ -205,7 +205,7 @@ describe('le 502 et le 504 du mandataire (tâche 12)', () => {
       headers: { 'Content-Type': 'text/html' },
     })
 
-  it.fails('un 504 sur une lecture est un délai dépassé, avec le message du délai', async () => {
+  it('un 504 sur une lecture est un délai dépassé, avec le message du délai', async () => {
     const { transport } = recording(PAGE_504)
     await expect(client(transport).request('GET', '/runs/1')).rejects.toMatchObject({
       kind: 'timeout',
@@ -214,7 +214,7 @@ describe('le 502 et le 504 du mandataire (tâche 12)', () => {
     })
   })
 
-  it.fails('un 504 sur un contrôle dit que le contrôle a peut-être abouti', async () => {
+  it('un 504 sur un contrôle dit que le contrôle a peut-être abouti', async () => {
     const { transport } = recording(PAGE_504)
     await expect(
       client(transport).request('POST', '/runs/dataset', {

@@ -245,12 +245,15 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     // d'IDAH est rendu tel quel, avec sa durée (un jour au plus).
     ({ json: body }) => {
       const { email, password } = (body ?? {}) as { email?: unknown; password?: unknown }
+      // Comme comptes.email_valide du backend : 3 à 254 caractères comptés en points de
+      // code, un @, ni espace ni caractère de la catégorie Unicode C (contrôles, mise en
+      // forme invisible comme U+200B).
       if (
         typeof email !== 'string' ||
-        email.length < 3 ||
-        email.length > 254 ||
+        [...email].length < 3 ||
+        [...email].length > 254 ||
         !email.includes('@') ||
-        /\s/.test(email)
+        /[\s\p{C}]/u.test(email)
       ) {
         return validationError('email')
       }

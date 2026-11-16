@@ -177,6 +177,11 @@ export class ApiClient {
       if (error.kind === 'unauthenticated' && !options.login) {
         this.options.onUnauthenticated?.()
       }
+      // Le délai du mandataire (504) dépassé sur un contrôle : le contrôle a peut-être
+      // abouti, comme quand c'est l'écran qui abandonne. Personne ne doit le relancer.
+      if (error.kind === 'timeout' && options.control) {
+        throw new ApiError('timeout', MESSAGES.controlTimeout, error.status, null)
+      }
       throw error
     }
     if (response.status === 204) {

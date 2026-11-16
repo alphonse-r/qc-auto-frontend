@@ -623,21 +623,18 @@ describe('E1 Connexion, le 502 et le 504 du mandataire (tâche 12)', () => {
     rawBody: '<html><body>504 Gateway Time-out</body></html>',
   }
 
-  it.fails(
-    'compte QC-auto : un 502 du mandataire dit le service indisponible, avec « Réessayer », sans IDAH',
-    async () => {
-      const { wrapper, email, password } = await openLogin('/connexion', {
-        fake: { overrides: { 'POST /auth/login': PAGE_502 } },
-      })
-      await email.setValue(ADMIN_EMAIL)
-      await password.setValue('un mot de passe')
-      await submit(wrapper)
-      const alert = wrapper.find('[role="alert"]')
-      expect(alert.text()).toContain('Le service est momentanément indisponible.')
-      expect(alert.text()).not.toContain('IDAH')
-      expect(alert.find('button').text()).toBe('Réessayer')
-    },
-  )
+  it('compte QC-auto : un 502 du mandataire dit le service indisponible, avec « Réessayer », sans IDAH', async () => {
+    const { wrapper, email, password } = await openLogin('/connexion', {
+      fake: { overrides: { 'POST /auth/login': PAGE_502 } },
+    })
+    await email.setValue(ADMIN_EMAIL)
+    await password.setValue('un mot de passe')
+    await submit(wrapper)
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.text()).toContain('Le service est momentanément indisponible.')
+    expect(alert.text()).not.toContain('IDAH')
+    expect(alert.find('button').text()).toBe('Réessayer')
+  })
 
   it('compte IDAH : un 502 du mandataire garde la phrase de la connexion par IDAH', async () => {
     const { wrapper, email, password } = await openLogin(
@@ -653,35 +650,29 @@ describe('E1 Connexion, le 502 et le 504 du mandataire (tâche 12)', () => {
     expect(alert.find('button').exists()).toBe(false)
   })
 
-  it.fails(
-    'compte IDAH : un 504 du mandataire est un délai dépassé, avec la phrase de la connexion par IDAH',
-    async () => {
-      const { wrapper, email, password } = await openLogin(
-        '/connexion',
-        { fake: { overrides: { 'POST /auth/idah/login': PAGE_504 } } },
-        'idah',
-      )
-      await email.setValue(FAKE_IDAH_EMAIL)
-      await password.setValue('un mot de passe')
-      await submit(wrapper)
-      const alert = wrapper.find('[role="alert"]')
-      expect(alert.text()).toBe(IDAH_UNAVAILABLE)
-      expect((password.element as HTMLInputElement).value).toBe('un mot de passe')
-    },
-  )
+  it('compte IDAH : un 504 du mandataire est un délai dépassé, avec la phrase de la connexion par IDAH', async () => {
+    const { wrapper, email, password } = await openLogin(
+      '/connexion',
+      { fake: { overrides: { 'POST /auth/idah/login': PAGE_504 } } },
+      'idah',
+    )
+    await email.setValue(FAKE_IDAH_EMAIL)
+    await password.setValue('un mot de passe')
+    await submit(wrapper)
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.text()).toBe(IDAH_UNAVAILABLE)
+    expect((password.element as HTMLInputElement).value).toBe('un mot de passe')
+  })
 
-  it.fails(
-    'compte QC-auto : un 504 du mandataire dit le délai dépassé, avec « Réessayer »',
-    async () => {
-      const { wrapper, email, password } = await openLogin('/connexion', {
-        fake: { overrides: { 'POST /auth/login': PAGE_504 } },
-      })
-      await email.setValue(ADMIN_EMAIL)
-      await password.setValue('un mot de passe')
-      await submit(wrapper)
-      const alert = wrapper.find('[role="alert"]')
-      expect(alert.text()).toContain('Le serveur met trop de temps à répondre.')
-      expect(alert.find('button').text()).toBe('Réessayer')
-    },
-  )
+  it('compte QC-auto : un 504 du mandataire dit le délai dépassé, avec « Réessayer »', async () => {
+    const { wrapper, email, password } = await openLogin('/connexion', {
+      fake: { overrides: { 'POST /auth/login': PAGE_504 } },
+    })
+    await email.setValue(ADMIN_EMAIL)
+    await password.setValue('un mot de passe')
+    await submit(wrapper)
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.text()).toContain('Le serveur met trop de temps à répondre.')
+    expect(alert.find('button').text()).toBe('Réessayer')
+  })
 })

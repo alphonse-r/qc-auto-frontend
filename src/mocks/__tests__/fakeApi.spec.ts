@@ -197,7 +197,7 @@ describe('la connexion fictive par IDAH (contrat 0.46)', () => {
     ['un contrôle (U+0007)', String.fromCodePoint(0x07)],
     ['un caractère privé (U+E000)', String.fromCodePoint(0xe000)],
   ] as const) {
-    it.fails(`refuse en 422 un e-mail qui porte ${nom}, comme la vraie API`, async () => {
+    it(`refuse en 422 un e-mail qui porte ${nom}, comme la vraie API`, async () => {
       const { api } = createTestApi(null)
       await expect(
         api.idahLogin(`annotateur${caractere}.demo@exemple.test`, 'x'),
@@ -205,7 +205,7 @@ describe('la connexion fictive par IDAH (contrat 0.46)', () => {
     })
   }
 
-  it.fails('compte la longueur de l’e-mail en points de code, comme la vraie API', async () => {
+  it('compte la longueur de l’e-mail en points de code, comme la vraie API', async () => {
     // 200 lettres de 4 octets : 213 points de code (accepté par le serveur, puis refusé par
     // IDAH en 401), mais 413 unités UTF-16 (refusé en 422 par une longueur JavaScript).
     const { api } = createTestApi(null)

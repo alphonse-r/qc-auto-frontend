@@ -101,7 +101,7 @@ describe('errorFromResponse : seul un 502 de notre API parle d’IDAH (tâche 12
     ['un detail qui est une liste', { detail: [{ msg: 'x' }] }],
   ]
   for (const [forme, corps] of SANS_DETAIL) {
-    it.fails(`un 502 sans detail (${forme}) dit le service indisponible, jamais IDAH`, () => {
+    it(`un 502 sans detail (${forme}) dit le service indisponible, jamais IDAH`, () => {
       const error = errorFromResponse(502, corps)
       expect(error.kind).toBe('unavailable')
       expect(error.message).toBe(MESSAGES.unavailable)
