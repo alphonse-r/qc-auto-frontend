@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { useApi } from '@/api'
+import { useSessionStore } from '@/auth/session'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import DateTime from '@/components/common/DateTime.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -22,6 +23,7 @@ import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
  * D2. Le motif de lots est du texte, jamais interprété.
  */
 const api = useApi()
+const session = useSessionStore()
 const route = useRoute()
 
 const campaignId = computed(() => Number(route.params.campaignId))
@@ -102,6 +104,12 @@ const thresholds = computed(() =>
       <span aria-hidden="true">⚠ </span>{{ referential.text }}
     </p>
     <p class="help">Lecture seule.</p>
+    <!-- Les statistiques : admin seulement, comme leurs routes (contrat 0.56). -->
+    <p v-if="session.allows('campaign.stats')">
+      <RouterLink :to="{ name: 'campaign-stats', params: { campaignId } }"
+        >Statistiques de la campagne</RouterLink
+      >
+    </p>
 
     <p v-if="catalogue.error.value" class="notice" role="status">
       Le catalogue des règles est indisponible : les descriptions et les valeurs par défaut

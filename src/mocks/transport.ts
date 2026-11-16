@@ -185,15 +185,19 @@ function isStatsDay(day: string): boolean {
 
 /**
  * La période des statistiques, comme le serveur : sans `to`, le jour en cours ; sans
- * `from`, 29 jours avant `to`. 422 : un jour invalide, `from` après `to`, plus de
+ * `from`, 29 jours avant `to`, ramené au 2000-01-01 s'il tombait avant. 422 : un jour invalide, `from` après `to`, plus de
  * 366 jours (les deux bornes comprises).
  */
 function periodOf(query: URLSearchParams): { from: string; to: string } | FakeReply {
   const to = query.get('to') ?? todayUtc()
   if (!isStatsDay(to)) return validationError('to')
-  const from =
-    query.get('from') ??
-    new Date(Date.parse(`${to}T00:00:00Z`) - 29 * 86_400_000).toISOString().slice(0, 10)
+  // Sans `from`, 29 jours avant `to`, mais jamais sous le 2000-01-01 (contrat 0.59) : un
+  // 422 punirait une date que l'appelant n'a pas envoyée. Les textes se comparent comme
+  // les jours, puisqu'ils ont la même forme.
+  const computed = new Date(Date.parse(`${to}T00:00:00Z`) - 29 * 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+  const from = query.get('from') ?? (computed < '2000-01-01' ? '2000-01-01' : computed)
   if (!isStatsDay(from)) return validationError('from')
   const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1
   if (days < 1 || days > 366) return validationError('from')

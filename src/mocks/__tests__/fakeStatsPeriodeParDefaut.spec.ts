@@ -25,7 +25,7 @@ describe('Faux serveur : le `from` par défaut ne descend pas sous le 2000-01-01
     ['2000-01-01', '2000-01-01'],
     ['2000-01-29', '2000-01-01'],
   ]) {
-    it.fails(`to seul ${to} : from ramené à ${from}`, async () => {
+    it(`to seul ${to} : from ramené à ${from}`, async () => {
       expect(await periode(to!)).toEqual({ from, to })
     })
   }

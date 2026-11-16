@@ -37,6 +37,8 @@ export const PERMISSIONS = {
   'campaign.editDeveloperRules': ['admin'],
   /** E9 : passer une campagne de « en préparation » à « démarrée ». */
   'campaign.start': ['admin'],
+  /** Les statistiques d'une campagne, depuis E9 : admin seulement (contrat 0.56). */
+  'campaign.stats': ['admin'],
   /** E5 : proposer l'option « Développeur » du filtre. Le serveur filtre de toute façon. */
   'violations.filterDeveloper': ['admin'],
 } as const satisfies Record<string, readonly AccessType[]>

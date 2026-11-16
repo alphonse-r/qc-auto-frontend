@@ -1,0 +1,24 @@
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+
+import DistributionTable from '@/components/common/DistributionTable.vue'
+
+describe('DistributionTable, une répartition en barres écrites à la main', () => {
+  const mountWith = (rows: { count: number }[], total: number) =>
+    mount(DistributionTable, {
+      props: { label: 'Tableau des essais', heading: 'Essai', rows, total },
+      slots: { label: '<span>libellé</span>' },
+    })
+
+  it('donne à chaque barre sa part du total, bornée de 0 à 100', () => {
+    const widths = (wrapper: ReturnType<typeof mountWith>) =>
+      wrapper.findAll('.bar').map((bar) => bar.attributes('style'))
+    expect(widths(mountWith([{ count: 1 }, { count: 2 }], 3))).toEqual([
+      'width: 33.3%;',
+      'width: 66.7%;',
+    ])
+    // Un compte plus grand que le total ne dépasse pas la largeur, un total nul donne zéro.
+    expect(widths(mountWith([{ count: 5 }], 3))).toEqual(['width: 100%;'])
+    expect(widths(mountWith([{ count: 0 }], 0))).toEqual(['width: 0%;'])
+  })
+})
