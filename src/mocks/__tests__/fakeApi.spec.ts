@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import { MESSAGES } from '@/api/errors'
 import { MOCK_MARKER, MOCK_MARKER_HEADER } from '@/mocks/marker'
-import { FAKE_IDAH_DOWN_EMAIL, FAKE_IDAH_EMAIL, FAKE_IDAH_TOKEN } from '@/mocks/session'
+import {
+  FAKE_IDAH_DOWN_EMAIL,
+  FAKE_IDAH_EMAIL,
+  FAKE_IDAH_PM_EMAIL,
+  FAKE_IDAH_PROFILE_DOWN_TOKEN,
+  FAKE_IDAH_TOKENS,
+} from '@/mocks/session'
 import { createFakeTransport } from '@/mocks/transport'
 import { createTestApi, TEST_API_BASE_URL } from '../../../tests/support/api'
 
@@ -158,14 +164,23 @@ describe('la connexion fictive', () => {
 })
 
 describe('la connexion fictive par IDAH (contrat 0.46)', () => {
-  it("accepte le compte IDAH fictif et rend un jeton d'un jour au plus", async () => {
+  it("accepte les deux comptes IDAH fictifs et rend à chacun son jeton, d'un jour au plus", async () => {
     const { api } = createTestApi(null)
-    const response = await api.idahLogin(FAKE_IDAH_EMAIL, 'un mot de passe')
-    expect(response).toEqual({
-      access_token: FAKE_IDAH_TOKEN,
+    expect(await api.idahLogin(FAKE_IDAH_EMAIL, 'un mot de passe')).toEqual({
+      access_token: FAKE_IDAH_TOKENS.annotateur,
       token_type: 'bearer',
       expires_in: 86000,
     })
+    expect((await api.idahLogin(FAKE_IDAH_PM_EMAIL, 'un mot de passe')).access_token).toBe(
+      FAKE_IDAH_TOKENS.project_manager,
+    )
+  })
+
+  it("ne trouve aucun compte dans le prototype d'un objet", async () => {
+    const { api } = createTestApi(null)
+    for (const email of ['constructor@x', 'toString@x']) {
+      await expect(api.idahLogin(email, 'x')).rejects.toMatchObject({ kind: 'unauthenticated' })
+    }
   })
 
   it("compare l'e-mail tel quel, casse comprise, comme IDAH", async () => {
@@ -183,12 +198,38 @@ describe('la connexion fictive par IDAH (contrat 0.46)', () => {
     })
   })
 
-  it("refuse en 403 toute route au jeton d'IDAH, GET /auth/me compris, comme le serveur aujourd'hui", async () => {
-    const { api } = createTestApi(null, {}, { getToken: () => FAKE_IDAH_TOKEN })
-    await expect(api.getMe()).rejects.toMatchObject({ kind: 'forbidden' })
-    await expect(api.listRules()).rejects.toMatchObject({ kind: 'forbidden' })
-    // Une route ouverte reste ouverte.
+  it("ouvre GET /auth/me au jeton d'IDAH, sous la forme de la ligne E : profil, ni e-mail ni nom", async () => {
+    for (const profile of ['annotateur', 'project_manager'] as const) {
+      const { api } = createTestApi(null, {}, { getToken: () => FAKE_IDAH_TOKENS[profile] })
+      const me = await api.getMe()
+      expect({ ...me, expires_at: typeof me.expires_at }).toEqual({
+        issuer: 'idah',
+        email: null,
+        name: null,
+        right: 'lecteur',
+        profile,
+        expires_at: 'string',
+      })
+      expect(Date.parse(me.expires_at)).toBeGreaterThan(Date.now())
+    }
+  })
+
+  it("ouvre GET /rules au jeton d'IDAH, et lui refuse toute autre route en 403", async () => {
+    const { api } = createTestApi(null, {}, { getToken: () => FAKE_IDAH_TOKENS.project_manager })
+    expect((await api.listRules()).length).toBeGreaterThan(0)
+    await expect(api.listRuns({ limit: 50, offset: 0 })).rejects.toMatchObject({
+      kind: 'forbidden',
+    })
+    await expect(api.listMyViolations('todo', { limit: 50, offset: 0 })).rejects.toMatchObject({
+      kind: 'forbidden',
+    })
+    // Une route ouverte à tous reste ouverte.
     expect((await api.getHealth()).status).toBe('ok')
+  })
+
+  it('rend 502 sur GET /auth/me quand IDAH tombe en panne au calcul du profil', async () => {
+    const { api } = createTestApi(null, {}, { getToken: () => FAKE_IDAH_PROFILE_DOWN_TOKEN })
+    await expect(api.getMe()).rejects.toMatchObject({ kind: 'upstream' })
   })
 })
 

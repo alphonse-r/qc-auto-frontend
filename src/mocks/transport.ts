@@ -28,7 +28,12 @@ import {
   FAKE_ADMIN_EMAIL,
   FAKE_IDAH_DOWN_EMAIL,
   FAKE_IDAH_EMAIL,
-  FAKE_IDAH_TOKEN,
+  FAKE_IDAH_PM_EMAIL,
+  FAKE_IDAH_PROFILE_DOWN_EMAIL,
+  FAKE_IDAH_PROFILE_DOWN_TOKEN,
+  FAKE_IDAH_TOKENS,
+  fakeIdahMe,
+  idahSessionFromFakeToken,
   FAKE_RATE_LIMITED_EMAIL,
   FAKE_UNREACHABLE_EMAIL,
   fakeMe,
@@ -76,6 +81,25 @@ const json = (status: number, body: unknown): FakeReply => ({ status, body })
 const detail = (status: number, text: string): FakeReply => json(status, { detail: text })
 
 const UNAUTHENTICATED = detail(401, 'Jeton absent, invalide ou expiré.')
+
+/** La réponse du serveur quand IDAH est en erreur (contrat 0.46). */
+const IDAH_ERROR = detail(
+  502,
+  'IDAH a renvoyé une erreur ; le détail est dans les journaux du serveur',
+)
+
+/**
+ * Les comptes IDAH fictifs et le jeton que chacun reçoit (src/mocks/session.ts). Une Map,
+ * pour qu'un e-mail comme « constructor » ne trouve rien dans le prototype d'un objet.
+ */
+const IDAH_ACCOUNTS = new Map<string, string>([
+  [FAKE_IDAH_EMAIL, FAKE_IDAH_TOKENS.annotateur],
+  [FAKE_IDAH_PM_EMAIL, FAKE_IDAH_TOKENS.project_manager],
+  [FAKE_IDAH_PROFILE_DOWN_EMAIL, FAKE_IDAH_PROFILE_DOWN_TOKEN],
+])
+
+/** Les routes qu'une session d'IDAH peut appeler, outre GET /auth/me (ligne E du backend). */
+const IDAH_SESSION_ROUTES = new Set(['GET /rules'])
 
 /**
  * Un lot fictif de la « Campagne mal remplie » (n° 7, motif `LOT\_ESSAI\_%`), dont le
@@ -258,12 +282,12 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         return validationError('password')
       }
       if (email === FAKE_IDAH_DOWN_EMAIL) {
-        return detail(502, 'IDAH a renvoyé une erreur ; le détail est dans les journaux du serveur')
+        return IDAH_ERROR
       }
-      if (email === FAKE_IDAH_EMAIL) {
-        return json(200, { access_token: FAKE_IDAH_TOKEN, token_type: 'bearer', expires_in: 86000 })
-      }
-      return detail(401, 'E-mail ou mot de passe incorrect')
+      const token = IDAH_ACCOUNTS.get(email)
+      return token
+        ? json(200, { access_token: token, token_type: 'bearer', expires_in: 86000 })
+        : detail(401, 'E-mail ou mot de passe incorrect')
     },
     { open: true },
   ],
@@ -569,6 +593,34 @@ function wait(delayMs: number, signal: AbortSignal | null | undefined): Promise<
   })
 }
 
+/**
+ * Une réponse imposée tenue en suspens s'interrompt comme fetch quand la demande est
+ * annulée (délai dépassé, écran quitté) : elle rejette, au lieu de rester pendante.
+ */
+function untilAborted<T>(reply: Promise<T>, signal: AbortSignal | null | undefined): Promise<T> {
+  if (!signal) {
+    return reply
+  }
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(new DOMException('Demande interrompue', 'AbortError'))
+    if (signal.aborted) {
+      abort()
+      return
+    }
+    signal.addEventListener('abort', abort, { once: true })
+    reply.then(
+      (value) => {
+        signal.removeEventListener('abort', abort)
+        resolve(value)
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', abort)
+        reject(error)
+      },
+    )
+  })
+}
+
 export function createFakeTransport(options: FakeTransportOptions = {}): Transport {
   // Le chemin de l'adresse de l'API (« /api » ou vide), retiré pour retrouver la route.
   const basePath = new URL(options.baseUrl ?? '/', 'http://api.invalid').pathname.replace(
@@ -599,7 +651,10 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
 
     const override = options.overrides?.[`${method} ${path}`]
     if (override) {
-      const reply = await (typeof override === 'function' ? override(request) : override)
+      const reply = await untilAborted(
+        Promise.resolve(typeof override === 'function' ? override(request) : override),
+        init.signal,
+      )
       // Comme fetch avec `redirect: 'error'` : une redirection devient une erreur de réseau.
       if (init.redirect === 'error' && reply.status >= 300 && reply.status < 400) {
         throw new TypeError('Failed to fetch')
@@ -612,11 +667,19 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
       if (!params) {
         continue
       }
-      // Une session d'IDAH n'ouvre encore aucune route au frontend (contrat 0.46) : 403, et
-      // non 401, puisque le jeton est valable. Écart connu, pour la tâche 6 : le vrai
-      // serveur ouvre déjà POST /runs/entry (le Submit d'IDAH) à une session d'IDAH.
-      if (!rules.open && token === FAKE_IDAH_TOKEN) {
-        return toResponse(FORBIDDEN)
+      // Une session d'IDAH (ligne E du backend) : GET /auth/me rend son profil, ou 502 si
+      // IDAH tombe en panne au calcul ; GET /rules lui est ouvert ; toute autre route lui
+      // répond 403, et non 401, puisque le jeton est valable. Écart connu : le vrai serveur
+      // ouvre aussi POST /runs/entry (le Submit d'IDAH) à une session d'IDAH.
+      const idah = rules.open ? null : idahSessionFromFakeToken(token)
+      if (idah) {
+        const route = `${routeMethod} ${pattern}`
+        if (route === 'GET /auth/me') {
+          return toResponse(idah === 'down' ? IDAH_ERROR : json(200, fakeIdahMe(idah)))
+        }
+        return toResponse(
+          IDAH_SESSION_ROUTES.has(route) ? handler({ ...request, params }) : FORBIDDEN,
+        )
       }
       if (!rules.open && access === null) {
         return toResponse(UNAUTHENTICATED)
