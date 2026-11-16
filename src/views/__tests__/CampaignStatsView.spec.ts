@@ -1040,15 +1040,22 @@ describe("Statistiques d'une campagne : les suites de la revue d'architect", () 
   })
 
   it('« 1 lot » au singulier, « 2 lots » au pluriel', async () => {
+    // Les deux nombres sont imposés : la campagne de démonstration porte cinq lots depuis
+    // le contrat 0.63. Le compteur se lit seul (un élément qui ne porte que le nombre et
+    // sa légende), pour ne pas confondre avec la phrase « … plusieurs lots … ».
     const base = stats3().body as CampaignStats
-    const un = await ouvrir(CAMPAGNE_3 + PERIODE)
-    expect(zone(un.wrapper, 'Activité du ').text()).not.toContain('lots')
-    const deux = await ouvrir(CAMPAGNE_3 + PERIODE, {
-      'GET /campaigns/3/stats': stats3(base.period, {
-        activity: { ...base.activity, datasets: 2 },
-      }),
-    })
-    expect(zone(deux.wrapper, 'Activité du ').text()).toContain('lots')
+    const compteur = async (datasets: number) => {
+      const { wrapper } = await ouvrir(CAMPAGNE_3 + PERIODE, {
+        'GET /campaigns/3/stats': stats3(base.period, {
+          activity: { ...base.activity, datasets },
+        }),
+      })
+      return zone(wrapper, 'Activité du ')
+        .findAll('*')
+        .map((element) => element.text().replace(/\s+/g, ' ').trim())
+    }
+    expect(await compteur(1)).toEqual(expect.arrayContaining([expect.stringMatching(/^1 ?lot$/)]))
+    expect(await compteur(2)).toEqual(expect.arrayContaining([expect.stringMatching(/^2 ?lots$/)]))
   })
 
   it('le détail par règle ne se déplie qu’à partir de deux règles', async () => {
