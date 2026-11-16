@@ -9,7 +9,7 @@ import {
   FAKE_IDAH_PROFILE_DOWN_TOKEN,
   FAKE_IDAH_TOKENS,
 } from '@/mocks/session'
-import { createFakeTransport } from '@/mocks/transport'
+import { createFakeTransport, idahAccountToken } from '@/mocks/transport'
 import { createTestApi, TEST_API_BASE_URL } from '../../../tests/support/api'
 
 const PAGE = { limit: 50, offset: 0 }
@@ -176,11 +176,14 @@ describe('la connexion fictive par IDAH (contrat 0.46)', () => {
     )
   })
 
-  it("ne trouve aucun compte dans le prototype d'un objet", async () => {
-    const { api } = createTestApi(null)
-    for (const email of ['constructor@x', 'toString@x']) {
-      await expect(api.idahLogin(email, 'x')).rejects.toMatchObject({ kind: 'unauthenticated' })
+  it("ne trouve aucun compte dans le prototype d'un objet", () => {
+    // La recherche elle-même, sans la validation de la route : par la route, un nom du
+    // prototype n'a pas de « @ » et serait refusé avant (remarque de qa). Avec un objet à la
+    // place de la Map, « constructor » ou « __proto__ » trouveraient quelque chose.
+    for (const name of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+      expect(idahAccountToken(name), name).toBeUndefined()
     }
+    expect(idahAccountToken(FAKE_IDAH_EMAIL)).toBe(FAKE_IDAH_TOKENS.annotateur)
   })
 
   it("compare l'e-mail tel quel, casse comprise, comme IDAH", async () => {
