@@ -497,13 +497,22 @@ describe("Statistiques d'une campagne : l'activité, la photo, les répartitions
     }
   })
 
-  it('une campagne sans contrôle : les compteurs à zéro, et « Aucun contrôle pour cette campagne. »', async () => {
-    const { wrapper } = await ouvrir(CAMPAGNE_9 + PERIODE)
-    expect(wrapper.find('main').text()).toContain('Aucun contrôle pour cette campagne.')
-    // Le plan, section 2 : les compteurs restent, à zéro, avec la phrase.
-    expect(nombres(zone(wrapper, 'Activité du '))).toContain('0')
-    expect(nombres(zone(wrapper, 'Alertes au dernier contrôle'))).toContain('0')
-  })
+  // Suite 3 de la revue d'architect (branche d'ensemble) : la phrase dit « à cette date ».
+  // `last_run_at` est vide quand aucun contrôle n'a commencé avant la fin du jour choisi :
+  // pour une période passée, la campagne peut en avoir eu depuis. En `it.fails` jusqu'au
+  // nouveau texte.
+  it.fails(
+    'une campagne sans contrôle : les compteurs à zéro, et « Aucun contrôle pour cette campagne à cette date. »',
+    async () => {
+      const { wrapper } = await ouvrir(CAMPAGNE_9 + PERIODE)
+      expect(wrapper.find('main').text()).toContain(
+        'Aucun contrôle pour cette campagne à cette date.',
+      )
+      // Le plan, section 2 : les compteurs restent, à zéro, avec la phrase.
+      expect(nombres(zone(wrapper, 'Activité du '))).toContain('0')
+      expect(nombres(zone(wrapper, 'Alertes au dernier contrôle'))).toContain('0')
+    },
+  )
 
   it('sans alerte, le tableau par annotateur n’est pas demandé', async () => {
     const { demandes } = await ouvrir(CAMPAGNE_9 + PERIODE)
@@ -953,5 +962,122 @@ describe("Statistiques d'une campagne : états, e-mails et textes de l'API", () 
     expect(main.text()).toContain('<b>Campagne piégée</b>')
     expect(main.text()).toContain('<img src=x onerror=alert(1)>')
     expect(main.text()).toContain('<script>alert(2)</script>@exemple.test')
+  })
+})
+
+// --------------------------------------------------------------------------
+// Les suites de la revue d'architect, posées avec la branche d'ensemble
+// --------------------------------------------------------------------------
+//
+// Sur f7d54e0, architect a rejoué 38 mutants : trois tests manquaient là où le code est
+// juste (ils passent déjà), un défaut restait (le refus qui survit à « Précédent »,
+// `it.fails` jusqu'à sa correction), et trois tests étaient laissés au choix de qa.
+
+/** Le tableau par annotateur sur trois pages : 120 lignes fictives. */
+const TROIS_PAGES: Record<string, Reponse> = {
+  'GET /campaigns/3/stats/annotators': (request) =>
+    annotateurs(request.query.get('to') ?? '2026-11-16', 120, Number(request.query.get('offset'))),
+}
+
+async function pageSuivante(wrapper: VueWrapper) {
+  const suivant = zone(wrapper, 'Alertes par annotateur')
+    .findAll('button')
+    .find((b) => b.text() === 'Suivant')
+  expect(suivant, '« Suivant » du tableau par annotateur').toBeDefined()
+  await suivant!.trigger('click')
+  await flushPromises()
+}
+
+describe("Statistiques d'une campagne : les suites de la revue d'architect", () => {
+  it('changer la période depuis la page 2 du tableau le ramène à sa première page', async () => {
+    const { wrapper, router, demandes } = await ouvrir(CAMPAGNE_3 + PERIODE, TROIS_PAGES)
+    await pageSuivante(wrapper)
+    expect(demandes.at(-1)!.query.offset).toBe('50')
+    await choisir(wrapper, '2026-09-01', '2026-09-30')
+    expect(router.currentRoute.value.query).toEqual({ du: '2026-09-01', au: '2026-09-30' })
+    expect(demandes.at(-1)).toEqual({
+      route: 'annotators',
+      campagne: 3,
+      query: { to: '2026-09-30', limit: '50', offset: '0' },
+    })
+  })
+
+  it('après une période refusée par le formulaire, « Afficher » sans date efface le refus', async () => {
+    const { wrapper, router } = await ouvrir(CAMPAGNE_3 + PERIODE)
+    await choisir(wrapper, '2026-11-20', '2026-11-10')
+    expect(wrapper.find('main').text()).toContain(MESSAGES.ordre)
+    await choisir(wrapper, '', '')
+    expect(router.currentRoute.value.query).toEqual({})
+    for (const message of Object.values(MESSAGES)) {
+      expect(wrapper.find('main').text()).not.toContain(message)
+    }
+  })
+
+  for (const [statut, reponse] of [
+    [403, FORBIDDEN_REPLY],
+    [404, { status: 404, body: { detail: 'Campagne 3 inconnue' } }],
+  ] as const) {
+    it(`en ${statut}, pas de formulaire de période`, async () => {
+      const { wrapper } = await ouvrir(CAMPAGNE_3 + PERIODE, { 'GET /campaigns/3/stats': reponse })
+      expect(wrapper.find('main form').exists()).toBe(false)
+      expect(wrapper.findAll('main label').map((l) => l.text())).not.toContain('Du')
+    })
+  }
+
+  // Le défaut trouvé par architect : les refus du formulaire ne s'effacent pas quand la
+  // période de l'adresse change. Sa sonde attendait 20 ms après `router.back()`.
+  it.fails(
+    'après « Précédent », la période par défaut revient, avec ses chiffres et sans le refus',
+    async () => {
+      const { wrapper, router } = await ouvrir(CAMPAGNE_3, TROIS_PAGES)
+      await pageSuivante(wrapper)
+      await choisir(wrapper, '2026-09-01', '2026-09-30')
+      await choisir(wrapper, '2026-11-20', '2026-11-10')
+      expect(wrapper.find('main').text()).toContain(MESSAGES.ordre)
+      router.back()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      await flushPromises()
+      expect(router.currentRoute.value.query).toEqual({})
+      for (const message of Object.values(MESSAGES)) {
+        expect(wrapper.find('main').text()).not.toContain(message)
+      }
+      expect(nombres(zone(wrapper, 'Alertes au dernier contrôle'))).toContain('310')
+    },
+  )
+
+  it('« 1 lot » au singulier, « 2 lots » au pluriel', async () => {
+    const base = stats3().body as CampaignStats
+    const un = await ouvrir(CAMPAGNE_3 + PERIODE)
+    expect(zone(un.wrapper, 'Activité du ').text()).not.toContain('lots')
+    const deux = await ouvrir(CAMPAGNE_3 + PERIODE, {
+      'GET /campaigns/3/stats': stats3(base.period, {
+        activity: { ...base.activity, datasets: 2 },
+      }),
+    })
+    expect(zone(deux.wrapper, 'Activité du ').text()).toContain('lots')
+  })
+
+  it('le détail par règle ne se déplie qu’à partir de deux règles', async () => {
+    const { wrapper } = await ouvrir(CAMPAGNE_3 + PERIODE)
+    const parLibelle = (debut: string) =>
+      lignes(zone(wrapper, 'Alertes par annotateur')).find((ligne) =>
+        ligne.find('th, td').text().startsWith(debut),
+      )!
+    const deplier = (ligne: ReturnType<typeof parLibelle>) =>
+      ligne.findAll('summary, button').some((e) => e.text() === 'Détail par règle')
+    // annotateur.un a deux règles ; la ligne sans annotateur, une seule.
+    expect(deplier(parLibelle('annotateur.un@exemple.test'))).toBe(true)
+    expect(deplier(parLibelle(SANS_ANNOTATEUR))).toBe(false)
+  })
+
+  it('pendant le chargement des statistiques, la zone des annotateurs charge aussi', async () => {
+    const reponse = tenue()
+    const { wrapper } = await ouvrir(CAMPAGNE_3 + PERIODE, {
+      'GET /campaigns/3/stats': reponse.handler,
+    })
+    expect(zone(wrapper, 'Alertes par annotateur').text()).toContain('Chargement')
+    reponse.liberer(stats3())
+    await flushPromises()
+    expect(zone(wrapper, 'Alertes par annotateur').text()).toContain('annotateur.un@exemple.test')
   })
 })
