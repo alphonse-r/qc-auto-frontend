@@ -1086,7 +1086,7 @@ describe("Statistiques d'une campagne : les suites de la revue d'architect", () 
 describe("Statistiques d'une campagne : le contrat 0.63", () => {
   // Décision du propriétaire : une campagne porte environ cinq lots, et une vidéo compte
   // une fois par lot. La phrase sous les compteurs, sur les deux écrans.
-  it.fails('dit qu’une vidéo présente dans plusieurs lots compte une fois par lot', async () => {
+  it('dit qu’une vidéo présente dans plusieurs lots compte une fois par lot', async () => {
     const { wrapper } = await ouvrir(CAMPAGNE_3 + PERIODE)
     expect(wrapper.find('main').text()).toContain(
       'Une vidéo présente dans plusieurs lots compte une fois par lot : chaque lot a sa propre annotation.',

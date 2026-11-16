@@ -63,6 +63,11 @@ function failedRunsWarning(count: number): string {
         }}</span>
       </p>
     </div>
+    <!-- Une phrase, une seule fois, sous les compteurs de l'activité (contrat 0.63). -->
+    <p class="help">
+      Une vidéo présente dans plusieurs lots compte une fois par lot : chaque lot a sa propre
+      annotation.
+    </p>
   </section>
 
   <section aria-labelledby="photo-title">

@@ -263,40 +263,34 @@ describe("Statistiques de l'ensemble : le tableau par campagne", () => {
     })
   })
 
-  it.fails(
-    "sans période dans l'adresse, le lien d'une campagne n'en porte pas, et son écran prend le défaut",
-    async () => {
-      const { wrapper, demandes } = await ouvrir(ENSEMBLE)
-      const lien = lignes(zone(wrapper, 'Alertes par campagne'))[0]!.find('th a, td a')
-      expect(lien.attributes('href')).toBe('/campagnes/3/statistiques')
-      await lien.trigger('click')
-      await flushPromises()
-      expect(demandes.find((d) => d.route === 'GET /campaigns/3/stats')?.query).toEqual({})
-    },
-  )
+  it("sans période dans l'adresse, le lien d'une campagne n'en porte pas, et son écran prend le défaut", async () => {
+    const { wrapper, demandes } = await ouvrir(ENSEMBLE)
+    const lien = lignes(zone(wrapper, 'Alertes par campagne'))[0]!.find('th a, td a')
+    expect(lien.attributes('href')).toBe('/campagnes/3/statistiques')
+    await lien.trigger('click')
+    await flushPromises()
+    expect(demandes.find((d) => d.route === 'GET /campaigns/3/stats')?.query).toEqual({})
+  })
 
   // Précision 2 d'architect (f1cb8ee) : une campagne compte environ cinq lots ; la ligne
   // porte déjà leur nombre (`datasets`).
-  it.fails(
-    'une colonne « Lots », après « Contrôles », porte le nombre de lots de chaque ligne',
-    async () => {
-      const { wrapper } = await ouvrir(ENSEMBLE + PERIODE)
-      const tableau = zone(wrapper, 'Alertes par campagne')
-      const entetes = tableau.findAll('thead th').map((th) => th.text())
-      const rang = entetes.indexOf('Lots')
-      expect(rang, entetes.join(' | ')).toBe(entetes.indexOf('Contrôles') + 1)
-      const rangees = lignes(tableau)
-      globalStats().campaigns.forEach((attendue, i) => {
-        expect(rangees[i]!.findAll('th, td')[rang]!.text(), nomDe(attendue)).toBe(
-          String(attendue.datasets),
-        )
-      })
-    },
-  )
+  it('une colonne « Lots », après « Contrôles », porte le nombre de lots de chaque ligne', async () => {
+    const { wrapper } = await ouvrir(ENSEMBLE + PERIODE)
+    const tableau = zone(wrapper, 'Alertes par campagne')
+    const entetes = tableau.findAll('thead th').map((th) => th.text())
+    const rang = entetes.indexOf('Lots')
+    expect(rang, entetes.join(' | ')).toBe(entetes.indexOf('Contrôles') + 1)
+    const rangees = lignes(tableau)
+    globalStats().campaigns.forEach((attendue, i) => {
+      expect(rangees[i]!.findAll('th, td')[rang]!.text(), nomDe(attendue)).toBe(
+        String(attendue.datasets),
+      )
+    })
+  })
 
   // Contrat 0.63 (décision du propriétaire) : la phrase sous les compteurs, sur les deux
   // écrans ; elle peut entrer dès cette branche.
-  it.fails('dit qu’une vidéo présente dans plusieurs lots compte une fois par lot', async () => {
+  it('dit qu’une vidéo présente dans plusieurs lots compte une fois par lot', async () => {
     const { wrapper } = await ouvrir(ENSEMBLE + PERIODE)
     expect(wrapper.find('main').text()).toContain(UNE_FOIS_PAR_LOT)
   })

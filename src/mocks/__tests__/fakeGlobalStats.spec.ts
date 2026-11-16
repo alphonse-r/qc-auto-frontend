@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { CampaignStatsRow, GlobalStats } from '@/api/types'
-import { serverOrder } from '@/mocks/fixtures/stats'
+import { mergeCounts, serverOrder } from '@/mocks/fixtures/stats'
 import { createTestApi } from '../../../tests/support/api'
 import { compareShape } from '../../../tests/support/shape'
 
@@ -13,7 +13,7 @@ import { compareShape } from '../../../tests/support/shape'
 /** L'exemple du contrat, recopié : le faux doit rendre les mêmes champs, mêmes types. */
 const CONTRACT_GLOBAL_STATS = {
   period: { from: '2026-10-18', to: '2026-11-16' },
-  activity: { runs: 47, datasets: 2, entries: 130 },
+  activity: { runs: 47, datasets: 6, entries: 130 },
   open_alerts: {
     total: 322,
     covered_entries: 132,
@@ -29,7 +29,7 @@ const CONTRACT_GLOBAL_STATS = {
     {
       campaign: { id: 3, name: 'Campagne démo' },
       runs: 42,
-      datasets: 1,
+      datasets: 5,
       entries: 118,
       last_run_at: '2026-11-14T10:00:00Z',
       open_alerts: 310,
@@ -160,5 +160,44 @@ describe('le faux serveur, GET /stats', () => {
     expect(serverOrder(3, 'A', 3, null)).toBeLessThan(0)
     expect(serverOrder(3, null, 3, null)).toBe(0)
     expect(serverOrder(3, 'A', 3, 'A')).toBe(0)
+  })
+
+  it('compare les clés caractère par caractère, comme le serveur, et non selon la langue', () => {
+    // Les six noms de la revue d'architect, rangés par le serveur (rejoué en Python).
+    const names = ['alpha', 'campagne a', 'Campagne Z', 'élan', 'Zeta', 'zoo']
+    expect(names.sort((a, b) => serverOrder(0, a, 0, b))).toEqual([
+      'Campagne Z',
+      'Zeta',
+      'alpha',
+      'campagne a',
+      'zoo',
+      'élan',
+    ])
+  })
+
+  it('trie les répartitions après les avoir additionnées', () => {
+    // Mises bout à bout, A passerait avant B ; additionnées, B (6) passe devant A (3).
+    expect(
+      mergeCounts(
+        [
+          [
+            { code: 'A', count: 3 },
+            { code: 'B', count: 2 },
+          ],
+          [{ code: 'B', count: 4 }],
+        ],
+        'code',
+      ),
+    ).toEqual([
+      { code: 'B', count: 6 },
+      { code: 'A', count: 3 },
+    ])
+    // À compte égal, la clé null passe en dernier, même arrivée la première.
+    expect(
+      mergeCounts([[{ severity: null, count: 2 }], [{ severity: 'LOW', count: 2 }]], 'severity'),
+    ).toEqual([
+      { severity: 'LOW', count: 2 },
+      { severity: null, count: 2 },
+    ])
   })
 })

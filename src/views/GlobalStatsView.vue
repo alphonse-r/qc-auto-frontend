@@ -59,6 +59,17 @@ const refused = computed(() => stats.error.value?.kind === 'forbidden')
 
 /** Le catalogue, seulement s'il a bien été lu : sinon aucun code n'est dit « sorti ». */
 const rules = computed(() => (catalogue.error.value ? null : catalogue.data.value))
+
+/**
+ * La période que porte le lien d'une campagne : celle de l'adresse, ou aucune, pour que
+ * les deux écrans prennent le même défaut (précision d'architect). Une réponse affichée
+ * suppose une adresse valable, donc les deux jours ou aucun.
+ */
+const linkQuery = computed(() =>
+  period.queryFrom.value === undefined
+    ? {}
+    : { du: period.queryFrom.value, au: period.queryTo.value },
+)
 </script>
 
 <template>
@@ -104,6 +115,7 @@ const rules = computed(() => (catalogue.error.value ? null : catalogue.data.valu
                 <th scope="col">Campagne</th>
                 <th scope="col">Dernier contrôle</th>
                 <th scope="col" class="num">Contrôles</th>
+                <th scope="col" class="num">Lots</th>
                 <th scope="col" class="num">Vidéos contrôlées</th>
                 <th scope="col" class="num">Alertes</th>
                 <th scope="col" class="num">Vidéos au dernier contrôle</th>
@@ -116,14 +128,12 @@ const rules = computed(() => (catalogue.error.value ? null : catalogue.data.valu
                 :key="row.campaign ? row.campaign.id : 'sans-campagne'"
               >
                 <th scope="row">
-                  <!-- Le lien garde les jours de cette réponse : l'écran de la campagne
-                       montre la même période, même si l'adresse n'en portait pas. -->
                   <RouterLink
                     v-if="row.campaign"
                     :to="{
                       name: 'campaign-stats',
                       params: { campaignId: row.campaign.id },
-                      query: { du: stats.data.value.period.from, au: stats.data.value.period.to },
+                      query: linkQuery,
                     }"
                     class="api-text"
                     >{{ campaignName(row.campaign) }}</RouterLink
@@ -135,6 +145,7 @@ const rules = computed(() => (catalogue.error.value ? null : catalogue.data.valu
                   <template v-else>aucun</template>
                 </td>
                 <td class="num">{{ formatNumber(row.runs) }}</td>
+                <td class="num">{{ formatNumber(row.datasets) }}</td>
                 <td class="num">{{ formatNumber(row.entries) }}</td>
                 <td class="num">{{ formatNumber(row.open_alerts) }}</td>
                 <td class="num">{{ formatNumber(row.covered_entries) }}</td>

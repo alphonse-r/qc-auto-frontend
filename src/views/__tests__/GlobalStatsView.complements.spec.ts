@@ -8,9 +8,9 @@ import { mountAs } from '../../../tests/support/mountAs'
 
 /**
  * Compléments aux tests d'abord de qa (GlobalStatsView.spec.ts) : des cas de l'écran que
- * ses tests ne parcourent pas, écrits par frontend-dev. Le lien vers une campagne qui
- * garde les jours de la réponse, un tableau sans aucune campagne, et le catalogue
- * indisponible.
+ * ses tests ne parcourent pas, écrits par frontend-dev. Un tableau sans aucune campagne,
+ * et le catalogue indisponible. (Le lien d'une campagne et sa période sont dans les tests
+ * de qa, sur la précision d'architect.)
  */
 async function open(path: string, fake: FakeTransportOptions = {}) {
   const mounted = await mountAs('admin', App, path, { fake })
@@ -21,15 +21,6 @@ async function open(path: string, fake: FakeTransportOptions = {}) {
 const FIRST_PAGE = { limit: 50, offset: 0 }
 
 describe("Statistiques de l'ensemble : compléments", () => {
-  it("sans période dans l'adresse, le lien d'une campagne porte les jours de la réponse", async () => {
-    const { period } = await createTestApi('admin').api.getStats({}, FIRST_PAGE)
-    const { wrapper } = await open('/statistiques')
-    const link = wrapper.find('tbody a')
-    expect(link.attributes('href')).toBe(
-      `/campagnes/3/statistiques?du=${period.from}&au=${period.to}`,
-    )
-  })
-
   it('sans aucune campagne, le dit au lieu de montrer un tableau vide', async () => {
     const base = await createTestApi('admin').api.getStats({}, FIRST_PAGE)
     const { wrapper } = await open('/statistiques', {

@@ -34,7 +34,8 @@ const NO_RUN: StatsBody = {
 
 export const CAMPAIGN_STATS: Record<number, StatsBody> = {
   3: {
-    activity: { runs: 42, datasets: 1, entries: 118 },
+    // Cinq lots, un par ontologie, sur les mêmes vidéos (contrat 0.63).
+    activity: { runs: 42, datasets: 5, entries: 118 },
     last_run_at: '2026-11-14T10:00:00Z',
     open_alerts: {
       total: 310,
@@ -139,10 +140,10 @@ export const STATS_WITHOUT_CAMPAIGN: StatsBody = {
 }
 
 /** Additionne des répartitions, puis les trie comme le serveur : compte décroissant, puis clé, `null` en dernier. */
-function merge<K extends string, T extends { count: number } & Record<K, string | null>>(
-  lists: T[][],
-  key: K,
-): T[] {
+export function mergeCounts<
+  K extends string,
+  T extends { count: number } & Record<K, string | null>,
+>(lists: T[][], key: K): T[] {
   const sums = new Map<string | null, T>()
   for (const row of lists.flat()) {
     const known = sums.get(row[key])
@@ -151,7 +152,11 @@ function merge<K extends string, T extends { count: number } & Record<K, string 
   return [...sums.values()].sort((a, b) => serverOrder(a.count, a[key], b.count, b[key]))
 }
 
-/** L'ordre du serveur : compte décroissant, puis clé, `null` en dernier à compte égal. */
+/**
+ * L'ordre du serveur : compte décroissant, puis clé, `null` en dernier à compte égal. Les
+ * clés se comparent caractère par caractère, comme le serveur, et non selon la langue :
+ * « Zeta » passe avant « alpha », et « élan » après « zoo » (revue d'architect).
+ */
 export function serverOrder(
   countA: number,
   keyA: string | null,
@@ -162,7 +167,7 @@ export function serverOrder(
   if (keyA === keyB) return 0
   if (keyA === null) return 1
   if (keyB === null) return -1
-  return keyA.localeCompare(keyB)
+  return keyA < keyB ? -1 : 1
 }
 
 /** La règle qui signale le plus, ou null sans alerte (la première de la liste triée). */
@@ -220,15 +225,15 @@ export function globalStats(): {
       total: sum((body) => body.open_alerts.total),
       covered_entries: sum((body) => body.open_alerts.covered_entries),
       runs_with_failed_rules: sum((body) => body.open_alerts.runs_with_failed_rules),
-      by_rule: merge(
+      by_rule: mergeCounts(
         alerts.map((a) => a.by_rule),
         'code',
       ),
-      by_severity: merge(
+      by_severity: mergeCounts(
         alerts.map((a) => a.by_severity),
         'severity',
       ),
-      by_recipient: merge(
+      by_recipient: mergeCounts(
         alerts.map((a) => a.by_recipient),
         'recipient',
       ),
