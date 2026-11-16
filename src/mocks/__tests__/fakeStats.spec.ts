@@ -168,4 +168,34 @@ describe('le faux serveur, statistiques des campagnes', () => {
       createTestApi('admin').api.listCampaignAnnotators(42, undefined, { limit: 50, offset: 0 }),
     ).rejects.toMatchObject({ kind: 'notFound', message: 'Campagne 42 inconnue' })
   })
+
+  it('accepte le 2000-01-01 et le 2100-12-31, et refuse la veille et le lendemain', async () => {
+    const { api } = createTestApi('admin')
+    const page = { limit: 50, offset: 0 }
+    for (const day of ['2000-01-01', '2100-12-31']) {
+      await expect(api.getCampaignStats(3, { from: day, to: day }), day).resolves.toBeTruthy()
+      await expect(api.listCampaignAnnotators(3, day, page), day).resolves.toBeTruthy()
+    }
+    for (const day of ['1999-12-31', '2101-01-01']) {
+      await expect(api.getCampaignStats(3, { from: day, to: day }), day).rejects.toMatchObject({
+        kind: 'invalid',
+      })
+      await expect(api.listCampaignAnnotators(3, day, page), day).rejects.toMatchObject({
+        kind: 'invalid',
+      })
+    }
+  })
+
+  it('refuse la période (422) avant de chercher la campagne (404), comme le serveur', async () => {
+    const { api } = createTestApi('admin')
+    await expect(
+      api.getCampaignStats(42, { from: '2026-11-17', to: '2026-11-16' }),
+    ).rejects.toMatchObject({ kind: 'invalid' })
+    await expect(
+      api.listCampaignAnnotators(42, '2101-01-01', { limit: 50, offset: 0 }),
+    ).rejects.toMatchObject({ kind: 'invalid' })
+    await expect(
+      api.listCampaignAnnotators(42, undefined, { limit: 0, offset: 0 }),
+    ).rejects.toMatchObject({ kind: 'invalid' })
+  })
 })

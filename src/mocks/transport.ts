@@ -159,11 +159,13 @@ function validationError(field: string): FakeReply {
 
 /** La campagne d'une route de statistiques : 422 si l'identifiant n'est pas un entier, 404. */
 function statsCampaign(campaignId: string): CampaignDetail | FakeReply {
-  if (!/^-?\d+$/.test(campaignId)) {
-    return validationError('campaign_id')
-  }
   const campaign = CAMPAIGNS.find((c) => c.id === Number(campaignId))
   return campaign ?? detail(404, `Campagne ${campaignId} inconnue`)
+}
+
+/** L'identifiant d'une campagne, validé comme le serveur : un entier, sinon 422. */
+function campaignIdError(campaignId: string): FakeReply | null {
+  return /^-?\d+$/.test(campaignId) ? null : validationError('campaign_id')
 }
 
 /** Le jour UTC en cours, `AAAA-MM-JJ`. */
@@ -506,10 +508,13 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     'GET',
     '/campaigns/:campaignId/stats',
     ({ params, query }) => {
-      const campaign = statsCampaign(params.campaignId!)
-      if (isReply(campaign)) return campaign
+      // Comme le serveur : les paramètres sont validés (422) avant de lire la base (404).
+      const idError = campaignIdError(params.campaignId!)
+      if (idError) return idError
       const period = periodOf(query)
       if (isReply(period)) return period
+      const campaign = statsCampaign(params.campaignId!)
+      if (isReply(campaign)) return campaign
       return json(200, {
         campaign: { id: campaign.id, name: campaign.name },
         period,
@@ -524,12 +529,15 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     'GET',
     '/campaigns/:campaignId/stats/annotators',
     ({ params, query }) => {
-      const campaign = statsCampaign(params.campaignId!)
-      if (isReply(campaign)) return campaign
+      // Comme le serveur : les paramètres sont validés (422) avant de lire la base (404).
+      const idError = campaignIdError(params.campaignId!)
+      if (idError) return idError
       const to = query.get('to') ?? todayUtc()
       if (!isStatsDay(to)) return validationError('to')
       const page = pageOf(query)
       if (isReply(page)) return page
+      const campaign = statsCampaign(params.campaignId!)
+      if (isReply(campaign)) return campaign
       const annotators = CAMPAIGN_ANNOTATORS[campaign.id]!
       return json(200, {
         campaign: { id: campaign.id, name: campaign.name },
