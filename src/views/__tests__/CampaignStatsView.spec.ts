@@ -10,6 +10,7 @@ import { fakeToken } from '@/mocks/session'
 import { createFakeTransport, type FakeReply, type FakeRequest } from '@/mocks/transport'
 import { TEST_API_BASE_URL } from '../../../tests/support/api'
 import { mountAs } from '../../../tests/support/mountAs'
+import CampaignView from '@/views/CampaignView.vue'
 import { expectServerRefusal, FORBIDDEN_REPLY } from '../../../tests/support/refusal'
 
 /**
@@ -278,6 +279,33 @@ describe("Statistiques d'une campagne : l'écran et son accès", () => {
     await flushPromises()
     expect(router.currentRoute.value.path).toBe(CAMPAGNE_3)
     expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
+  })
+
+  it('E9, une fois ouvert au project manager, ne lui montre pas le lien (précision 7)', async () => {
+    // Trouvé à la validation de b1eec78 : la permission ouverte au PM survivait, puisque E9
+    // lui est encore fermé. La ligne F du frontend le lui ouvrira : l'écran monté seul, avec
+    // une campagne que le serveur lui rendrait, ne doit pas proposer les statistiques.
+    const { wrapper } = await mountAs('projectManager', CampaignView, '/campagnes/3', {
+      fake: {
+        overrides: {
+          'GET /campaigns/3': {
+            status: 200,
+            body: {
+              id: 3,
+              name: 'Campagne démo',
+              dataset_pattern: null,
+              created_at: '2026-11-01T08:00:00Z',
+              referential_status: 'none',
+              disabled_rules: [],
+              thresholds: {},
+            },
+          },
+        },
+      },
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Campagne démo')
+    expect(wrapper.findAll('a').some((a) => a.text() === 'Statistiques de la campagne')).toBe(false)
   })
 
   for (const acces of ['projectManager', 'operator'] as const) {
@@ -732,6 +760,24 @@ describe("Statistiques d'une campagne : la période", () => {
 // --------------------------------------------------------------------------
 
 describe("Statistiques d'une campagne : rien de ce qu'on a quitté (précision 5)", () => {
+  it("une période encore en chargement, puis une adresse refusée : la réponse tardive n'affiche rien et ne fait rien partir", async () => {
+    // Trouvé à la validation de b1eec78 : une remise à zéro qui n'annule pas la demande en
+    // cours survivait. Sans demande suivante pour l'annuler, la réponse de la période
+    // quittée s'afficherait sous des champs en erreur, et demanderait son tableau.
+    const ancienne = tenue()
+    const { wrapper, router, demandes } = await ouvrir(CAMPAGNE_3 + PERIODE, {
+      'GET /campaigns/3/stats': ancienne.handler,
+    })
+    await aller(router, `${CAMPAGNE_3}?du=2026-11-17&au=2026-11-16`)
+    ancienne.liberer(stats3())
+    await flushPromises()
+    expect(wrapper.find('main').text()).toContain(MESSAGES.ordre)
+    for (const n of ['310', '118']) {
+      expect(nombres(wrapper.find('main'))).not.toContain(n)
+    }
+    expect(routes(demandes)).toEqual(['stats'])
+  })
+
   it("une adresse qui passe d'une période valable à une période refusée ne laisse aucun chiffre et n'envoie rien", async () => {
     const { wrapper, router, demandes } = await ouvrir(CAMPAGNE_3 + PERIODE)
     expect(nombres(zone(wrapper, 'Alertes au dernier contrôle'))).toContain('310')
