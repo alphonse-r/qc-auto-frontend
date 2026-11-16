@@ -13,6 +13,7 @@ import {
   UNREADABLE_REFERENTIAL_FILE_LOT,
   UNREADABLE_REFERENTIAL_LOT,
 } from '@/mocks/transport'
+import { fakeToken } from '@/mocks/session'
 import { createTestApi, TEST_API_BASE_URL } from '../../../tests/support/api'
 
 /** Les cas limites du faux serveur, pour qu'il refuse comme le vrai. */
@@ -305,4 +306,51 @@ describe('le faux serveur, fichier de référentiel illisible', () => {
     expect(column).not.toBeNull()
     expect(file).not.toBe(column)
   })
+})
+
+/**
+ * Les 422 de validation ne recopient pas la valeur reçue (contrat 0.42) : chaque élément
+ * de `detail` ne porte que `loc`, `msg` et `type`. Le corps brut est lu, pour qu'aucun
+ * champ ne passe inaperçu, et une valeur témoin reconnaissable y est cherchée.
+ */
+describe('le faux serveur, 422 de validation sans la valeur reçue', () => {
+  const WITNESS = 'TEMOIN_7319'
+
+  async function rawReply(method: string, path: string, body?: unknown) {
+    const transport = createFakeTransport({ baseUrl: TEST_API_BASE_URL })
+    const response = await transport(`${TEST_API_BASE_URL}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${fakeToken('admin')}`,
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    return { status: response.status, text: await response.text() }
+  }
+
+  const CASES: [string, string, string, unknown?][] = [
+    ['limit', 'GET', `/runs?limit=${WITNESS}`],
+    ['offset', 'GET', `/runs?offset=${WITNESS}`],
+    ['campaign_id', 'GET', `/campaigns/${WITNESS}`],
+    // Seule une valeur qui n'est pas un texte non vide est refusée : une liste qui
+    // contient le témoin.
+    ['dataset_id', 'POST', '/runs/dataset', { dataset_id: [WITNESS] }],
+    ['entry_id', 'POST', '/runs/entry', { dataset_id: 'LOT_DEMO_01', entry_id: `${WITNESS} !` }],
+    // Un nom de lot de plus de 256 caractères, fait du témoin répété.
+    ['dataset', 'GET', `/datasets/${WITNESS.repeat(30)}/runs`],
+  ]
+
+  for (const [field, method, path, body] of CASES) {
+    it(`${field} : loc, msg et type seulement, sans la valeur envoyée`, async () => {
+      const reply = await rawReply(method, path, body)
+      expect(reply.status).toBe(422)
+      const items = (JSON.parse(reply.text) as { detail: Record<string, unknown>[] }).detail
+      expect(items.length).toBeGreaterThan(0)
+      for (const item of items) {
+        expect(Object.keys(item).sort()).toEqual(['loc', 'msg', 'type'])
+      }
+      expect(reply.text).not.toContain(WITNESS)
+    })
+  }
 })
