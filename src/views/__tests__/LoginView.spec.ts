@@ -1,13 +1,19 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 
 import App from '@/App.vue'
 import { useSessionStore } from '@/auth/session'
 import { SESSION_FLOW_KEY, type SessionFlow } from '@/auth/sessionFlow'
 import { TOKEN_STORAGE_KEY } from '@/auth/token'
-import { FAKE_RATE_LIMITED_EMAIL, FAKE_UNREACHABLE_EMAIL } from '@/mocks/session'
+import {
+  FAKE_IDAH_DOWN_EMAIL,
+  FAKE_IDAH_EMAIL,
+  FAKE_RATE_LIMITED_EMAIL,
+  FAKE_UNREACHABLE_EMAIL,
+} from '@/mocks/session'
+import type { FakeReply, FakeRequest } from '@/mocks/transport'
 import { createAppRouter } from '@/router'
 import LoginView from '@/views/LoginView.vue'
 import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
@@ -22,11 +28,35 @@ const ADMIN_EMAIL = 'admin.demo@exemple.test'
  */
 const ALLOWED_SESSION_KEYS = [TOKEN_STORAGE_KEY, 'qc-auto.derniers-lots', 'vue-router:scroll']
 
-async function openLogin(path = '/connexion', options: MountAsOptions = {}) {
+type Wrapper = Awaited<ReturnType<typeof mountAs>>['wrapper']
+
+const ACCOUNT_LABELS = { idah: 'Compte IDAH', 'qc-auto': "Compte de l'équipe QC-auto" } as const
+
+/** Coche un type de compte, par le texte de son libellé. */
+async function chooseAccount(wrapper: Wrapper, account: keyof typeof ACCOUNT_LABELS) {
+  const label = wrapper
+    .findAll('fieldset label')
+    .find((candidate) => candidate.text().startsWith(ACCOUNT_LABELS[account]))!
+  await label.find('input').setValue(true)
+}
+
+/**
+ * L'écran de connexion, avec un type de compte déjà coché (le compte QC-auto par défaut,
+ * comme avant l'étape 3), ou aucun (`null`).
+ */
+async function openLogin(
+  path = '/connexion',
+  options: MountAsOptions = {},
+  account: keyof typeof ACCOUNT_LABELS | null = 'qc-auto',
+) {
   const mounted = await mountAs(null, App, path, options)
   const { wrapper } = mounted
-  const [email, password] = wrapper.findAll('input')
-  return { ...mounted, email: email!, password: password! }
+  if (account) {
+    await chooseAccount(wrapper, account)
+  }
+  const email = wrapper.find('input[type="email"]')
+  const password = wrapper.find('input[type="password"]')
+  return { ...mounted, email, password }
 }
 
 async function submit(wrapper: Awaited<ReturnType<typeof openLogin>>['wrapper']) {
@@ -34,16 +64,28 @@ async function submit(wrapper: Awaited<ReturnType<typeof openLogin>>['wrapper'])
   await flushPromises()
 }
 
-describe("E1 Connexion, avant l'étape 3 (compte QC-auto seulement)", () => {
-  it('affiche le formulaire de la maquette, sans choix du type de compte', async () => {
-    const { wrapper, email, password } = await openLogin()
+describe("E1 Connexion, avec le compte de l'équipe QC-auto", () => {
+  it('affiche le formulaire de la maquette, avec le choix du compte et rien de coché', async () => {
+    const { wrapper, email, password } = await openLogin('/connexion', {}, null)
     expect(wrapper.find('main h1').text()).toBe('Connexion')
-    expect(wrapper.find('input[type="radio"]').exists()).toBe(false)
+    // Le choix du type de compte, IDAH d'abord, sans rien de coché (maquette, D3).
+    expect(wrapper.find('fieldset legend').text()).toBe('Votre compte')
+    expect(wrapper.findAll('fieldset label').map((label) => label.text())).toEqual([
+      'Compte IDAH (annotateurs, project managers)',
+      "Compte de l'équipe QC-auto",
+    ])
+    expect(
+      wrapper
+        .findAll('input[type="radio"]')
+        .some((radio) => (radio.element as HTMLInputElement).checked),
+    ).toBe(false)
     expect(email.attributes('type')).toBe('email')
     expect(email.attributes('autocomplete')).toBe('username')
     expect(password.attributes('type')).toBe('password')
     expect(password.attributes('autocomplete')).toBe('current-password')
     expect(wrapper.text()).toContain("La session se termine quand vous fermez l'onglet.")
+    // L'aide du compte QC-auto apparaît une fois ce compte choisi.
+    await chooseAccount(wrapper, 'qc-auto')
     expect(wrapper.text()).toContain(
       "Mot de passe oublié ou compte à créer : contactez l'administrateur de QC-auto.",
     )
@@ -129,9 +171,9 @@ describe("E1 Connexion, avant l'étape 3 (compte QC-auto seulement)", () => {
       attachTo: document.body,
       global: { plugins: [pinia, router], provide: { [SESSION_FLOW_KEY as symbol]: broken } },
     })
-    const [email, password] = wrapper.findAll('input')
-    await email!.setValue(ADMIN_EMAIL)
-    await password!.setValue('un mot de passe')
+    await chooseAccount(wrapper, 'qc-auto')
+    await wrapper.find('input[type="email"]').setValue(ADMIN_EMAIL)
+    await wrapper.find('input[type="password"]').setValue('un mot de passe')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
     expect(wrapper.find('[role="alert"]').text()).toBe('Réponse inattendue du serveur.')
@@ -240,5 +282,200 @@ describe("E1 Connexion, avant l'étape 3 (compte QC-auto seulement)", () => {
     for (const key of keys) {
       expect(sessionStorage.getItem(key!)).not.toContain('@')
     }
+  })
+})
+
+describe('E1 Connexion, le choix du compte', () => {
+  it("exige un choix, sans appel à l'API, avec le focus sur la première option", async () => {
+    let calls = 0
+    const count = (): FakeReply => {
+      calls += 1
+      return { status: 401 }
+    }
+    const { wrapper, email, password } = await openLogin(
+      '/connexion',
+      { fake: { overrides: { 'POST /auth/login': count, 'POST /auth/idah/login': count } } },
+      null,
+    )
+    await email.setValue(ADMIN_EMAIL)
+    await password.setValue('un mot de passe')
+    await submit(wrapper)
+    const group = wrapper.find('fieldset')
+    expect(group.find('.field-error').text()).toBe('Choisissez votre type de compte.')
+    expect(group.attributes('aria-describedby')).toBe(group.find('.field-error').attributes('id'))
+    expect(document.activeElement).toBe(wrapper.find('input[type="radio"]').element)
+    expect(calls).toBe(0)
+  })
+
+  it('dit toutes les erreurs de saisie, et met le focus sur la première : le choix du compte', async () => {
+    const { wrapper } = await openLogin('/connexion', {}, null)
+    await submit(wrapper)
+    expect(wrapper.text()).toContain('Choisissez votre type de compte.')
+    expect(wrapper.text()).toContain('Indiquez votre e-mail.')
+    expect(wrapper.text()).toContain('Indiquez votre mot de passe.')
+    expect(document.activeElement).toBe(wrapper.find('input[type="radio"]').element)
+  })
+
+  it('montre les aides propres à chaque compte, une fois le choix fait', async () => {
+    const { wrapper } = await openLogin('/connexion', {}, null)
+    const IDAH_EMAIL_HELP = 'Les mêmes e-mail et mot de passe que dans IDAH.'
+    const IDAH_PASSWORD_HELP = 'Mot de passe oublié : changez-le dans IDAH.'
+    const QC_AUTO_HELP =
+      "Mot de passe oublié ou compte à créer : contactez l'administrateur de QC-auto."
+    for (const text of [IDAH_EMAIL_HELP, IDAH_PASSWORD_HELP, QC_AUTO_HELP]) {
+      expect(wrapper.text()).not.toContain(text)
+    }
+    await chooseAccount(wrapper, 'idah')
+    expect(wrapper.find('.field .help').text()).toBe(IDAH_EMAIL_HELP)
+    expect(wrapper.text()).toContain(IDAH_PASSWORD_HELP)
+    expect(wrapper.text()).not.toContain(QC_AUTO_HELP)
+    await chooseAccount(wrapper, 'qc-auto')
+    expect(wrapper.text()).not.toContain(IDAH_EMAIL_HELP)
+    expect(wrapper.text()).not.toContain(IDAH_PASSWORD_HELP)
+    expect(wrapper.text()).toContain(QC_AUTO_HELP)
+  })
+
+  it("le refus du profil (403) ne reçoit la phrase d'IDAH que sur le chemin IDAH", async () => {
+    const { wrapper, email, password } = await openLogin('/connexion', {
+      fake: { overrides: { 'GET /auth/me': { status: 403 } } },
+    })
+    await email.setValue(ADMIN_EMAIL)
+    await password.setValue('un mot de passe')
+    await submit(wrapper)
+    expect(wrapper.find('[role="alert"]').text()).toBe('Accès refusé.')
+    expect(wrapper.text()).not.toContain('Votre compte IDAH est reconnu')
+  })
+})
+
+describe('E1 Connexion, avec un compte IDAH', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const IDAH_NOT_OPEN = 'Votre compte IDAH est reconnu, mais QC-auto ne vous est pas encore ouvert.'
+  const IDAH_UNAVAILABLE = 'La connexion par IDAH est indisponible pour le moment.'
+
+  it('connexion réussie, mais pas encore ouverte (403 du profil) : la phrase, rien de gardé', async () => {
+    const { wrapper, router, email, password } = await openLogin('/connexion', {}, 'idah')
+    await email.setValue(FAKE_IDAH_EMAIL)
+    await password.setValue('un mot de passe')
+    await submit(wrapper)
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.text()).toBe(IDAH_NOT_OPEN)
+    expect(alert.find('button').exists()).toBe(false)
+    expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull()
+    expect(useSessionStore().me).toBeNull()
+    expect((password.element as HTMLInputElement).value).toBe('')
+    expect((email.element as HTMLInputElement).value).toBe(FAKE_IDAH_EMAIL)
+    expect(router.currentRoute.value.name).toBe('login')
+  })
+
+  it("envoie l'e-mail tel que saisi, casse comprise, sans ses espaces autour", async () => {
+    const received: unknown[] = []
+    const { wrapper, email, password } = await openLogin(
+      '/connexion',
+      {
+        fake: {
+          overrides: {
+            'POST /auth/idah/login': (request: FakeRequest) => {
+              received.push(request.json)
+              return { status: 401, body: { detail: 'E-mail ou mot de passe incorrect' } }
+            },
+          },
+        },
+      },
+      'idah',
+    )
+    await email.setValue('  Lea.Martin@Exemple.test  ')
+    await password.setValue('un mot de passe')
+    await submit(wrapper)
+    expect(received).toEqual([{ email: 'Lea.Martin@Exemple.test', password: 'un mot de passe' }])
+  })
+
+  it('refuse des identifiants faux avec le message unique, vide le mot de passe et y met le focus', async () => {
+    const { wrapper, email, password } = await openLogin('/connexion', {}, 'idah')
+    await email.setValue('inconnu@exemple.test')
+    await password.setValue('faux')
+    await submit(wrapper)
+    expect(wrapper.find('[role="alert"]').text()).toBe('E-mail ou mot de passe incorrect')
+    expect((password.element as HTMLInputElement).value).toBe('')
+    expect(document.activeElement).toBe(password.element)
+    expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull()
+  })
+
+  for (const status of [502, 503]) {
+    it(`IDAH indisponible (${status}) : une phrase, sans « Réessayer », la saisie gardée`, async () => {
+      const { wrapper, email, password } = await openLogin(
+        '/connexion',
+        {
+          fake: {
+            overrides: {
+              'POST /auth/idah/login': { status, body: { detail: 'Détail du serveur' } },
+            },
+          },
+        },
+        'idah',
+      )
+      await email.setValue(FAKE_IDAH_EMAIL)
+      await password.setValue('un mot de passe')
+      await submit(wrapper)
+      const alert = wrapper.find('[role="alert"]')
+      expect(alert.text()).toBe(IDAH_UNAVAILABLE)
+      expect(alert.find('button').exists()).toBe(false)
+      expect((password.element as HTMLInputElement).value).toBe('un mot de passe')
+      expect((email.element as HTMLInputElement).value).toBe(FAKE_IDAH_EMAIL)
+      expect(wrapper.find('form button').attributes('aria-disabled')).toBeUndefined()
+    })
+  }
+
+  it("joue la panne d'IDAH avec l'e-mail réservé des données fictives", async () => {
+    const { wrapper, email, password } = await openLogin('/connexion', {}, 'idah')
+    await email.setValue(FAKE_IDAH_DOWN_EMAIL)
+    await password.setValue('un mot de passe')
+    await submit(wrapper)
+    expect(wrapper.find('[role="alert"]').text()).toBe(IDAH_UNAVAILABLE)
+  })
+
+  it("traite son propre délai dépassé (30 s) comme une panne d'IDAH", async () => {
+    vi.useFakeTimers()
+    const { wrapper, email, password } = await openLogin(
+      '/connexion',
+      { fake: { delayMs: 40_000 } },
+      'idah',
+    )
+    await email.setValue(FAKE_IDAH_EMAIL)
+    await password.setValue('un mot de passe')
+    await wrapper.find('form').trigger('submit')
+    await vi.advanceTimersByTimeAsync(30_000)
+    await flushPromises()
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.text()).toBe(IDAH_UNAVAILABLE)
+    expect(alert.find('button').exists()).toBe(false)
+    expect((password.element as HTMLInputElement).value).toBe('un mot de passe')
+  })
+
+  it('après trop de tentatives (429), garde le message fixe', async () => {
+    const { wrapper, email, password } = await openLogin(
+      '/connexion',
+      { fake: { overrides: { 'POST /auth/idah/login': { status: 429 } } } },
+      'idah',
+    )
+    await email.setValue(FAKE_IDAH_EMAIL)
+    await password.setValue('un mot de passe')
+    await submit(wrapper)
+    expect(wrapper.find('[role="alert"]').text()).toBe(
+      'Trop de tentatives. Réessayez dans un instant.',
+    )
+  })
+
+  it('une demande refusée par la validation (422) garde le message de saisie', async () => {
+    const { wrapper, email, password } = await openLogin('/connexion', {}, 'idah')
+    // Un espace au milieu de l'e-mail : refusé par la validation du serveur.
+    await email.setValue('lea martin@exemple.test')
+    await password.setValue('un mot de passe')
+    await submit(wrapper)
+    expect(wrapper.find('[role="alert"]').text()).toBe(
+      "La demande a été refusée : un paramètre n'est pas valide.",
+    )
   })
 })

@@ -339,6 +339,15 @@ describe('le faux serveur, 422 de validation sans la valeur reçue', () => {
     ['entry_id', 'POST', '/runs/entry', { dataset_id: 'LOT_DEMO_01', entry_id: `${WITNESS} !` }],
     // Un nom de lot de plus de 256 caractères, fait du témoin répété.
     ['dataset', 'GET', `/datasets/${WITNESS.repeat(30)}/runs`],
+    // Les deux routes de connexion (remarque d'architect, tâche 5) : un e-mail qui n'est pas
+    // un texte, puis un e-mail qui contient un espace.
+    ['email (connexion QC-auto)', 'POST', '/auth/login', { email: [WITNESS], password: 'x' }],
+    [
+      'email (connexion IDAH)',
+      'POST',
+      '/auth/idah/login',
+      { email: `${WITNESS} @exemple.test`, password: 'x' },
+    ],
   ]
 
   for (const [field, method, path, body] of CASES) {

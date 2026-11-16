@@ -13,6 +13,9 @@
  * - le mot de passe du compte fictif est lu dans un fichier, jamais affiché, jamais
  *   recopié dans un message d'échec ;
  * - POST /runs/dataset et POST /runs/entry ne sont jamais appelées : elles lisent IDAH ;
+ * - POST /auth/idah/login n'est appelée qu'avec un mot de passe vide : la validation
+ *   répond 422 avant d'exécuter la route. Aucun identifiant n'est relayé à IDAH, même si
+ *   le serveur qui écoute sur ce port en avait un configuré (règle 4, revue d'architect) ;
  * - les contrôles lancés ne portent que sur le lot fictif, dans la base du frontend.
  */
 import { readFileSync } from 'node:fs'
@@ -24,7 +27,8 @@ import { ApiClient } from '@/api/client'
 import { createApi, type Api } from '@/api/endpoints'
 import { isApiError } from '@/api/errors'
 import { countThresholds } from '@/mocks/fixtures/campaigns'
-import { FAKE_ADMIN_EMAIL } from '@/mocks/session'
+import { FAKE_ADMIN_EMAIL, FAKE_IDAH_EMAIL } from '@/mocks/session'
+import { createFakeTransport } from '@/mocks/transport'
 import { createTestApi } from '../support/api'
 import { compareShape, withoutKnownGaps } from '../support/shape'
 
@@ -229,6 +233,31 @@ describe("les refus de l'API locale", () => {
     // le faux serveur.
     expect((await kindOf(real.getCampaign(-1))).kind).toBe('notFound')
     expect(await kindOf(real.getCampaign(1.5))).toEqual({ kind: 'invalid', detail: null })
+  })
+
+  it('POST /auth/idah/login existe : 422 de validation sans mot de passe, de la forme du faux', async () => {
+    // Mot de passe vide : refusé à la validation, avant la route. IDAH n'est jamais appelé.
+    const request = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: FAKE_IDAH_EMAIL, password: '' }),
+      redirect: 'error',
+      credentials: 'omit',
+    } satisfies RequestInit
+    const realReply = await fetch(`${API_URL}/auth/idah/login`, request)
+    const fakeReply = await createFakeTransport({ baseUrl: API_URL })(
+      `${API_URL}/auth/idah/login`,
+      request,
+    )
+    expect(realReply.status).toBe(422)
+    expect(fakeReply.status).toBe(422)
+    expectSameShape('auth/idah/login (422)', await realReply.json(), await fakeReply.json())
+    // Et le client des écrans en fait un refus de saisie, sans lire la liste.
+    const anonymous = createApi(clientWith(() => null))
+    expect(await kindOf(anonymous.idahLogin(FAKE_IDAH_EMAIL, ''))).toEqual({
+      kind: 'invalid',
+      detail: null,
+    })
   })
 
   it("422 pour un filtre mal formé, sans jamais lire la liste d'erreurs (input)", async () => {

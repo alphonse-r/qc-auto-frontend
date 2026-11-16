@@ -88,7 +88,9 @@ describe('la connexion', () => {
         'GET /auth/me': { status: 503, body: { detail: 'Base de données indisponible' } },
       },
     })
-    await expect(flow.login('admin.demo@exemple.test', 'x', undefined)).rejects.toMatchObject({
+    await expect(
+      flow.login('admin.demo@exemple.test', 'x', undefined, 'qc-auto'),
+    ).rejects.toMatchObject({
       kind: 'unavailable',
     })
     expect(readToken()).toBeNull()
@@ -113,7 +115,7 @@ describe('la connexion, suite', () => {
         },
       },
     })
-    await flow.login('admin.demo@exemple.test', 'x', undefined)
+    await flow.login('admin.demo@exemple.test', 'x', undefined, 'qc-auto')
     expect(session.access).toBeNull()
     expect(router.currentRoute.value.name).toBe('lots')
   })
