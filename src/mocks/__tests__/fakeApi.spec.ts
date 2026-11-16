@@ -348,4 +348,30 @@ describe('le faux serveur, e-mail de la connexion par IDAH (contrat 0.48)', () =
     const email = `${String.fromCodePoint(0x1d400).repeat(200)}@exemple.test`
     await expect(api.idahLogin(email, 'x')).rejects.toMatchObject({ kind: 'unauthenticated' })
   })
+
+  // Les bornes elles-mêmes, 3 et 254 points de code (validation de qa : un mutant qui les
+  // déplaçait d'un cran survivait). Un e-mail dans les bornes, inconnu, reçoit 401.
+  const DOMAINE = '@exemple.test'
+  const LETTRE_DE_4_OCTETS = String.fromCodePoint(0x1d400)
+  for (const [nom, email, attendu] of [
+    ['3 points de code', 'a@b', 'unauthenticated'],
+    ['2 points de code', '@b', 'invalid'],
+    ['254 points de code', `${'a'.repeat(254 - DOMAINE.length)}${DOMAINE}`, 'unauthenticated'],
+    ['255 points de code', `${'a'.repeat(255 - DOMAINE.length)}${DOMAINE}`, 'invalid'],
+    [
+      '254 points de code, lettres de 4 octets',
+      `${LETTRE_DE_4_OCTETS.repeat(254 - DOMAINE.length)}${DOMAINE}`,
+      'unauthenticated',
+    ],
+    [
+      '255 points de code, lettres de 4 octets',
+      `${LETTRE_DE_4_OCTETS.repeat(255 - DOMAINE.length)}${DOMAINE}`,
+      'invalid',
+    ],
+  ] as const) {
+    it(`un e-mail de ${nom} reçoit ${attendu === 'invalid' ? '422' : '401'}`, async () => {
+      const { api } = createTestApi(null)
+      await expect(api.idahLogin(email, 'x')).rejects.toMatchObject({ kind: attendu })
+    })
+  }
 })
