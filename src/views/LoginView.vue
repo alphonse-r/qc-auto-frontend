@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 
 import { toApiError } from '@/api/errors'
 import { useSessionStore } from '@/auth/session'
-import { type AccountKind, IdahSessionNotOpenError, useSessionFlow } from '@/auth/sessionFlow'
+import { type AccountKind, useSessionFlow } from '@/auth/sessionFlow'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
 
@@ -25,10 +25,10 @@ const ACCOUNT_CHOICES: { value: AccountKind; label: string; hint?: string }[] = 
   { value: 'qc-auto', label: "Compte de l'équipe QC-auto" },
 ]
 
-/** La connexion par IDAH a réussi, mais QC-auto n'ouvre pas encore ces sessions (0.46). */
-const IDAH_NOT_OPEN = 'Votre compte IDAH est reconnu, mais QC-auto ne vous est pas encore ouvert.'
-
-/** IDAH ne répond pas, n'est pas configuré, ou le délai est dépassé (contrat 0.46). */
+/**
+ * IDAH ne répond pas, n'est pas configuré, ou le délai est dépassé (contrat 0.46), que ce
+ * soit à la connexion ou au calcul du profil par GET /auth/me (ligne E du backend).
+ */
 const IDAH_UNAVAILABLE = 'La connexion par IDAH est indisponible pour le moment.'
 
 const route = useRoute()
@@ -91,12 +91,6 @@ async function submit(): Promise<void> {
     await flow.login(email.value.trim(), password.value, route.query.retour, chosen)
     password.value = ''
   } catch (caught) {
-    if (caught instanceof IdahSessionNotOpenError) {
-      // Le jeton est déjà effacé : rien n'est gardé, rien n'est relancé.
-      failure.value = { message: IDAH_NOT_OPEN, retryable: false }
-      password.value = ''
-      return
-    }
     const error = toApiError(caught)
     if (error.kind === 'unauthenticated') {
       failure.value = {
@@ -107,6 +101,13 @@ async function submit(): Promise<void> {
       busy.value = false
       await nextTick()
       passwordField.value?.focus()
+      return
+    }
+    // Le profil refusé (403) après une connexion réussie : le jeton est déjà effacé, et le
+    // mot de passe ne reste pas non plus, pour les deux comptes (revue d'architect).
+    if (error.kind === 'forbidden') {
+      failure.value = { message: error.message, retryable: false }
+      password.value = ''
       return
     }
     // IDAH en panne ou non configuré, ou délai dépassé : une seule phrase, sans
