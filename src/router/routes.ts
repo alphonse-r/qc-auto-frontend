@@ -5,6 +5,7 @@ import { useSessionStore } from '@/auth/session'
 import CampaignsView from '@/views/CampaignsView.vue'
 import CampaignStatsView from '@/views/CampaignStatsView.vue'
 import CampaignView from '@/views/CampaignView.vue'
+import GlobalStatsView from '@/views/GlobalStatsView.vue'
 import LaunchRunView from '@/views/LaunchRunView.vue'
 import LoginView from '@/views/LoginView.vue'
 import LotHistoryView from '@/views/LotHistoryView.vue'
@@ -93,6 +94,14 @@ export const routes: RouteRecordRaw[] = [
     name: 'campaign-stats',
     component: CampaignStatsView,
     meta: { title: 'Statistiques de la campagne', access: ['admin'], section: 'campaigns' },
+  },
+  {
+    // Les statistiques de l'ensemble, admin seulement (contrat 0.56) : ce que GET /stats
+    // rendra au project manager s'instruit avec la ligne R du backend.
+    path: '/statistiques',
+    name: 'stats',
+    component: GlobalStatsView,
+    meta: { title: 'Statistiques', access: ['admin'], section: 'stats' },
   },
   {
     // Repli seulement : un écran refusé affiche « Accès refusé » à sa propre adresse.

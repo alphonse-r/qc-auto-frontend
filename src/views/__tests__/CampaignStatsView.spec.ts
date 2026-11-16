@@ -501,18 +501,15 @@ describe("Statistiques d'une campagne : l'activité, la photo, les répartitions
   // `last_run_at` est vide quand aucun contrôle n'a commencé avant la fin du jour choisi :
   // pour une période passée, la campagne peut en avoir eu depuis. En `it.fails` jusqu'au
   // nouveau texte.
-  it.fails(
-    'une campagne sans contrôle : les compteurs à zéro, et « Aucun contrôle pour cette campagne à cette date. »',
-    async () => {
-      const { wrapper } = await ouvrir(CAMPAGNE_9 + PERIODE)
-      expect(wrapper.find('main').text()).toContain(
-        'Aucun contrôle pour cette campagne à cette date.',
-      )
-      // Le plan, section 2 : les compteurs restent, à zéro, avec la phrase.
-      expect(nombres(zone(wrapper, 'Activité du '))).toContain('0')
-      expect(nombres(zone(wrapper, 'Alertes au dernier contrôle'))).toContain('0')
-    },
-  )
+  it('une campagne sans contrôle : les compteurs à zéro, et « Aucun contrôle pour cette campagne à cette date. »', async () => {
+    const { wrapper } = await ouvrir(CAMPAGNE_9 + PERIODE)
+    expect(wrapper.find('main').text()).toContain(
+      'Aucun contrôle pour cette campagne à cette date.',
+    )
+    // Le plan, section 2 : les compteurs restent, à zéro, avec la phrase.
+    expect(nombres(zone(wrapper, 'Activité du '))).toContain('0')
+    expect(nombres(zone(wrapper, 'Alertes au dernier contrôle'))).toContain('0')
+  })
 
   it('sans alerte, le tableau par annotateur n’est pas demandé', async () => {
     const { demandes } = await ouvrir(CAMPAGNE_9 + PERIODE)
@@ -1026,24 +1023,21 @@ describe("Statistiques d'une campagne : les suites de la revue d'architect", () 
 
   // Le défaut trouvé par architect : les refus du formulaire ne s'effacent pas quand la
   // période de l'adresse change. Sa sonde attendait 20 ms après `router.back()`.
-  it.fails(
-    'après « Précédent », la période par défaut revient, avec ses chiffres et sans le refus',
-    async () => {
-      const { wrapper, router } = await ouvrir(CAMPAGNE_3, TROIS_PAGES)
-      await pageSuivante(wrapper)
-      await choisir(wrapper, '2026-09-01', '2026-09-30')
-      await choisir(wrapper, '2026-11-20', '2026-11-10')
-      expect(wrapper.find('main').text()).toContain(MESSAGES.ordre)
-      router.back()
-      await new Promise((resolve) => setTimeout(resolve, 20))
-      await flushPromises()
-      expect(router.currentRoute.value.query).toEqual({})
-      for (const message of Object.values(MESSAGES)) {
-        expect(wrapper.find('main').text()).not.toContain(message)
-      }
-      expect(nombres(zone(wrapper, 'Alertes au dernier contrôle'))).toContain('310')
-    },
-  )
+  it('après « Précédent », la période par défaut revient, avec ses chiffres et sans le refus', async () => {
+    const { wrapper, router } = await ouvrir(CAMPAGNE_3, TROIS_PAGES)
+    await pageSuivante(wrapper)
+    await choisir(wrapper, '2026-09-01', '2026-09-30')
+    await choisir(wrapper, '2026-11-20', '2026-11-10')
+    expect(wrapper.find('main').text()).toContain(MESSAGES.ordre)
+    router.back()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({})
+    for (const message of Object.values(MESSAGES)) {
+      expect(wrapper.find('main').text()).not.toContain(message)
+    }
+    expect(nombres(zone(wrapper, 'Alertes au dernier contrôle'))).toContain('310')
+  })
 
   it('« 1 lot » au singulier, « 2 lots » au pluriel', async () => {
     const base = stats3().body as CampaignStats

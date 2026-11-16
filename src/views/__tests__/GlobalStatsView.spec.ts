@@ -109,7 +109,7 @@ function nomDe(ligne: CampaignStatsRow): string {
 // --------------------------------------------------------------------------
 
 describe("Statistiques de l'ensemble : l'écran et son accès", () => {
-  it.fails("l'admin y entre par « Statistiques » dans son menu", async () => {
+  it("l'admin y entre par « Statistiques » dans son menu", async () => {
     const { wrapper, router } = await ouvrir('/lots')
     const lien = wrapper
       .findAll('nav[aria-label="Navigation principale"] a')
@@ -122,7 +122,7 @@ describe("Statistiques de l'ensemble : l'écran et son accès", () => {
   })
 
   for (const acces of ['projectManager', 'operator'] as const) {
-    it.fails(`${acces} : ni l'entrée du menu ni l'écran, et aucune demande`, async () => {
+    it(`${acces} : ni l'entrée du menu ni l'écran, et aucune demande`, async () => {
       const { wrapper, router, demandes } = await ouvrir(ENSEMBLE + PERIODE, {}, acces)
       expect(wrapper.find('main h1').text()).toBe('Accès refusé')
       expect(router.currentRoute.value.fullPath).toBe(ENSEMBLE + PERIODE)
@@ -132,17 +132,14 @@ describe("Statistiques de l'ensemble : l'écran et son accès", () => {
     })
   }
 
-  it.fails(
-    'ne demande que GET /stats, avec la période de l’adresse et une page de 50',
-    async () => {
-      const avec = await ouvrir(ENSEMBLE + PERIODE)
-      expect(avec.demandes).toEqual([
-        { route: STATS, query: { from: '2026-10-18', to: '2026-11-16', limit: '50', offset: '0' } },
-      ])
-      const sans = await ouvrir(ENSEMBLE)
-      expect(sans.demandes).toEqual([{ route: STATS, query: { limit: '50', offset: '0' } }])
-    },
-  )
+  it('ne demande que GET /stats, avec la période de l’adresse et une page de 50', async () => {
+    const avec = await ouvrir(ENSEMBLE + PERIODE)
+    expect(avec.demandes).toEqual([
+      { route: STATS, query: { from: '2026-10-18', to: '2026-11-16', limit: '50', offset: '0' } },
+    ])
+    const sans = await ouvrir(ENSEMBLE)
+    expect(sans.demandes).toEqual([{ route: STATS, query: { limit: '50', offset: '0' } }])
+  })
 })
 
 // --------------------------------------------------------------------------
@@ -150,30 +147,27 @@ describe("Statistiques de l'ensemble : l'écran et son accès", () => {
 // --------------------------------------------------------------------------
 
 describe("Statistiques de l'ensemble : l'activité, la photo, les répartitions", () => {
-  it.fails(
-    "sépare l'activité de la période et la photo, avec les chiffres d'ensemble",
-    async () => {
-      const { wrapper } = await ouvrir(ENSEMBLE + PERIODE)
-      const { activity, open_alerts } = globalStats()
-      const activite = zone(wrapper, 'Activité du ')
-      const photo = zone(wrapper, 'Alertes au dernier contrôle de chaque vidéo, au ')
-      expect(activite.element.contains(photo.element)).toBe(false)
-      expect(photo.element.contains(activite.element)).toBe(false)
-      for (const n of [activity.runs, activity.entries]) {
-        expect(nombres(activite)).toContain(String(n))
-      }
-      for (const n of [open_alerts.total, open_alerts.covered_entries]) {
-        expect(nombres(photo)).toContain(String(n))
-      }
-      expect(photo.text()).toContain(PHRASE_PHOTO)
-      // Deux derniers contrôles avec une règle en échec, dans la « Campagne mal remplie ».
-      expect(photo.text()).toContain(
-        "⚠ 2 des derniers contrôles ont eu au moins une règle en échec : cette règle n'y a rien signalé, et les chiffres sont incomplets.",
-      )
-    },
-  )
+  it("sépare l'activité de la période et la photo, avec les chiffres d'ensemble", async () => {
+    const { wrapper } = await ouvrir(ENSEMBLE + PERIODE)
+    const { activity, open_alerts } = globalStats()
+    const activite = zone(wrapper, 'Activité du ')
+    const photo = zone(wrapper, 'Alertes au dernier contrôle de chaque vidéo, au ')
+    expect(activite.element.contains(photo.element)).toBe(false)
+    expect(photo.element.contains(activite.element)).toBe(false)
+    for (const n of [activity.runs, activity.entries]) {
+      expect(nombres(activite)).toContain(String(n))
+    }
+    for (const n of [open_alerts.total, open_alerts.covered_entries]) {
+      expect(nombres(photo)).toContain(String(n))
+    }
+    expect(photo.text()).toContain(PHRASE_PHOTO)
+    // Deux derniers contrôles avec une règle en échec, dans la « Campagne mal remplie ».
+    expect(photo.text()).toContain(
+      "⚠ 2 des derniers contrôles ont eu au moins une règle en échec : cette règle n'y a rien signalé, et les chiffres sont incomplets.",
+    )
+  })
 
-  it.fails('montre les trois répartitions de l’ensemble, dans l’ordre du serveur', async () => {
+  it('montre les trois répartitions de l’ensemble, dans l’ordre du serveur', async () => {
     const { wrapper } = await ouvrir(ENSEMBLE + PERIODE)
     const { open_alerts } = globalStats()
     const regles = lignes(zone(wrapper, 'Alertes par règle'))
@@ -190,7 +184,7 @@ describe("Statistiques de l'ensemble : l'activité, la photo, les répartitions"
     )
   })
 
-  it.fails('montre les chiffres du serveur, sans en recalculer aucun', async () => {
+  it('montre les chiffres du serveur, sans en recalculer aucun', async () => {
     // Un ensemble que ses lignes contredisent : l'écran montre ce que dit le serveur.
     const base = corps().body
     const { wrapper } = await ouvrir(ENSEMBLE + PERIODE, {
@@ -211,91 +205,80 @@ describe("Statistiques de l'ensemble : l'activité, la photo, les répartitions"
 // --------------------------------------------------------------------------
 
 describe("Statistiques de l'ensemble : le tableau par campagne", () => {
-  it.fails(
-    "une ligne par campagne, dans l'ordre du serveur, avec ses chiffres et sa règle principale",
-    async () => {
-      const { wrapper } = await ouvrir(ENSEMBLE + PERIODE)
-      const attendues = globalStats().campaigns
-      const tableau = zone(wrapper, 'Alertes par campagne')
-      const rangees = lignes(tableau)
-      expect(rangees.map(premiere)).toEqual(attendues.map(nomDe))
-      attendues.forEach((attendue, i) => {
-        const rangee = rangees[i]!
-        for (const n of [
-          attendue.runs,
-          attendue.entries,
-          attendue.open_alerts,
-          attendue.covered_entries,
-        ]) {
-          expect(nombres(rangee), nomDe(attendue)).toContain(String(n))
-        }
-        expect(rangee.text(), nomDe(attendue)).toContain(attendue.top_rule?.code ?? 'aucune')
-      })
-      // La colonne s'appelle « Vidéos au dernier contrôle » (précision d'architect, 0.56).
-      expect(tableau.find('thead').text()).toContain('Vidéos au dernier contrôle')
-      expect(tableau.find('thead').text()).not.toMatch(/avec alertes/i)
-    },
-  )
+  it("une ligne par campagne, dans l'ordre du serveur, avec ses chiffres et sa règle principale", async () => {
+    const { wrapper } = await ouvrir(ENSEMBLE + PERIODE)
+    const attendues = globalStats().campaigns
+    const tableau = zone(wrapper, 'Alertes par campagne')
+    const rangees = lignes(tableau)
+    expect(rangees.map(premiere)).toEqual(attendues.map(nomDe))
+    attendues.forEach((attendue, i) => {
+      const rangee = rangees[i]!
+      for (const n of [
+        attendue.runs,
+        attendue.entries,
+        attendue.open_alerts,
+        attendue.covered_entries,
+      ]) {
+        expect(nombres(rangee), nomDe(attendue)).toContain(String(n))
+      }
+      expect(rangee.text(), nomDe(attendue)).toContain(attendue.top_rule?.code ?? 'aucune')
+    })
+    // La colonne s'appelle « Vidéos au dernier contrôle » (précision d'architect, 0.56).
+    expect(tableau.find('thead').text()).toContain('Vidéos au dernier contrôle')
+    expect(tableau.find('thead').text()).not.toMatch(/avec alertes/i)
+  })
 
-  it.fails(
-    "le nom d'une campagne mène à son écran ; la ligne sans campagne n'a pas de lien",
-    async () => {
-      const { wrapper, router } = await ouvrir(ENSEMBLE + PERIODE)
-      const rangees = lignes(zone(wrapper, 'Alertes par campagne'))
-      const attendues = globalStats().campaigns
-      // L'adresse de chaque lien, sans sa requête ; null : la ligne n'a pas de lien.
-      const liens = rangees.map((rangee) => {
-        const lien = rangee.find('th a, td a')
-        return lien.exists() ? (lien.attributes('href') ?? '').split('?')[0] : null
-      })
-      expect(liens).toEqual(
-        attendues.map((attendue) =>
-          attendue.campaign ? `/campagnes/${attendue.campaign.id}/statistiques` : null,
-        ),
-      )
-      await rangees[0]!.find('th a, td a').trigger('click')
-      await flushPromises()
-      expect(router.currentRoute.value.path).toBe('/campagnes/3/statistiques')
-    },
-  )
+  it("le nom d'une campagne mène à son écran ; la ligne sans campagne n'a pas de lien", async () => {
+    const { wrapper, router } = await ouvrir(ENSEMBLE + PERIODE)
+    const rangees = lignes(zone(wrapper, 'Alertes par campagne'))
+    const attendues = globalStats().campaigns
+    // L'adresse de chaque lien, sans sa requête ; null : la ligne n'a pas de lien.
+    const liens = rangees.map((rangee) => {
+      const lien = rangee.find('th a, td a')
+      return lien.exists() ? (lien.attributes('href') ?? '').split('?')[0] : null
+    })
+    expect(liens).toEqual(
+      attendues.map((attendue) =>
+        attendue.campaign ? `/campagnes/${attendue.campaign.id}/statistiques` : null,
+      ),
+    )
+    await rangees[0]!.find('th a, td a').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/campagnes/3/statistiques')
+  })
 
-  it.fails(
-    'une autre page du tableau redemande GET /stats à la page suivante, pour la même période',
-    async () => {
-      const base = corps().body
-      const ligne = base.campaigns[0]!
-      const beaucoup = Array.from({ length: 120 }, (_, i) => ({
-        ...ligne,
-        campaign: { id: 1000 + i, name: `Campagne fictive ${String(i).padStart(3, '0')}` },
-      }))
-      const { wrapper, demandes } = await ouvrir(ENSEMBLE + PERIODE, {
-        [STATS]: (request) => {
-          const offset = Number(request.query.get('offset'))
-          return corps(base.period, {
-            total: beaucoup.length,
-            offset,
-            campaigns: beaucoup.slice(offset, offset + 50),
-          })
-        },
-      })
-      const tableau = zone(wrapper, 'Alertes par campagne')
-      expect(lignes(tableau)).toHaveLength(50)
-      await tableau
-        .findAll('button')
-        .find((b) => b.text() === 'Suivant')!
-        .trigger('click')
-      await flushPromises()
-      expect(demandes.at(-1)).toEqual({
-        route: STATS,
-        query: { from: '2026-10-18', to: '2026-11-16', limit: '50', offset: '50' },
-      })
-      expect(premiere(lignes(zone(wrapper, 'Alertes par campagne'))[0]!)).toBe(
-        'Campagne fictive 050',
-      )
-    },
-  )
+  it('une autre page du tableau redemande GET /stats à la page suivante, pour la même période', async () => {
+    const base = corps().body
+    const ligne = base.campaigns[0]!
+    const beaucoup = Array.from({ length: 120 }, (_, i) => ({
+      ...ligne,
+      campaign: { id: 1000 + i, name: `Campagne fictive ${String(i).padStart(3, '0')}` },
+    }))
+    const { wrapper, demandes } = await ouvrir(ENSEMBLE + PERIODE, {
+      [STATS]: (request) => {
+        const offset = Number(request.query.get('offset'))
+        return corps(base.period, {
+          total: beaucoup.length,
+          offset,
+          campaigns: beaucoup.slice(offset, offset + 50),
+        })
+      },
+    })
+    const tableau = zone(wrapper, 'Alertes par campagne')
+    expect(lignes(tableau)).toHaveLength(50)
+    await tableau
+      .findAll('button')
+      .find((b) => b.text() === 'Suivant')!
+      .trigger('click')
+    await flushPromises()
+    expect(demandes.at(-1)).toEqual({
+      route: STATS,
+      query: { from: '2026-10-18', to: '2026-11-16', limit: '50', offset: '50' },
+    })
+    expect(premiere(lignes(zone(wrapper, 'Alertes par campagne'))[0]!)).toBe('Campagne fictive 050')
+  })
 
-  it.fails('affiche comme du texte un nom de campagne et un code de règle piégés', async () => {
+  it('affiche comme du texte un nom de campagne et un code de règle piégés', async () => {
     const base = corps().body
     const { wrapper } = await ouvrir(ENSEMBLE + PERIODE, {
       [STATS]: corps(base.period, {
@@ -322,7 +305,7 @@ describe("Statistiques de l'ensemble : le tableau par campagne", () => {
 // --------------------------------------------------------------------------
 
 describe("Statistiques de l'ensemble : la période", () => {
-  it.fails('refuse avant tout appel une période inversée, et admet 366 jours', async () => {
+  it('refuse avant tout appel une période inversée, et admet 366 jours', async () => {
     const refusee = await ouvrir(`${ENSEMBLE}?du=2026-11-17&au=2026-11-16`)
     expect(refusee.wrapper.find('main').text()).toContain(ORDRE)
     expect(refusee.demandes).toEqual([])
@@ -330,80 +313,68 @@ describe("Statistiques de l'ensemble : la période", () => {
     expect(admise.demandes[0]!.query).toMatchObject({ from: '2025-01-01', to: '2026-01-01' })
   })
 
-  it.fails(
-    "« Afficher » met la période dans l'adresse et redemande l'ensemble à sa première page",
-    async () => {
-      const { wrapper, router, demandes } = await ouvrir(ENSEMBLE + PERIODE)
-      await choisir(wrapper, '2026-09-01', '2026-09-30')
-      expect(router.currentRoute.value.query).toEqual({ du: '2026-09-01', au: '2026-09-30' })
-      expect(demandes.at(-1)).toEqual({
-        route: STATS,
-        query: { from: '2026-09-01', to: '2026-09-30', limit: '50', offset: '0' },
-      })
-    },
-  )
+  it("« Afficher » met la période dans l'adresse et redemande l'ensemble à sa première page", async () => {
+    const { wrapper, router, demandes } = await ouvrir(ENSEMBLE + PERIODE)
+    await choisir(wrapper, '2026-09-01', '2026-09-30')
+    expect(router.currentRoute.value.query).toEqual({ du: '2026-09-01', au: '2026-09-30' })
+    expect(demandes.at(-1)).toEqual({
+      route: STATS,
+      query: { from: '2026-09-01', to: '2026-09-30', limit: '50', offset: '0' },
+    })
+  })
 
-  it.fails(
-    'sous le fuseau Pacific/Pago_Pago, le jour envoyé et affiché reste le jour choisi',
-    async () => {
-      const origine = process.env.TZ
-      process.env.TZ = 'Pacific/Pago_Pago'
+  it('sous le fuseau Pacific/Pago_Pago, le jour envoyé et affiché reste le jour choisi', async () => {
+    const origine = process.env.TZ
+    process.env.TZ = 'Pacific/Pago_Pago'
+    vi.resetModules()
+    try {
+      const { default: AppDecalee } = await import('@/App.vue')
+      const { mountAs: monterDecale } = await import('../../../tests/support/mountAs')
+      const { demandes, fake } = journalDesDemandes([STATS])
+      const { wrapper } = await monterDecale(
+        'admin',
+        AppDecalee,
+        `${ENSEMBLE}?du=2026-01-01&au=2026-01-01`,
+        { fake },
+      )
+      await flushPromises()
+      expect(demandes[0]!.query).toMatchObject({ from: '2026-01-01', to: '2026-01-01' })
+      const titre = wrapper
+        .findAll('main h2, main h3')
+        .find((h) => h.text().startsWith('Activité du '))!
+      expect(titre.text()).toContain('2026')
+      expect(titre.text()).not.toMatch(/2025|déc|\/12\//)
+    } finally {
+      if (origine === undefined) delete process.env.TZ
+      else process.env.TZ = origine
       vi.resetModules()
-      try {
-        const { default: AppDecalee } = await import('@/App.vue')
-        const { mountAs: monterDecale } = await import('../../../tests/support/mountAs')
-        const { demandes, fake } = journalDesDemandes([STATS])
-        const { wrapper } = await monterDecale(
-          'admin',
-          AppDecalee,
-          `${ENSEMBLE}?du=2026-01-01&au=2026-01-01`,
-          { fake },
-        )
-        await flushPromises()
-        expect(demandes[0]!.query).toMatchObject({ from: '2026-01-01', to: '2026-01-01' })
-        const titre = wrapper
-          .findAll('main h2, main h3')
-          .find((h) => h.text().startsWith('Activité du '))!
-        expect(titre.text()).toContain('2026')
-        expect(titre.text()).not.toMatch(/2025|déc|\/12\//)
-      } finally {
-        if (origine === undefined) delete process.env.TZ
-        else process.env.TZ = origine
-        vi.resetModules()
-      }
-    },
-  )
+    }
+  })
 
-  it.fails(
-    "une adresse qui passe d'une période valable à une période refusée ne laisse aucun chiffre et n'envoie rien",
-    async () => {
-      const { wrapper, router, demandes } = await ouvrir(ENSEMBLE + PERIODE)
-      expect(nombres(wrapper.find('main'))).toContain(String(globalStats().open_alerts.total))
-      await aller(router, `${ENSEMBLE}?du=2026-11-17&au=2026-11-16`)
-      expect(wrapper.find('main').text()).toContain(ORDRE)
-      expect(nombres(wrapper.find('main'))).not.toContain(String(globalStats().open_alerts.total))
-      expect(absente(wrapper, 'Alertes par campagne')).toBe(true)
-      expect(demandes).toHaveLength(1)
-    },
-  )
+  it("une adresse qui passe d'une période valable à une période refusée ne laisse aucun chiffre et n'envoie rien", async () => {
+    const { wrapper, router, demandes } = await ouvrir(ENSEMBLE + PERIODE)
+    expect(nombres(wrapper.find('main'))).toContain(String(globalStats().open_alerts.total))
+    await aller(router, `${ENSEMBLE}?du=2026-11-17&au=2026-11-16`)
+    expect(wrapper.find('main').text()).toContain(ORDRE)
+    expect(nombres(wrapper.find('main'))).not.toContain(String(globalStats().open_alerts.total))
+    expect(absente(wrapper, 'Alertes par campagne')).toBe(true)
+    expect(demandes).toHaveLength(1)
+  })
 
-  it.fails(
-    "pendant le chargement d'une autre période, rien de l'ancienne ne s'affiche",
-    async () => {
-      const nouvelle = tenue()
-      const { wrapper, router } = await ouvrir(ENSEMBLE + PERIODE, {
-        [STATS]: (request) =>
-          request.query.get('to') === '2026-09-30'
-            ? nouvelle.handler()
-            : corps({ from: request.query.get('from')!, to: request.query.get('to')! }),
-      })
-      const total = String(globalStats().open_alerts.total)
-      expect(nombres(wrapper.find('main'))).toContain(total)
-      await aller(router, ENSEMBLE + AUTRE_PERIODE)
-      expect(nombres(wrapper.find('main'))).not.toContain(total)
-      expect(wrapper.find('main').text()).not.toContain('Campagne démo')
-    },
-  )
+  it("pendant le chargement d'une autre période, rien de l'ancienne ne s'affiche", async () => {
+    const nouvelle = tenue()
+    const { wrapper, router } = await ouvrir(ENSEMBLE + PERIODE, {
+      [STATS]: (request) =>
+        request.query.get('to') === '2026-09-30'
+          ? nouvelle.handler()
+          : corps({ from: request.query.get('from')!, to: request.query.get('to')! }),
+    })
+    const total = String(globalStats().open_alerts.total)
+    expect(nombres(wrapper.find('main'))).toContain(total)
+    await aller(router, ENSEMBLE + AUTRE_PERIODE)
+    expect(nombres(wrapper.find('main'))).not.toContain(total)
+    expect(wrapper.find('main').text()).not.toContain('Campagne démo')
+  })
 })
 
 // --------------------------------------------------------------------------
@@ -411,7 +382,7 @@ describe("Statistiques de l'ensemble : la période", () => {
 // --------------------------------------------------------------------------
 
 describe("Statistiques de l'ensemble : les états", () => {
-  it.fails("403 : l'état « accès refusé » sous le titre de l'écran", async () => {
+  it("403 : l'état « accès refusé » sous le titre de l'écran", async () => {
     const { wrapper } = await ouvrir(ENSEMBLE + PERIODE, { [STATS]: FORBIDDEN_REPLY })
     const titre = wrapper.find('main h1').text()
     expect(titre).toMatch(/^Statistiques/)
@@ -422,7 +393,7 @@ describe("Statistiques de l'ensemble : les états", () => {
     })
   })
 
-  it.fails('503 : la phrase du serveur et « Réessayer », sans relance automatique', async () => {
+  it('503 : la phrase du serveur et « Réessayer », sans relance automatique', async () => {
     let echecs = 1
     const { wrapper, demandes } = await ouvrir(ENSEMBLE + PERIODE, {
       [STATS]: (request) =>
