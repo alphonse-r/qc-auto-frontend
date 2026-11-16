@@ -99,6 +99,15 @@ const IDAH_ACCOUNTS = new Map<string, string>([
   [FAKE_IDAH_PROFILE_DOWN_EMAIL, FAKE_IDAH_PROFILE_DOWN_TOKEN],
 ])
 
+/**
+ * Le jeton d'un compte IDAH fictif, ou undefined. Exportée pour qu'un test éprouve la
+ * recherche elle-même : par la route, la validation refuse avant elle tout e-mail sans
+ * « @ », donc tout nom du prototype d'un objet.
+ */
+export function idahAccountToken(email: string): string | undefined {
+  return IDAH_ACCOUNTS.get(email)
+}
+
 /** Les routes qu'une session d'IDAH peut appeler, outre GET /auth/me (ligne E du backend). */
 const IDAH_SESSION_ROUTES = new Set(['GET /rules'])
 
@@ -335,7 +344,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (email === FAKE_IDAH_DOWN_EMAIL) {
         return IDAH_ERROR
       }
-      const token = IDAH_ACCOUNTS.get(email)
+      const token = idahAccountToken(email)
       return token
         ? json(200, { access_token: token, token_type: 'bearer', expires_in: 86000 })
         : detail(401, 'E-mail ou mot de passe incorrect')
