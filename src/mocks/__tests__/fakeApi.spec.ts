@@ -189,30 +189,6 @@ describe('la connexion fictive par IDAH (contrat 0.46)', () => {
     })
   })
 
-  // Tâche 12 (plan frontend-502-et-email-invisible.md) : comme comptes.email_valide du
-  // backend, ni espace ni caractère de la catégorie Unicode C. Écrits d'abord par qa.
-  for (const [nom, caractere] of [
-    ['U+200B', String.fromCodePoint(0x200b)],
-    ['U+0085', String.fromCodePoint(0x85)],
-    ['un contrôle (U+0007)', String.fromCodePoint(0x07)],
-    ['un caractère privé (U+E000)', String.fromCodePoint(0xe000)],
-  ] as const) {
-    it(`refuse en 422 un e-mail qui porte ${nom}, comme la vraie API`, async () => {
-      const { api } = createTestApi(null)
-      await expect(
-        api.idahLogin(`annotateur${caractere}.demo@exemple.test`, 'x'),
-      ).rejects.toMatchObject({ kind: 'invalid' })
-    })
-  }
-
-  it('compte la longueur de l’e-mail en points de code, comme la vraie API', async () => {
-    // 200 lettres de 4 octets : 213 points de code (accepté par le serveur, puis refusé par
-    // IDAH en 401), mais 413 unités UTF-16 (refusé en 422 par une longueur JavaScript).
-    const { api } = createTestApi(null)
-    const email = `${String.fromCodePoint(0x1d400).repeat(200)}@exemple.test`
-    await expect(api.idahLogin(email, 'x')).rejects.toMatchObject({ kind: 'unauthenticated' })
-  })
-
   it("refuse en 403 toute route au jeton d'IDAH, GET /auth/me compris, comme le serveur aujourd'hui", async () => {
     const { api } = createTestApi(null, {}, { getToken: () => FAKE_IDAH_TOKEN })
     await expect(api.getMe()).rejects.toMatchObject({ kind: 'forbidden' })
@@ -340,5 +316,36 @@ describe('le faux transport', () => {
     await expect(client.request('GET', '/route/inconnue')).rejects.toMatchObject({
       kind: 'notFound',
     })
+  })
+})
+
+/*
+ * Tâche 12 (plan frontend-502-et-email-invisible.md) : l'e-mail du faux POST
+ * /auth/idah/login suit comptes.email_valide du backend (contrat 0.48). Un bloc à part, en
+ * fin de fichier, pour que la fusion avec la tâche 6, qui réécrit le bloc de la connexion
+ * par IDAH, reste mécanique dans les deux sens.
+ */
+describe('le faux serveur, e-mail de la connexion par IDAH (contrat 0.48)', () => {
+  // Ni espace ni caractère de la catégorie Unicode C. Écrits d'abord par qa.
+  for (const [nom, caractere] of [
+    ['U+200B', String.fromCodePoint(0x200b)],
+    ['U+0085', String.fromCodePoint(0x85)],
+    ['un contrôle (U+0007)', String.fromCodePoint(0x07)],
+    ['un caractère privé (U+E000)', String.fromCodePoint(0xe000)],
+  ] as const) {
+    it(`refuse en 422 un e-mail qui porte ${nom}, comme la vraie API`, async () => {
+      const { api } = createTestApi(null)
+      await expect(
+        api.idahLogin(`annotateur${caractere}.demo@exemple.test`, 'x'),
+      ).rejects.toMatchObject({ kind: 'invalid' })
+    })
+  }
+
+  it('compte la longueur de l’e-mail en points de code, comme la vraie API', async () => {
+    // 200 lettres de 4 octets : 213 points de code (accepté par le serveur, puis refusé par
+    // IDAH en 401), mais 413 unités UTF-16 (refusé en 422 par une longueur JavaScript).
+    const { api } = createTestApi(null)
+    const email = `${String.fromCodePoint(0x1d400).repeat(200)}@exemple.test`
+    await expect(api.idahLogin(email, 'x')).rejects.toMatchObject({ kind: 'unauthenticated' })
   })
 })
