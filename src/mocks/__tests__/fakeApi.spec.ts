@@ -318,3 +318,60 @@ describe('le faux transport', () => {
     })
   })
 })
+
+/*
+ * Tâche 12 (plan frontend-502-et-email-invisible.md) : l'e-mail du faux POST
+ * /auth/idah/login suit comptes.email_valide du backend (contrat 0.48). Un bloc à part, en
+ * fin de fichier, pour que la fusion avec la tâche 6, qui réécrit le bloc de la connexion
+ * par IDAH, reste mécanique dans les deux sens.
+ */
+describe('le faux serveur, e-mail de la connexion par IDAH (contrat 0.48)', () => {
+  // Ni espace ni caractère de la catégorie Unicode C. Écrits d'abord par qa.
+  for (const [nom, caractere] of [
+    ['U+200B', String.fromCodePoint(0x200b)],
+    ['U+0085', String.fromCodePoint(0x85)],
+    ['un contrôle (U+0007)', String.fromCodePoint(0x07)],
+    ['un caractère privé (U+E000)', String.fromCodePoint(0xe000)],
+  ] as const) {
+    it(`refuse en 422 un e-mail qui porte ${nom}, comme la vraie API`, async () => {
+      const { api } = createTestApi(null)
+      await expect(
+        api.idahLogin(`annotateur${caractere}.demo@exemple.test`, 'x'),
+      ).rejects.toMatchObject({ kind: 'invalid' })
+    })
+  }
+
+  it('compte la longueur de l’e-mail en points de code, comme la vraie API', async () => {
+    // 200 lettres de 4 octets : 213 points de code (accepté par le serveur, puis refusé par
+    // IDAH en 401), mais 413 unités UTF-16 (refusé en 422 par une longueur JavaScript).
+    const { api } = createTestApi(null)
+    const email = `${String.fromCodePoint(0x1d400).repeat(200)}@exemple.test`
+    await expect(api.idahLogin(email, 'x')).rejects.toMatchObject({ kind: 'unauthenticated' })
+  })
+
+  // Les bornes elles-mêmes, 3 et 254 points de code (validation de qa : un mutant qui les
+  // déplaçait d'un cran survivait). Un e-mail dans les bornes, inconnu, reçoit 401.
+  const DOMAINE = '@exemple.test'
+  const LETTRE_DE_4_OCTETS = String.fromCodePoint(0x1d400)
+  for (const [nom, email, attendu] of [
+    ['3 points de code', 'a@b', 'unauthenticated'],
+    ['2 points de code', '@b', 'invalid'],
+    ['254 points de code', `${'a'.repeat(254 - DOMAINE.length)}${DOMAINE}`, 'unauthenticated'],
+    ['255 points de code', `${'a'.repeat(255 - DOMAINE.length)}${DOMAINE}`, 'invalid'],
+    [
+      '254 points de code, lettres de 4 octets',
+      `${LETTRE_DE_4_OCTETS.repeat(254 - DOMAINE.length)}${DOMAINE}`,
+      'unauthenticated',
+    ],
+    [
+      '255 points de code, lettres de 4 octets',
+      `${LETTRE_DE_4_OCTETS.repeat(255 - DOMAINE.length)}${DOMAINE}`,
+      'invalid',
+    ],
+  ] as const) {
+    it(`un e-mail de ${nom} reçoit ${attendu === 'invalid' ? '422' : '401'}`, async () => {
+      const { api } = createTestApi(null)
+      await expect(api.idahLogin(email, 'x')).rejects.toMatchObject({ kind: attendu })
+    })
+  }
+})
