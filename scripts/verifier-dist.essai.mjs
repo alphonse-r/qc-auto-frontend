@@ -47,6 +47,25 @@ test('un build propre ne reçoit aucune faute', () => {
   assert.deepEqual(build(PROPRE), [])
 })
 
+for (const [nom, code, motif] of [
+  [
+    'le nom de picomatch',
+    'import picomatch from "picomatch"; picomatch("*.ts")',
+    /picomatch, un outil de build/,
+  ],
+  [
+    'extglob seul, comme après minification',
+    'const o={noextglob:!1};o.extglob&&f()',
+    /extglob \(code de picomatch\)/,
+  ],
+]) {
+  test(`${nom} dans un .js est refusé : picomatch ne part jamais au navigateur`, () => {
+    const fautes = build({ ...PROPRE, 'assets/vendor-a9b8.js': code })
+    assert.equal(fautes.length >= 1, true)
+    assert.match(fautes.join('\n'), motif)
+  })
+}
+
 test('la chaîne témoin des données fictives est trouvée dans un .js', () => {
   const fautes = build({ ...PROPRE, 'assets/mocks-e5f6.js': `headers["x-qc"] = "${TEMOIN}"` })
   assert.equal(fautes.length, 1)

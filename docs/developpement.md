@@ -144,8 +144,17 @@ signatures. Tout doit être vert avant de proposer une branche.
   données fictives, du script ou du style en ligne dans le HTML, ou des cartes des
   sources. Il refuse aussi une politique de sécurité du contenu (CSP) assouplie, ou un
   en-tête non prévu, dans `securite/en-tetes.json`, et toute variable au nom de secret
-  dans `.env.example` (une variable `VITE_…` finit dans le navigateur). Ses propres tests :
+  dans `.env.example` (une variable `VITE_…` finit dans le navigateur), et un outil de
+  build comme picomatch arrivé dans le code envoyé au navigateur. Ses propres tests :
   `node --test scripts/verifier-dist.essai.mjs`.
+- **Audit des dépendances** : `scripts/audit-npm.mjs` échoue à la moindre vulnérabilité
+  d'une dépendance d'exécution, et à une vulnérabilité haute ou critique ailleurs. Seuls
+  les avis listés dans `securite/audit-exceptions.json` n'y comptent pas. Chacun porte sa
+  raison, sa preuve, la décision du propriétaire qui l'accepte et une expiration à
+  31 jours au plus de cette décision. L'exception tombe d'elle-même à expiration, dès
+  qu'un correctif sans saut de version majeure paraît, ou si l'avis change : le script
+  échoue alors. Il échoue aussi sur tout ce qu'il ne comprend pas. Ses propres tests :
+  `node --test scripts/audit-npm.essai.mjs`.
 - **En-têtes de sécurité** : définis une seule fois, dans `securite/en-tetes.json`, et
   servis tels quels par `vite preview` comme par le serveur de production
   (`scripts/en-tetes-nginx.mjs`). La CSP n'autorise que les scripts et les styles de
