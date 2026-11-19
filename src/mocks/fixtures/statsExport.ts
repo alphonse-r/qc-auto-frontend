@@ -153,9 +153,16 @@ export function campaignExportCsv(
   return toCsv(distribution(view.stats[campaignId]!.open_alerts, table))
 }
 
-/** Le CSV d'un tableau de l'ensemble ; la ligne `Total` du tableau par campagne porte les chiffres d'ensemble. */
-export function globalExportCsv(table: GlobalExportTable): string {
-  const { activity, open_alerts, campaigns } = globalStats()
+/**
+ * Le CSV d'un tableau de l'ensemble ; la ligne `Total` du tableau par campagne porte les
+ * chiffres d'ensemble. Par défaut l'ensemble de l'admin ; celui du project manager sort de
+ * ses chiffres, par le même écrivain (contrat 0.69).
+ */
+export function globalExportCsv(
+  table: GlobalExportTable,
+  stats: ReturnType<typeof globalStats> = globalStats(),
+): string {
+  const { activity, open_alerts, campaigns } = stats
   if (table !== 'campaigns') return toCsv(distribution(open_alerts, table))
   return toCsv([
     [

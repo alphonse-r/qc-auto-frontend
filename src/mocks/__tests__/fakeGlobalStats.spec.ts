@@ -129,7 +129,7 @@ describe('le faux serveur, GET /stats', () => {
     expect(days).toBe(30)
   })
 
-  it("refuse en 422 une période ou une page invalide, et en 403 qui n'est pas admin", async () => {
+  it("refuse en 422 une période ou une page invalide, et en 403 l'opérateur", async () => {
     const { api } = createTestApi('admin')
     for (const period of [
       { from: '2026-11-17', to: '2026-11-16' },
@@ -145,11 +145,10 @@ describe('le faux serveur, GET /stats', () => {
       kind: 'invalid',
     })
     await expect(api.getStats({ from: '2000-01-01', to: '2000-01-01' }, PAGE)).resolves.toBeTruthy()
-    for (const access of ['projectManager', 'operator'] as const) {
-      await expect(createTestApi(access).api.getStats({}, PAGE)).rejects.toMatchObject({
-        kind: 'forbidden',
-      })
-    }
+    // Le project manager lit son ensemble depuis le contrat 0.69 (fakeGlobalStatsProjectManager.spec).
+    await expect(createTestApi('operator').api.getStats({}, PAGE)).rejects.toMatchObject({
+      kind: 'forbidden',
+    })
   })
 
   it('ordonne comme le serveur : compte décroissant, puis clé, null en dernier', () => {

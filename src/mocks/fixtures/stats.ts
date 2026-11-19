@@ -17,7 +17,7 @@ import type {
   RuleCount,
 } from '@/api/types'
 import type { AccessType } from '@/auth/access'
-import { CAMPAIGNS } from '@/mocks/fixtures/campaigns'
+import { CAMPAIGNS, type CampaignRecord } from '@/mocks/fixtures/campaigns'
 
 type StatsBody = Omit<CampaignStats, 'campaign' | 'period'>
 
@@ -386,26 +386,33 @@ function rowOf(campaign: CampaignStatsRow['campaign'], body: StatsBody): Campaig
 }
 
 /**
- * GET /stats sans pagination : une ligne par campagne fictive, plus la ligne sans campagne,
- * triées comme le serveur (alertes décroissantes, puis nom, la ligne sans campagne en
- * dernier à compte égal). Les chiffres d'ensemble sont calculés comme la somme des lignes,
- * pour qu'ils ne puissent pas la contredire.
+ * GET /stats sans pagination : une ligne par campagne, plus la ligne sans campagne, triées
+ * comme le serveur (alertes décroissantes, puis nom, la ligne sans campagne en dernier à
+ * compte égal). Les chiffres d'ensemble sont calculés comme la somme des lignes, pour
+ * qu'ils ne puissent pas la contredire.
+ *
+ * Par défaut, ce que voit l'admin : toutes les campagnes et la ligne sans campagne. Pour le
+ * project manager (contrat 0.69) : ses campagnes, ses chiffres filtrés, jamais la ligne
+ * sans campagne ; une campagne de ses projets sans données compte comme une campagne sans
+ * contrôle. La vue et les campagnes sont des paramètres : le filtre par projet de la ligne U
+ * s'y ajoutera (précision 1 d'architect).
  */
-export function globalStats(): {
+export function globalStats(
+  view: StatsView = ADMIN_STATS_VIEW,
+  records: readonly CampaignRecord[] = CAMPAIGNS,
+  withoutCampaign: StatsBody | null = STATS_WITHOUT_CAMPAIGN,
+): {
   activity: CampaignStats['activity']
   open_alerts: OpenAlerts
   campaigns: CampaignStatsRow[]
 } {
-  const bodies: [CampaignStatsRow['campaign'], StatsBody][] = [
-    ...CAMPAIGNS.map(
-      (campaign) =>
-        [{ id: campaign.id, name: campaign.name }, CAMPAIGN_STATS[campaign.id]!] as [
-          CampaignStatsRow['campaign'],
-          StatsBody,
-        ],
-    ),
-    [null, STATS_WITHOUT_CAMPAIGN],
-  ]
+  const bodies: [CampaignStatsRow['campaign'], StatsBody][] = records.map((campaign) => [
+    { id: campaign.id, name: campaign.name },
+    view.stats[campaign.id] ?? NO_RUN,
+  ])
+  if (withoutCampaign) {
+    bodies.push([null, withoutCampaign])
+  }
   const campaigns = bodies
     .map(([campaign, body]) => rowOf(campaign, body))
     .sort((a, b) =>

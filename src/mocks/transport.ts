@@ -122,22 +122,24 @@ export function idahAccountToken(email: string): string | undefined {
 
 /** Les routes qu'une session d'IDAH peut appeler, outre GET /auth/me (ligne E du backend). */
 /**
- * Les routes de statistiques d'une campagne, ouvertes au project manager (contrat 0.67,
- * ligne R, première branche). Elles vérifient leurs paramètres (422) avant d'interroger
- * IDAH : la panne d'IDAH et le refus du profil passent par le gestionnaire de la route.
+ * Les routes de statistiques, ouvertes au project manager (contrat 0.67 et 0.69, ligne R) :
+ * celles d'une campagne, et l'ensemble. Elles vérifient leurs paramètres (422) avant
+ * d'interroger IDAH : la panne d'IDAH et le refus du profil passent par leur gestionnaire.
  */
-const STATS_ROUTES_OF_A_CAMPAIGN = [
+const STATS_ROUTES = [
   'GET /campaigns/:campaignId/stats',
   'GET /campaigns/:campaignId/stats/datasets',
   'GET /campaigns/:campaignId/stats/annotators',
   'GET /campaigns/:campaignId/stats/export',
+  'GET /stats',
+  'GET /stats/export',
 ]
 
 const IDAH_SESSION_ROUTES = new Set([
   'GET /rules',
   'GET /campaigns',
   'GET /campaigns/:campaignId',
-  ...STATS_ROUTES_OF_A_CAMPAIGN,
+  ...STATS_ROUTES,
 ])
 
 /** Les routes qui posent une question à IDAH pour une session d'IDAH (contrat 0.65). */
@@ -204,14 +206,34 @@ function csvReply(text: string): FakeReply {
 }
 
 /**
+ * Le passage d'une route de statistiques, une fois ses paramètres vérifiés (contrat 0.67) :
+ * IDAH en panne (502), puis qui n'est ni admin ni project manager (403).
+ */
+function statsGate(request: FakeRequest): FakeReply | null {
+  if (request.idahDown) return IDAH_ERROR
+  if (request.access !== 'admin' && request.access !== 'projectManager') return FORBIDDEN
+  return null
+}
+
+/**
+ * L'ensemble tel qu'un accès le voit (contrat 0.69) : l'admin, tout ; le project manager,
+ * ses campagnes avec ses chiffres filtrés, sans la ligne sans campagne.
+ */
+function globalStatsFor(access: AccessType | null): ReturnType<typeof globalStats> {
+  if (access === 'admin') return globalStats()
+  const own = CAMPAIGNS.filter((campaign) => campaignFor(access, campaign) !== null)
+  return globalStats(statsViewFor(access), own, null)
+}
+
+/**
  * La campagne d'une route de statistiques, une fois les paramètres vérifiés (contrat 0.67,
  * « Pour le project manager ») : IDAH en panne (502), puis qui n'est ni admin ni project
  * manager (403), puis une campagne inconnue, ou qui n'est pas de ses projets (404, la même
  * réponse).
  */
 function statsCampaign(campaignId: string, request: FakeRequest): CampaignRecord | FakeReply {
-  if (request.idahDown) return IDAH_ERROR
-  if (request.access !== 'admin' && request.access !== 'projectManager') return FORBIDDEN
+  const refused = statsGate(request)
+  if (refused) return refused
   const campaign = CAMPAIGNS.find((c) => c.id === Number(campaignId))
   return campaign && campaignFor(request.access, campaign)
     ? campaign
@@ -591,13 +613,16 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/stats',
-    ({ query }) => {
-      // Comme le serveur : la période, puis la page, toutes deux refusées en 422.
+    (request) => {
+      const { query } = request
+      // Comme le serveur : la période, puis la page, toutes deux refusées en 422, avant IDAH.
       const period = periodOf(query)
       if (isReply(period)) return period
       const page = pageOf(query)
       if (isReply(page)) return page
-      const { activity, open_alerts, campaigns } = globalStats()
+      const refused = statsGate(request)
+      if (refused) return refused
+      const { activity, open_alerts, campaigns } = globalStatsFor(request.access)
       return json(200, {
         period,
         activity,
@@ -607,7 +632,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         campaigns: campaigns.slice(page.offset, page.offset + page.limit),
       })
     },
-    { allowed: ['admin'] },
+    { allowed: ['projectManager', 'admin'] },
   ],
 
   [
@@ -661,14 +686,17 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/stats/export',
-    ({ query }) => {
+    (request) => {
+      const { query } = request
       const table = GLOBAL_EXPORT_TABLES.find((name) => name === query.get('table'))
       if (!table) return validationError('table')
       const period = periodOf(query)
       if (isReply(period)) return period
-      return csvReply(globalExportCsv(table))
+      const refused = statsGate(request)
+      if (refused) return refused
+      return csvReply(globalExportCsv(table, globalStatsFor(request.access)))
     },
-    { allowed: ['admin'] },
+    { allowed: ['projectManager', 'admin'] },
   ],
 
   [
@@ -910,10 +938,8 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
       // Une session d'IDAH (ligne E du backend) : GET /auth/me rend son profil, ou 502 si
       // IDAH tombe en panne au calcul ; GET /rules et les campagnes (ligne F) lui sont
       // ouverts, avec l'accès de son profil ; toute autre route lui répond 403, et non 401,
-      // puisque le jeton est valable. Écarts connus : le vrai serveur ouvre aussi
-      // POST /runs/entry (le Submit d'IDAH) à une session d'IDAH ; et, depuis le contrat
-      // 0.69, GET /stats et GET /stats/export au project manager, que le faux lui refuse
-      // encore jusqu'à la tâche de l'écran d'ensemble.
+      // puisque le jeton est valable. Écart connu : le vrai serveur ouvre aussi
+      // POST /runs/entry (le Submit d'IDAH) à une session d'IDAH.
       const idah = rules.open ? null : idahSessionFromFakeToken(token)
       if (idah) {
         const route = `${routeMethod} ${pattern}`
@@ -926,7 +952,7 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
         const idahAccess: AccessType = idah === 'project_manager' ? 'projectManager' : 'operator'
         // Les statistiques refusent d'abord leurs paramètres, puis interrogent IDAH, puis
         // vérifient le profil (contrat 0.67) : leur gestionnaire s'en charge.
-        if (STATS_ROUTES_OF_A_CAMPAIGN.includes(route)) {
+        if (STATS_ROUTES.includes(route)) {
           return toResponse(
             handler({ ...request, params, access: idahAccess, idahDown: idah === 'down' }),
           )
