@@ -105,47 +105,38 @@ const TOTAL_101 = String((stats101().body as { open_alerts: { total: number } })
 // --------------------------------------------------------------------------
 
 describe("Statistiques d'un projet : le projet dans l'adresse", () => {
-  it.fails(
-    'pour lui : le nom du projet au titre, sa campagne, project passé au serveur',
-    async () => {
-      const { wrapper, demandes } = await ouvrir(`${ENSEMBLE}?projet=101`)
-      expect(titre(wrapper)).toBe(`Statistiques · ${NOM_101}`)
-      expect(campagnes(wrapper)).toEqual(['Campagne démo'])
-      expect(de(demandes, STATS).map((d) => d.query.project)).toEqual(['101'])
-      // Arrivé par l'adresse : la liste des projets demandée une fois, en une page de 1000.
-      expect(de(demandes, PROJETS).map((d) => d.query.limit)).toEqual(['1000'])
-    },
-  )
+  it('pour lui : le nom du projet au titre, sa campagne, project passé au serveur', async () => {
+    const { wrapper, demandes } = await ouvrir(`${ENSEMBLE}?projet=101`)
+    expect(titre(wrapper)).toBe(`Statistiques · ${NOM_101}`)
+    expect(campagnes(wrapper)).toEqual(['Campagne démo'])
+    expect(de(demandes, STATS).map((d) => d.query.project)).toEqual(['101'])
+    // Arrivé par l'adresse : la liste des projets demandée une fois, en une page de 1000.
+    expect(de(demandes, PROJETS).map((d) => d.query.limit)).toEqual(['1000'])
+  })
 
-  it.fails(
-    'pour l’admin : l’identifiant au titre, la campagne de ce projet, jamais « Sans campagne »',
-    async () => {
-      const { wrapper } = await ouvrir(`${ENSEMBLE}?projet=202`, {}, 'admin')
-      expect(titre(wrapper)).toBe('Statistiques · identifiant 202')
-      expect(campagnes(wrapper)).toEqual(['Campagne mal remplie'])
-      expect(texte(wrapper)).not.toContain('Sans campagne')
-    },
-  )
+  it('pour l’admin : l’identifiant au titre, la campagne de ce projet, jamais « Sans campagne »', async () => {
+    const { wrapper } = await ouvrir(`${ENSEMBLE}?projet=202`, {}, 'admin')
+    expect(titre(wrapper)).toBe('Statistiques · identifiant 202')
+    expect(campagnes(wrapper)).toEqual(['Campagne mal remplie'])
+    expect(texte(wrapper)).not.toContain('Sans campagne')
+  })
 
-  it.fails('un lien de retour vers l’écran du projet', async () => {
+  it('un lien de retour vers l’écran du projet', async () => {
     const { wrapper } = await ouvrir(`${ENSEMBLE}?projet=101`)
     const retours = wrapper.findAll('main a').filter((a) => a.attributes('href') === '/projets/101')
     expect(retours.length).toBeGreaterThan(0)
   })
 
-  it.fails(
-    'l’écran d’un projet y mène par « Statistiques du projet », sans redemander la liste',
-    async () => {
-      const { wrapper, router, demandes } = await ouvrir('/projets/101')
-      const lien = wrapper.findAll('main a').find((a) => a.text() === 'Statistiques du projet')
-      expect(lien?.attributes('href')).toBe(`${ENSEMBLE}?projet=101`)
-      await lien!.trigger('click')
-      await flushPromises()
-      expect(router.currentRoute.value.fullPath).toBe(`${ENSEMBLE}?projet=101`)
-      expect(titre(wrapper)).toBe(`Statistiques · ${NOM_101}`)
-      expect(de(demandes, PROJETS)).toHaveLength(1)
-    },
-  )
+  it('l’écran d’un projet y mène par « Statistiques du projet », sans redemander la liste', async () => {
+    const { wrapper, router, demandes } = await ouvrir('/projets/101')
+    const lien = wrapper.findAll('main a').find((a) => a.text() === 'Statistiques du projet')
+    expect(lien?.attributes('href')).toBe(`${ENSEMBLE}?projet=101`)
+    await lien!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe(`${ENSEMBLE}?projet=101`)
+    expect(titre(wrapper)).toBe(`Statistiques · ${NOM_101}`)
+    expect(de(demandes, PROJETS)).toHaveLength(1)
+  })
 
   // [requête, cas, ce qui ne doit pas s'afficher] : la valeur tapée, ou à défaut le mot
   // qui précède un identifiant sans nom.
@@ -158,29 +149,23 @@ describe("Statistiques d'un projet : le projet dans l'adresse", () => {
     ['projet=zz9%0A', 'saut de ligne', 'zz9'],
     ['projet=zz-un&projet=zz-deux', 'deux valeurs', 'zz-un'],
   ] as const) {
-    it.fails(
-      `un projet hors de la forme (${cas}) : « Projet introuvable. », sans aucune demande`,
-      async () => {
-        const { wrapper, demandes } = await ouvrir(`${ENSEMBLE}?${requete}`)
-        expect(texte(wrapper)).toContain(INTROUVABLE)
-        expect(demandes).toEqual([])
-        expect(texte(wrapper)).not.toContain(cachee)
-      },
-    )
+    it(`un projet hors de la forme (${cas}) : « Projet introuvable. », sans aucune demande`, async () => {
+      const { wrapper, demandes } = await ouvrir(`${ENSEMBLE}?${requete}`)
+      expect(texte(wrapper)).toContain(INTROUVABLE)
+      expect(demandes).toEqual([])
+      expect(texte(wrapper)).not.toContain(cachee)
+    })
   }
 
-  it.fails(
-    'un tableau vide : « Aucune campagne n’est liée à ce projet. », pour lui comme pour l’admin',
-    async () => {
-      const pm = await ouvrir(`${ENSEMBLE}?projet=102`)
-      expect(texte(pm.wrapper)).toContain(VIDE_PROJET)
-      expect(texte(pm.wrapper)).not.toContain('à vos projets')
-      pm.wrapper.unmount()
-      const admin = await ouvrir(`${ENSEMBLE}?projet=999`, {}, 'admin')
-      expect(texte(admin.wrapper)).toContain(VIDE_PROJET)
-      expect(texte(admin.wrapper)).not.toContain('Aucune campagne.')
-    },
-  )
+  it('un tableau vide : « Aucune campagne n’est liée à ce projet. », pour lui comme pour l’admin', async () => {
+    const pm = await ouvrir(`${ENSEMBLE}?projet=102`)
+    expect(texte(pm.wrapper)).toContain(VIDE_PROJET)
+    expect(texte(pm.wrapper)).not.toContain('à vos projets')
+    pm.wrapper.unmount()
+    const admin = await ouvrir(`${ENSEMBLE}?projet=999`, {}, 'admin')
+    expect(texte(admin.wrapper)).toContain(VIDE_PROJET)
+    expect(texte(admin.wrapper)).not.toContain('Aucune campagne.')
+  })
 })
 
 // --------------------------------------------------------------------------
@@ -188,7 +173,7 @@ describe("Statistiques d'un projet : le projet dans l'adresse", () => {
 // --------------------------------------------------------------------------
 
 describe("Statistiques d'un projet : le projet gardé", () => {
-  it.fails('une autre période garde le projet, dans l’adresse et dans la demande', async () => {
+  it('une autre période garde le projet, dans l’adresse et dans la demande', async () => {
     const { wrapper, router, demandes } = await ouvrir(`${ENSEMBLE}?projet=101`)
     await choisir(wrapper, '2026-09-01', '2026-09-30')
     expect(router.currentRoute.value.query.projet).toBe('101')
@@ -199,7 +184,7 @@ describe("Statistiques d'un projet : le projet gardé", () => {
     })
   })
 
-  it.fails('une autre page garde le projet', async () => {
+  it('une autre page garde le projet', async () => {
     const page = (offset: number): FakeReply => {
       const corps = stats101().body as Record<string, unknown>
       return { status: 200, body: { ...corps, total: 120, offset } }
@@ -246,7 +231,7 @@ describe("Statistiques d'un projet : le projet gardé", () => {
       restaurer()
     })
 
-    it.fails('l’export garde le projet, sous le nom statistiques-projet-101-…', async () => {
+    it('l’export garde le projet, sous le nom statistiques-projet-101-…', async () => {
       const { wrapper, demandes } = await ouvrir(`${ENSEMBLE}?projet=101`, {
         [STATS]: stats101(),
         [EXPORT]: { status: 200, rawBody: 'campagne\r\n', contentType: 'text/csv; charset=utf-8' },
@@ -275,7 +260,7 @@ describe("Statistiques d'un projet : d'un projet à l'autre (précision 7)", () 
     ['502', { status: 502, body: { detail: IDAH_INJOIGNABLE } }],
     ['503', { status: 503, body: { detail: IDAH_INJOIGNABLE } }],
   ] as const) {
-    it.fails(`de 101 à 102 en ${issue} : rien du premier projet ne reste`, async () => {
+    it(`de 101 à 102 en ${issue} : rien du premier projet ne reste`, async () => {
       // En réussite, le faux serveur répond seul : 102 n'a aucune campagne. Sinon, 101 reçoit
       // ses statistiques et 102 l'erreur.
       const imposees: Record<string, Reponse> = reponse
@@ -305,42 +290,33 @@ describe("Statistiques d'un projet : d'un projet à l'autre (précision 7)", () 
     expect(de(demandes, STATS).at(-1)?.query).not.toHaveProperty('project')
   })
 
-  it.fails(
-    'de l’ensemble à un projet : la ligne sans campagne et les autres campagnes partent',
-    async () => {
-      const { wrapper, router } = await ouvrir(ENSEMBLE, {}, 'admin')
-      expect(campagnes(wrapper)).toContain('Sans campagne')
-      await aller(router, `${ENSEMBLE}?projet=202`)
-      expect(titre(wrapper)).toBe('Statistiques · identifiant 202')
-      expect(campagnes(wrapper)).toEqual(['Campagne mal remplie'])
-    },
-  )
+  it('de l’ensemble à un projet : la ligne sans campagne et les autres campagnes partent', async () => {
+    const { wrapper, router } = await ouvrir(ENSEMBLE, {}, 'admin')
+    expect(campagnes(wrapper)).toContain('Sans campagne')
+    await aller(router, `${ENSEMBLE}?projet=202`)
+    expect(titre(wrapper)).toBe('Statistiques · identifiant 202')
+    expect(campagnes(wrapper)).toEqual(['Campagne mal remplie'])
+  })
 
-  it.fails(
-    'd’un projet à une valeur hors de la forme : « Projet introuvable. », rien de 101',
-    async () => {
-      const { wrapper, router, demandes } = await ouvrir(`${ENSEMBLE}?projet=101`, {
-        [STATS]: stats101(),
-      })
-      const avant = demandes.length
-      await aller(router, `${ENSEMBLE}?projet=zz%20yy`)
-      expect(texte(wrapper)).toContain(INTROUVABLE)
-      expect(texte(wrapper)).not.toContain('Campagne démo')
-      expect(texte(wrapper)).not.toContain(NOM_101)
-      expect(demandes).toHaveLength(avant)
-    },
-  )
+  it('d’un projet à une valeur hors de la forme : « Projet introuvable. », rien de 101', async () => {
+    const { wrapper, router, demandes } = await ouvrir(`${ENSEMBLE}?projet=101`, {
+      [STATS]: stats101(),
+    })
+    const avant = demandes.length
+    await aller(router, `${ENSEMBLE}?projet=zz%20yy`)
+    expect(texte(wrapper)).toContain(INTROUVABLE)
+    expect(texte(wrapper)).not.toContain('Campagne démo')
+    expect(texte(wrapper)).not.toContain(NOM_101)
+    expect(demandes).toHaveLength(avant)
+  })
 
-  it.fails(
-    'un 403 sur un projet : « accès refusé » sous le titre du projet, sans autre lien',
-    async () => {
-      const { wrapper } = await ouvrir(`${ENSEMBLE}?projet=101`, { [STATS]: FORBIDDEN_REPLY })
-      expect(titre(wrapper)).toBe(`Statistiques · ${NOM_101}`)
-      expectServerRefusal(wrapper, {
-        title: `Statistiques · ${NOM_101}`,
-        access: 'Project manager',
-        landing: { href: '/projets', label: 'Voir les projets' },
-      })
-    },
-  )
+  it('un 403 sur un projet : « accès refusé » sous le titre du projet, sans autre lien', async () => {
+    const { wrapper } = await ouvrir(`${ENSEMBLE}?projet=101`, { [STATS]: FORBIDDEN_REPLY })
+    expect(titre(wrapper)).toBe(`Statistiques · ${NOM_101}`)
+    expectServerRefusal(wrapper, {
+      title: `Statistiques · ${NOM_101}`,
+      access: 'Project manager',
+      landing: { href: '/projets', label: 'Voir les projets' },
+    })
+  })
 })

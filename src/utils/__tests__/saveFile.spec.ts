@@ -81,7 +81,7 @@ describe('statsFileName', () => {
     )
   })
 
-  it.fails('ne fait aucun nom avec un identifiant de projet hors de la forme du contrat', () => {
+  it('ne fait aucun nom avec un identifiant de projet hors de la forme du contrat', () => {
     for (const scope of [
       'projet-',
       'projet-zz yy',

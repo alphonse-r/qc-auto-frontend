@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 
 import { useApi } from '@/api'
 import { useSessionStore } from '@/auth/session'
 import type { GlobalExportTable } from '@/api/endpoints'
+import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
@@ -18,6 +19,8 @@ import { useResource } from '@/composables/useResource'
 import { useStatsExport } from '@/composables/useStatsExport'
 import { useStatsPeriod } from '@/composables/useStatsPeriod'
 import { campaignName } from '@/labels/campaign'
+import { isProjectId, projectLabel } from '@/labels/project'
+import { useProjectNamesStore } from '@/stores/projectNames'
 import { statsFileName } from '@/utils/saveFile'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
@@ -33,17 +36,45 @@ import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
  * l'écran montre ceux du serveur et n'en recalcule aucun. Elle passe par une file, avec
  * les téléchargements en CSV : jamais deux calculs à la fois (retouche du plan de
  * l'export).
+ *
+ * Avec `?projet=` dans l'adresse, l'écran devient celui d'un projet (plan frontend-projets.md,
+ * section 4, contrat 0.71) : le projet passe à `GET /stats` et à son export, qui ne font que
+ * restreindre. L'identifiant se vérifie avant toute demande (précision 2 d'architect). Le nom
+ * vient de la liste des projets gardée pour la session, ou d'une seule demande de cette
+ * liste, en une page de 1 000 (précision 3).
  */
 const api = useApi()
+const route = useRoute()
 const session = useSessionStore()
+const names = useProjectNamesStore()
 const { offset, goTo } = usePageOffset()
 const period = useStatsPeriod()
 const queue = useRequestQueue()
 const exporter = useStatsExport(queue)
 
+/**
+ * Le projet de l'adresse : absent (l'ensemble), valable, ou refusé. Refusé : vide, sans
+ * valeur (`?projet`), en double (`?projet=a&projet=b`), ou hors de la forme du contrat.
+ */
+const project = computed<{ id: string | null; invalid: boolean }>(() => {
+  if (!('projet' in route.query)) return { id: null, invalid: false }
+  const value = route.query.projet
+  return isProjectId(value) ? { id: value, invalid: false } : { id: null, invalid: true }
+})
+
 const stats = useResource((signal) =>
-  api.getStats(period.request.value, { limit: PAGE_SIZE, offset: offset.value }, signal),
+  api.getStats(
+    { ...period.request.value, project: project.value.id ?? undefined },
+    { limit: PAGE_SIZE, offset: offset.value },
+    signal,
+  ),
 )
+/** Les noms de la session, lus une seule fois par cet écran s'il en manque un. */
+const projectList = useResource(async (signal) => {
+  const page = await api.listProjects({ limit: 1000, offset: 0 }, signal)
+  names.remember(page.projects)
+  return page
+})
 const catalogue = useResource((signal) => api.listRules(signal))
 
 /**
@@ -55,19 +86,40 @@ function load(): Promise<void> {
   queue.clear()
   stats.reset()
   exporter.reset()
-  if (!period.addressValid.value) {
+  if (!period.addressValid.value || project.value.invalid) {
     return Promise.resolve()
+  }
+  const id = project.value.id
+  if (id !== null && !names.knows(id) && !projectList.data.value && !projectList.loading.value) {
+    void projectList.reload()
   }
   return queue.enqueue(() => stats.reload())
 }
 
 onMounted(() => {
   // Le catalogue n'est pas une route de statistiques : il part en même temps.
-  void catalogue.reload()
+  if (!project.value.invalid) {
+    void catalogue.reload()
+  }
   void load()
 })
-// Une autre période ramène à la première page dans la même navigation : un seul appel.
-watch([period.queryFrom, period.queryTo, offset], () => void load())
+// Une autre période ramène à la première page dans la même navigation : un seul appel. Un
+// autre projet, dans la même adresse, recharge aussi : l'écran n'est pas recréé.
+watch([period.queryFrom, period.queryTo, offset, () => route.query.projet], () => void load())
+
+/** La phrase d'un tableau par campagne vide (précision 4 d'architect pour un projet). */
+const emptyCampaigns = computed(() => {
+  if (project.value.id !== null) return "Aucune campagne n'est liée à ce projet."
+  return session.access === 'admin'
+    ? 'Aucune campagne.'
+    : "Aucune campagne n'est liée à vos projets."
+})
+
+/** Le titre : « Statistiques », ou « Statistiques · {nom ou identifiant} » pour un projet. */
+const title = computed(() => {
+  const id = project.value.id
+  return id === null ? 'Statistiques' : `Statistiques · ${projectLabel(names.nameOf(id), id)}`
+})
 
 const refused = computed(() => stats.error.value?.kind === 'forbidden')
 
@@ -91,10 +143,11 @@ const exportsInactive = computed(() => stats.loading.value || exporter.running.v
 /** Télécharge un tableau entier sur la période rendue ; le nom porte le seul jour `to`. */
 function exportTable(table: GlobalExportTable): void {
   const { period: shown } = stats.data.value!
+  const id = project.value.id
   exporter.start(
     table,
-    (signal) => api.exportStats(table, shown, signal),
-    statsFileName('ensemble', table, shown.to),
+    (signal) => api.exportStats(table, { ...shown, project: id ?? undefined }, signal),
+    statsFileName(id === null ? 'ensemble' : `projet-${id}`, table, shown.to),
   )
 }
 
@@ -104,10 +157,24 @@ const exportError = (table: GlobalExportTable) =>
 </script>
 
 <template>
-  <h1 tabindex="-1">Statistiques</h1>
+  <!-- Le retour à l'écran du projet ; caché en 403, où seul le lien d'arrivée reste. -->
+  <BreadcrumbNav
+    v-if="project.id !== null && !refused"
+    :items="[
+      { label: 'Projets', to: { name: 'projects' } },
+      {
+        label: projectLabel(names.nameOf(project.id), project.id),
+        to: { name: 'project', params: { projectId: project.id } },
+      },
+      { label: 'Statistiques' },
+    ]"
+  />
+  <h1 tabindex="-1" class="api-text">{{ title }}</h1>
+
+  <p v-if="project.invalid">Projet introuvable.</p>
 
   <StatsPeriodForm
-    v-if="!refused"
+    v-if="!refused && !project.invalid"
     v-model:from="period.fromInput.value"
     v-model:to="period.toInput.value"
     :errors="period.errors.value"
@@ -147,14 +214,9 @@ const exportError = (table: GlobalExportTable) =>
 
     <section aria-labelledby="campaigns-title">
       <h2 id="campaigns-title">Alertes par campagne</h2>
-      <!-- Pour le project manager, aucune campagne n'est liée à ses projets (ADR 0006). -->
-      <p v-if="stats.data.value.total === 0">
-        {{
-          session.access === 'admin'
-            ? 'Aucune campagne.'
-            : "Aucune campagne n'est liée à vos projets."
-        }}
-      </p>
+      <!-- Pour un projet, la phrase du projet ; sinon, pour le project manager, aucune
+           campagne n'est liée à ses projets (ADR 0006). -->
+      <p v-if="stats.data.value.total === 0">{{ emptyCampaigns }}</p>
       <template v-else>
         <StatsRowsTable
           label="Tableau des alertes par campagne"

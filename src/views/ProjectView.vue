@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 
 import { useApi } from '@/api'
 import CampaignsTable from '@/components/campaigns/CampaignsTable.vue'
@@ -78,29 +78,38 @@ const refused = computed(() => campaigns.error.value?.kind === 'forbidden')
 
   <AccessDeniedView v-else-if="refused" :heading="false" />
 
-  <section v-else aria-labelledby="project-campaigns-title">
-    <h2 id="project-campaigns-title">Campagnes du projet</h2>
-    <LoadingState v-if="campaigns.loading.value" label="Chargement des campagnes…" />
-    <ErrorState
-      v-else-if="campaigns.error.value"
-      :message="campaigns.error.value.message"
-      :retryable="campaigns.error.value.retryable"
-      @retry="campaigns.reload"
-    />
-    <template v-else-if="campaigns.data.value">
-      <EmptyState v-if="campaigns.data.value.total === 0">
-        Aucune campagne n'est liée à ce projet.
-      </EmptyState>
-      <template v-else>
-        <CampaignsTable :campaigns="campaigns.data.value.campaigns" />
-        <PaginationBar
-          :offset="campaigns.data.value.offset"
-          :limit="campaigns.data.value.limit"
-          :count="campaigns.data.value.campaigns.length"
-          :total="campaigns.data.value.total"
-          @change="goTo"
-        />
+  <template v-else>
+    <!-- Les statistiques du projet : l'écran d'ensemble restreint par ?projet= (plan, section 4). -->
+    <p>
+      <RouterLink :to="{ name: 'stats', query: { projet: projectId } }"
+        >Statistiques du projet</RouterLink
+      >
+    </p>
+
+    <section aria-labelledby="project-campaigns-title">
+      <h2 id="project-campaigns-title">Campagnes du projet</h2>
+      <LoadingState v-if="campaigns.loading.value" label="Chargement des campagnes…" />
+      <ErrorState
+        v-else-if="campaigns.error.value"
+        :message="campaigns.error.value.message"
+        :retryable="campaigns.error.value.retryable"
+        @retry="campaigns.reload"
+      />
+      <template v-else-if="campaigns.data.value">
+        <EmptyState v-if="campaigns.data.value.total === 0">
+          Aucune campagne n'est liée à ce projet.
+        </EmptyState>
+        <template v-else>
+          <CampaignsTable :campaigns="campaigns.data.value.campaigns" />
+          <PaginationBar
+            :offset="campaigns.data.value.offset"
+            :limit="campaigns.data.value.limit"
+            :count="campaigns.data.value.campaigns.length"
+            :total="campaigns.data.value.total"
+            @change="goTo"
+          />
+        </template>
       </template>
-    </template>
-  </section>
+    </section>
+  </template>
 </template>
