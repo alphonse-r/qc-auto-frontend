@@ -123,7 +123,9 @@ describe("Statistiques de l'ensemble : l'écran et son accès", () => {
     expect(wrapper.find('main h1').text()).toMatch(/^Statistiques/)
   })
 
-  for (const acces of ['projectManager', 'operator'] as const) {
+  // Le project manager en est sorti avec l'écran d'ensemble pour lui : il y entre
+  // (GlobalStatsProjectManager.spec.ts, et App.spec pour le garde et le menu).
+  for (const acces of ['operator'] as const) {
     it(`${acces} : ni l'entrée du menu ni l'écran, et aucune demande`, async () => {
       const { wrapper, router, demandes } = await ouvrir(ENSEMBLE + PERIODE, {}, acces)
       expect(wrapper.find('main h1').text()).toBe('Accès refusé')

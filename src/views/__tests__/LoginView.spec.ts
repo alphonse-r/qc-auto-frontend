@@ -460,17 +460,26 @@ describe('E1 Connexion, avec un compte IDAH', () => {
     expect(signOut?.isVisible()).toBe(true)
   })
 
-  // Tâche 11, première branche : son menu gagne « Campagnes », après « Lots ».
-  it('le project manager arrive sur « Lots », avec le repli, et « Project manager » sans nom', async () => {
-    const { wrapper, router } = await signInWithIdah(FAKE_IDAH_PM_EMAIL)
-    expect(router.currentRoute.value.name).toBe('lots')
-    expect(useSessionStore().access).toBe('projectManager')
-    expect(wrapper.find('[data-test="display-name"]').text()).toBe('Project manager')
-    expect(wrapper.findAll('header nav a').map((a) => a.text())).toEqual(['Lots', 'Campagnes'])
-    // GET /runs ne lui est pas encore ouvert : le repli de la maquette.
-    expect(wrapper.find('main h1').text()).toBe('Lots')
-    expect(wrapper.text()).toContain("Saisissez le nom d'un lot pour voir ses contrôles.")
-  })
+  // Tâche 11, première branche : son menu gagne « Campagnes », après « Lots » ; l'écran
+  // d'ensemble (tests d'abord de qa) : « Statistiques », après « Campagnes ». En `it.fails`
+  // jusqu'à l'écran.
+  it.fails(
+    'le project manager arrive sur « Lots », avec le repli, et « Project manager » sans nom',
+    async () => {
+      const { wrapper, router } = await signInWithIdah(FAKE_IDAH_PM_EMAIL)
+      expect(router.currentRoute.value.name).toBe('lots')
+      expect(useSessionStore().access).toBe('projectManager')
+      expect(wrapper.find('[data-test="display-name"]').text()).toBe('Project manager')
+      expect(wrapper.findAll('header nav a').map((a) => a.text())).toEqual([
+        'Lots',
+        'Campagnes',
+        'Statistiques',
+      ])
+      // GET /runs ne lui est pas encore ouvert : le repli de la maquette.
+      expect(wrapper.find('main h1').text()).toBe('Lots')
+      expect(wrapper.text()).toContain("Saisissez le nom d'un lot pour voir ses contrôles.")
+    },
+  )
 
   it('un profil inconnu mène à « Accès non prévu », jamais à un accès par défaut', async () => {
     const { wrapper } = await signInWithIdah(FAKE_IDAH_EMAIL, {
