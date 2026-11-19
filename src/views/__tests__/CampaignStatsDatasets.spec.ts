@@ -206,64 +206,55 @@ const derniere = (demandes: Demande[]) => demandes.at(-1)!
 // --------------------------------------------------------------------------
 
 describe("Statistiques d'une campagne : la zone « Alertes par lot »", () => {
-  it.fails(
-    'se place entre la photo et le tableau par annotateur, avec ses sept colonnes',
-    async () => {
-      const { wrapper } = await ouvrir(CAMPAGNE_3 + PERIODE)
-      const photo = zone(wrapper, 'Alertes au dernier contrôle').element
-      const parLot = zone(wrapper, LOTS)
-      const parAnnotateur = zone(wrapper, ANNOTATEURS).element
-      expect(
-        photo.compareDocumentPosition(parLot.element) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy()
-      expect(
-        parLot.element.compareDocumentPosition(parAnnotateur) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy()
-      expect(parLot.findAll('thead th').map((th) => th.text())).toEqual(COLONNES)
-      expect(parLot.find('[aria-label="Tableau des alertes par lot"]').exists()).toBe(true)
-    },
-  )
+  it('se place entre la photo et le tableau par annotateur, avec ses sept colonnes', async () => {
+    const { wrapper } = await ouvrir(CAMPAGNE_3 + PERIODE)
+    const photo = zone(wrapper, 'Alertes au dernier contrôle').element
+    const parLot = zone(wrapper, LOTS)
+    const parAnnotateur = zone(wrapper, ANNOTATEURS).element
+    expect(
+      photo.compareDocumentPosition(parLot.element) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      parLot.element.compareDocumentPosition(parAnnotateur) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(parLot.findAll('thead th').map((th) => th.text())).toEqual(COLONNES)
+    expect(parLot.find('[aria-label="Tableau des alertes par lot"]').exists()).toBe(true)
+  })
 
-  it.fails(
-    "une ligne par lot, dans l'ordre du serveur, avec ses chiffres et sa règle principale",
-    async () => {
-      const { wrapper } = await ouvrir(CAMPAGNE_3 + PERIODE)
-      const attendues = [...CAMPAIGN_DATASETS[3]!].sort((a, b) =>
-        serverOrder(a.open_alerts, a.dataset, b.open_alerts, b.dataset),
-      )
-      const rangees = lignes(zone(wrapper, LOTS))
-      expect(rangees.map(premiere)).toEqual(attendues.map((l) => l.dataset))
-      expect(rangees.map(premiere)[0]).toBe('LOT_DEMO_VEHICULES')
-      attendues.forEach((attendue, i) => {
-        for (const n of [
-          attendue.runs,
-          attendue.entries,
-          attendue.open_alerts,
-          attendue.covered_entries,
-        ]) {
-          expect(nombres(rangees[i]!), attendue.dataset).toContain(String(n))
-        }
-        expect(rangees[i]!.text(), attendue.dataset).toContain(attendue.top_rule!.code)
-      })
-    },
-  )
-
-  it.fails(
-    'à alertes égales, la majuscule avant la minuscule ; « aucune » sans règle, et une activité à zéro',
-    async () => {
-      const { wrapper } = await ouvrir(CAMPAGNE_7 + PERIODE)
-      const rangees = lignes(zone(wrapper, LOTS))
-      expect(rangees.map(premiere)).toEqual([
-        'LOT_FICTIF_ZONE',
-        'LOT_FICTIF_ARCHIVE',
-        'lot_fictif_annexe',
-      ])
-      for (const rangee of rangees.slice(1)) {
-        expect(rangee.text()).toContain('aucune')
-        expect(nombres(rangee)).toContain('0')
+  it("une ligne par lot, dans l'ordre du serveur, avec ses chiffres et sa règle principale", async () => {
+    const { wrapper } = await ouvrir(CAMPAGNE_3 + PERIODE)
+    const attendues = [...CAMPAIGN_DATASETS[3]!].sort((a, b) =>
+      serverOrder(a.open_alerts, a.dataset, b.open_alerts, b.dataset),
+    )
+    const rangees = lignes(zone(wrapper, LOTS))
+    expect(rangees.map(premiere)).toEqual(attendues.map((l) => l.dataset))
+    expect(rangees.map(premiere)[0]).toBe('LOT_DEMO_VEHICULES')
+    attendues.forEach((attendue, i) => {
+      for (const n of [
+        attendue.runs,
+        attendue.entries,
+        attendue.open_alerts,
+        attendue.covered_entries,
+      ]) {
+        expect(nombres(rangees[i]!), attendue.dataset).toContain(String(n))
       }
-    },
-  )
+      expect(rangees[i]!.text(), attendue.dataset).toContain(attendue.top_rule!.code)
+    })
+  })
+
+  it('à alertes égales, la majuscule avant la minuscule ; « aucune » sans règle, et une activité à zéro', async () => {
+    const { wrapper } = await ouvrir(CAMPAGNE_7 + PERIODE)
+    const rangees = lignes(zone(wrapper, LOTS))
+    expect(rangees.map(premiere)).toEqual([
+      'LOT_FICTIF_ZONE',
+      'LOT_FICTIF_ARCHIVE',
+      'lot_fictif_annexe',
+    ])
+    for (const rangee of rangees.slice(1)) {
+      expect(rangee.text()).toContain('aucune')
+      expect(nombres(rangee)).toContain('0')
+    }
+  })
 })
 
 // --------------------------------------------------------------------------
@@ -271,130 +262,116 @@ describe("Statistiques d'une campagne : la zone « Alertes par lot »", () => {
 // --------------------------------------------------------------------------
 
 describe("Statistiques d'une campagne : les trois demandes, l'une après l'autre", () => {
-  it.fails(
-    'statistiques, puis lots sur la période rendue, puis annotateurs ; jamais deux en cours',
-    async () => {
-      const reponseStats = tenue()
-      const reponseLots = tenue()
-      const { demandes, compte } = await ouvrir(CAMPAGNE_3, {
-        'GET /campaigns/3/stats': reponseStats.handler,
-        'GET /campaigns/3/stats/datasets': reponseLots.handler,
-      })
-      expect(routes(demandes)).toEqual(['stats'])
-      // Un jour que l'écran ne pourrait pas deviner : il doit reprendre la période du serveur.
-      reponseStats.liberer(stats3({ from: '2004-03-02', to: '2004-03-31' }))
-      await flushPromises()
-      expect(routes(demandes)).toEqual(['stats', 'datasets'])
-      expect(demandes[1]!.query).toEqual({
-        from: '2004-03-02',
-        to: '2004-03-31',
-        limit: String(PAGE_SIZE),
-        offset: '0',
-      })
-      reponseLots.liberer(
-        lots({ query: new URLSearchParams(demandes[1]!.query) } as FakeRequest, 5),
-      )
-      await flushPromises()
-      expect(routes(demandes)).toEqual(['stats', 'datasets', 'annotators'])
-      expect(demandes[2]!.query.to).toBe('2004-03-31')
-      expect(compte.auPlus).toBe(1)
-    },
-  )
+  it('statistiques, puis lots sur la période rendue, puis annotateurs ; jamais deux en cours', async () => {
+    const reponseStats = tenue()
+    const reponseLots = tenue()
+    const { demandes, compte } = await ouvrir(CAMPAGNE_3, {
+      'GET /campaigns/3/stats': reponseStats.handler,
+      'GET /campaigns/3/stats/datasets': reponseLots.handler,
+    })
+    expect(routes(demandes)).toEqual(['stats'])
+    // Un jour que l'écran ne pourrait pas deviner : il doit reprendre la période du serveur.
+    reponseStats.liberer(stats3({ from: '2004-03-02', to: '2004-03-31' }))
+    await flushPromises()
+    expect(routes(demandes)).toEqual(['stats', 'datasets'])
+    expect(demandes[1]!.query).toEqual({
+      from: '2004-03-02',
+      to: '2004-03-31',
+      limit: String(PAGE_SIZE),
+      offset: '0',
+    })
+    reponseLots.liberer(lots({ query: new URLSearchParams(demandes[1]!.query) } as FakeRequest, 5))
+    await flushPromises()
+    expect(routes(demandes)).toEqual(['stats', 'datasets', 'annotators'])
+    expect(demandes[2]!.query.to).toBe('2004-03-31')
+    expect(compte.auPlus).toBe(1)
+  })
 
-  it.fails(
-    'une page des lots pendant que les annotateurs chargent attend leur réponse',
-    async () => {
-      const page2 = tenue()
-      const { wrapper, demandes, compte } = await ouvrir(CAMPAGNE_3 + PERIODE, {
-        ...TROIS_PAGES,
-        'GET /campaigns/3/stats/annotators': (request) =>
-          request.query.get('offset') === String(PAGE_SIZE)
-            ? page2.handler()
-            : annotateurs(request, 120),
-      })
-      await suivant(wrapper, ANNOTATEURS)
-      expect(derniere(demandes)).toMatchObject({
-        route: 'annotators',
-        query: { offset: String(PAGE_SIZE) },
-      })
-      await suivant(wrapper, LOTS)
-      // La page des lots attend : aucune demande de plus tant que les annotateurs chargent.
-      expect(derniere(demandes).route).toBe('annotators')
-      expect(compte.auPlus).toBe(1)
-      page2.liberer(
-        annotateurs({ query: new URLSearchParams(derniere(demandes).query) } as FakeRequest, 120),
-      )
-      await flushPromises()
-      expect(derniere(demandes)).toMatchObject({
-        route: 'datasets',
-        query: { offset: String(PAGE_SIZE) },
-      })
-      expect(compte.auPlus).toBe(1)
-      expect(premiere(lignes(zone(wrapper, LOTS))[0]!)).toBe('LOT_PAGE_051')
-      expect(premiere(lignes(zone(wrapper, ANNOTATEURS))[0]!)).toBe('annotateur.051@exemple.test')
-    },
-  )
+  it('une page des lots pendant que les annotateurs chargent attend leur réponse', async () => {
+    const page2 = tenue()
+    const { wrapper, demandes, compte } = await ouvrir(CAMPAGNE_3 + PERIODE, {
+      ...TROIS_PAGES,
+      'GET /campaigns/3/stats/annotators': (request) =>
+        request.query.get('offset') === String(PAGE_SIZE)
+          ? page2.handler()
+          : annotateurs(request, 120),
+    })
+    await suivant(wrapper, ANNOTATEURS)
+    expect(derniere(demandes)).toMatchObject({
+      route: 'annotators',
+      query: { offset: String(PAGE_SIZE) },
+    })
+    await suivant(wrapper, LOTS)
+    // La page des lots attend : aucune demande de plus tant que les annotateurs chargent.
+    expect(derniere(demandes).route).toBe('annotators')
+    expect(compte.auPlus).toBe(1)
+    page2.liberer(
+      annotateurs({ query: new URLSearchParams(derniere(demandes).query) } as FakeRequest, 120),
+    )
+    await flushPromises()
+    expect(derniere(demandes)).toMatchObject({
+      route: 'datasets',
+      query: { offset: String(PAGE_SIZE) },
+    })
+    expect(compte.auPlus).toBe(1)
+    expect(premiere(lignes(zone(wrapper, LOTS))[0]!)).toBe('LOT_PAGE_051')
+    expect(premiere(lignes(zone(wrapper, ANNOTATEURS))[0]!)).toBe('annotateur.051@exemple.test')
+  })
 
-  it.fails(
-    'une page des annotateurs pendant que les lots chargent attend leur réponse',
-    async () => {
-      const page2 = tenue()
-      const { wrapper, demandes, compte } = await ouvrir(CAMPAGNE_3 + PERIODE, {
-        ...TROIS_PAGES,
-        'GET /campaigns/3/stats/datasets': (request) =>
-          request.query.get('offset') === String(PAGE_SIZE) ? page2.handler() : lots(request, 120),
-      })
-      await suivant(wrapper, LOTS)
-      expect(derniere(demandes)).toMatchObject({
-        route: 'datasets',
-        query: { offset: String(PAGE_SIZE) },
-      })
-      await suivant(wrapper, ANNOTATEURS)
-      expect(derniere(demandes).route).toBe('datasets')
-      expect(compte.auPlus).toBe(1)
-      page2.liberer(
-        lots({ query: new URLSearchParams(derniere(demandes).query) } as FakeRequest, 120),
-      )
-      await flushPromises()
-      expect(derniere(demandes)).toMatchObject({
-        route: 'annotators',
-        query: { offset: String(PAGE_SIZE) },
-      })
-      expect(compte.auPlus).toBe(1)
-    },
-  )
+  it('une page des annotateurs pendant que les lots chargent attend leur réponse', async () => {
+    const page2 = tenue()
+    const { wrapper, demandes, compte } = await ouvrir(CAMPAGNE_3 + PERIODE, {
+      ...TROIS_PAGES,
+      'GET /campaigns/3/stats/datasets': (request) =>
+        request.query.get('offset') === String(PAGE_SIZE) ? page2.handler() : lots(request, 120),
+    })
+    await suivant(wrapper, LOTS)
+    expect(derniere(demandes)).toMatchObject({
+      route: 'datasets',
+      query: { offset: String(PAGE_SIZE) },
+    })
+    await suivant(wrapper, ANNOTATEURS)
+    expect(derniere(demandes).route).toBe('datasets')
+    expect(compte.auPlus).toBe(1)
+    page2.liberer(
+      lots({ query: new URLSearchParams(derniere(demandes).query) } as FakeRequest, 120),
+    )
+    await flushPromises()
+    expect(derniere(demandes)).toMatchObject({
+      route: 'annotators',
+      query: { offset: String(PAGE_SIZE) },
+    })
+    expect(compte.auPlus).toBe(1)
+  })
 
-  it.fails(
-    '« Précédent » qui change la page des lots pendant que les annotateurs chargent : elle attend aussi',
-    async () => {
-      let tenir = false
-      const annotateursTenus = tenue()
-      const { wrapper, router, demandes, compte } = await ouvrir(CAMPAGNE_3 + PERIODE, {
-        ...TROIS_PAGES,
-        'GET /campaigns/3/stats/annotators': (request) =>
-          tenir ? annotateursTenus.handler() : annotateurs(request, 120),
-      })
-      await suivant(wrapper, LOTS)
-      await suivant(wrapper, ANNOTATEURS)
-      expect(router.currentRoute.value.query).toMatchObject({ page_lots: '2', page: '2' })
-      tenir = true
-      // Premier retour : la page des annotateurs revient à 1, sa demande reste en cours.
-      await precedentDuNavigateur(router)
-      expect(derniere(demandes)).toMatchObject({ route: 'annotators', query: { offset: '0' } })
-      // Second retour, sans clic : la page des lots revient à 1 et doit attendre.
-      await precedentDuNavigateur(router)
-      expect(router.currentRoute.value.query.page_lots).toBeUndefined()
-      expect(derniere(demandes).route).toBe('annotators')
-      expect(compte.auPlus).toBe(1)
-      annotateursTenus.liberer(
-        annotateurs({ query: new URLSearchParams(derniere(demandes).query) } as FakeRequest, 120),
-      )
-      await flushPromises()
-      expect(derniere(demandes)).toMatchObject({ route: 'datasets', query: { offset: '0' } })
-      expect(compte.auPlus).toBe(1)
-      expect(premiere(lignes(zone(wrapper, LOTS))[0]!)).toBe('LOT_PAGE_001')
-    },
-  )
+  it('« Précédent » qui change la page des lots pendant que les annotateurs chargent : elle attend aussi', async () => {
+    let tenir = false
+    const annotateursTenus = tenue()
+    const { wrapper, router, demandes, compte } = await ouvrir(CAMPAGNE_3 + PERIODE, {
+      ...TROIS_PAGES,
+      'GET /campaigns/3/stats/annotators': (request) =>
+        tenir ? annotateursTenus.handler() : annotateurs(request, 120),
+    })
+    await suivant(wrapper, LOTS)
+    await suivant(wrapper, ANNOTATEURS)
+    expect(router.currentRoute.value.query).toMatchObject({ page_lots: '2', page: '2' })
+    tenir = true
+    // Premier retour : la page des annotateurs revient à 1, sa demande reste en cours.
+    await precedentDuNavigateur(router)
+    expect(derniere(demandes)).toMatchObject({ route: 'annotators', query: { offset: '0' } })
+    // Second retour, sans clic : la page des lots revient à 1 et doit attendre.
+    await precedentDuNavigateur(router)
+    expect(router.currentRoute.value.query.page_lots).toBeUndefined()
+    expect(derniere(demandes).route).toBe('annotators')
+    expect(compte.auPlus).toBe(1)
+    annotateursTenus.liberer(
+      annotateurs({ query: new URLSearchParams(derniere(demandes).query) } as FakeRequest, 120),
+    )
+    await flushPromises()
+    expect(derniere(demandes)).toMatchObject({ route: 'datasets', query: { offset: '0' } })
+    expect(compte.auPlus).toBe(1)
+    expect(premiere(lignes(zone(wrapper, LOTS))[0]!)).toBe('LOT_PAGE_001')
+  })
 
   it('témoin : après un échec des statistiques, ni lots ni annotateurs ne sont demandés', async () => {
     const { demandes } = await ouvrir(CAMPAGNE_3 + PERIODE, {
@@ -403,28 +380,25 @@ describe("Statistiques d'une campagne : les trois demandes, l'une après l'autre
     expect(routes(demandes)).toEqual(['stats'])
   })
 
-  it.fails(
-    'un 503 des lots : la phrase et « Réessayer » ; ni demande ni zone des annotateurs ; « Réessayer » reprend la suite',
-    async () => {
-      let echecs = 1
-      const { wrapper, demandes } = await ouvrir(CAMPAGNE_3 + PERIODE, {
-        'GET /campaigns/3/stats/datasets': (request) =>
-          echecs-- > 0
-            ? { status: 503, body: { detail: TROP_DE_CALCULS } }
-            : lots(request, 5, CAMPAIGN_DATASETS[3]),
-      })
-      const alerte = zone(wrapper, LOTS).find('[role="alert"]')
-      expect(alerte.text()).toContain(TROP_DE_CALCULS)
-      expect(routes(demandes)).toEqual(['stats', 'datasets'])
-      expect(absente(wrapper, ANNOTATEURS)).toBe(true)
-      await bouton(alerte, 'Réessayer').trigger('click')
-      await flushPromises()
-      expect(routes(demandes)).toEqual(['stats', 'datasets', 'datasets', 'annotators'])
-      expect(lignes(zone(wrapper, LOTS))).toHaveLength(5)
-    },
-  )
+  it('un 503 des lots : la phrase et « Réessayer » ; ni demande ni zone des annotateurs ; « Réessayer » reprend la suite', async () => {
+    let echecs = 1
+    const { wrapper, demandes } = await ouvrir(CAMPAGNE_3 + PERIODE, {
+      'GET /campaigns/3/stats/datasets': (request) =>
+        echecs-- > 0
+          ? { status: 503, body: { detail: TROP_DE_CALCULS } }
+          : lots(request, 5, CAMPAIGN_DATASETS[3]),
+    })
+    const alerte = zone(wrapper, LOTS).find('[role="alert"]')
+    expect(alerte.text()).toContain(TROP_DE_CALCULS)
+    expect(routes(demandes)).toEqual(['stats', 'datasets'])
+    expect(absente(wrapper, ANNOTATEURS)).toBe(true)
+    await bouton(alerte, 'Réessayer').trigger('click')
+    await flushPromises()
+    expect(routes(demandes)).toEqual(['stats', 'datasets', 'datasets', 'annotators'])
+    expect(lignes(zone(wrapper, LOTS))).toHaveLength(5)
+  })
 
-  it.fails('un 404 des lots : la phrase du serveur, sans « Réessayer » (précision 6)', async () => {
+  it('un 404 des lots : la phrase du serveur, sans « Réessayer » (précision 6)', async () => {
     const { wrapper } = await ouvrir(CAMPAGNE_3 + PERIODE, {
       'GET /campaigns/3/stats/datasets': { status: 404, body: { detail: 'Campagne 3 inconnue' } },
     })
@@ -449,7 +423,7 @@ describe("Statistiques d'une campagne : quand il n'y a pas de lot à montrer", (
     expect(wrapper.find('main').text()).not.toContain(AUCUN_LOT)
   })
 
-  it.fails('un total à zéro : la zone et sa phrase, sans tableau', async () => {
+  it('un total à zéro : la zone et sa phrase, sans tableau', async () => {
     const { wrapper } = await ouvrir(CAMPAGNE_3 + PERIODE, {
       'GET /campaigns/3/stats/datasets': (request) => lots(request, 0),
     })
@@ -458,18 +432,15 @@ describe("Statistiques d'une campagne : quand il n'y a pas de lot à montrer", (
     expect(lignes(parLot)).toHaveLength(0)
   })
 
-  it.fails(
-    'une page au-delà de la dernière : la zone sans ligne, sans la phrase, avec « Précédent »',
-    async () => {
-      const { wrapper, demandes } = await ouvrir(`${CAMPAGNE_3}${PERIODE}&page_lots=9`)
-      const demande = demandes.find((d) => d.route === 'datasets')
-      expect(demande?.query.offset).toBe(String(8 * PAGE_SIZE))
-      const parLot = zone(wrapper, LOTS)
-      expect(lignes(parLot)).toHaveLength(0)
-      expect(parLot.text()).not.toContain(AUCUN_LOT)
-      expect(bouton(parLot, 'Précédent').attributes('disabled')).toBeUndefined()
-    },
-  )
+  it('une page au-delà de la dernière : la zone sans ligne, sans la phrase, avec « Précédent »', async () => {
+    const { wrapper, demandes } = await ouvrir(`${CAMPAGNE_3}${PERIODE}&page_lots=9`)
+    const demande = demandes.find((d) => d.route === 'datasets')
+    expect(demande?.query.offset).toBe(String(8 * PAGE_SIZE))
+    const parLot = zone(wrapper, LOTS)
+    expect(lignes(parLot)).toHaveLength(0)
+    expect(parLot.text()).not.toContain(AUCUN_LOT)
+    expect(bouton(parLot, 'Précédent').attributes('disabled')).toBeUndefined()
+  })
 })
 
 // --------------------------------------------------------------------------
@@ -477,85 +448,73 @@ describe("Statistiques d'une campagne : quand il n'y a pas de lot à montrer", (
 // --------------------------------------------------------------------------
 
 describe("Statistiques d'une campagne : deux tableaux paginés", () => {
-  it.fails(
-    'une page des lots ne redemande que les lots, sous `page_lots`, et garde la page des annotateurs',
-    async () => {
-      const { wrapper, router, demandes } = await ouvrir(CAMPAGNE_3 + PERIODE, TROIS_PAGES)
-      await suivant(wrapper, ANNOTATEURS)
-      const avant = demandes.length
-      await suivant(wrapper, LOTS)
-      expect(demandes.slice(avant)).toEqual([
-        {
-          route: 'datasets',
-          campagne: 3,
-          query: {
-            from: '2026-10-18',
-            to: '2026-11-16',
-            limit: String(PAGE_SIZE),
-            offset: String(PAGE_SIZE),
-          },
+  it('une page des lots ne redemande que les lots, sous `page_lots`, et garde la page des annotateurs', async () => {
+    const { wrapper, router, demandes } = await ouvrir(CAMPAGNE_3 + PERIODE, TROIS_PAGES)
+    await suivant(wrapper, ANNOTATEURS)
+    const avant = demandes.length
+    await suivant(wrapper, LOTS)
+    expect(demandes.slice(avant)).toEqual([
+      {
+        route: 'datasets',
+        campagne: 3,
+        query: {
+          from: '2026-10-18',
+          to: '2026-11-16',
+          limit: String(PAGE_SIZE),
+          offset: String(PAGE_SIZE),
         },
-      ])
-      expect(router.currentRoute.value.query).toEqual({
-        du: '2026-10-18',
-        au: '2026-11-16',
-        page: '2',
-        page_lots: '2',
-      })
-    },
-  )
+      },
+    ])
+    expect(router.currentRoute.value.query).toEqual({
+      du: '2026-10-18',
+      au: '2026-11-16',
+      page: '2',
+      page_lots: '2',
+    })
+  })
 
-  it.fails('une page des annotateurs ne redemande pas les lots', async () => {
+  it('une page des annotateurs ne redemande pas les lots', async () => {
     const { wrapper, demandes } = await ouvrir(CAMPAGNE_3 + PERIODE, TROIS_PAGES)
     expect(routes(demandes)).toEqual(['stats', 'datasets', 'annotators'])
     await suivant(wrapper, ANNOTATEURS)
     expect(routes(demandes)).toEqual(['stats', 'datasets', 'annotators', 'annotators'])
   })
 
-  it.fails(
-    'une adresse avec `page_lots` demande cette page des lots, et la première des annotateurs',
-    async () => {
-      const { demandes } = await ouvrir(`${CAMPAGNE_3}${PERIODE}&page_lots=2`, TROIS_PAGES)
-      expect(demandes.find((d) => d.route === 'datasets')?.query.offset).toBe(String(PAGE_SIZE))
-      expect(demandes.find((d) => d.route === 'annotators')?.query.offset).toBe('0')
-    },
-  )
+  it('une adresse avec `page_lots` demande cette page des lots, et la première des annotateurs', async () => {
+    const { demandes } = await ouvrir(`${CAMPAGNE_3}${PERIODE}&page_lots=2`, TROIS_PAGES)
+    expect(demandes.find((d) => d.route === 'datasets')?.query.offset).toBe(String(PAGE_SIZE))
+    expect(demandes.find((d) => d.route === 'annotators')?.query.offset).toBe('0')
+  })
 
-  it.fails(
-    'changer la période depuis la page 2 des lots la ramène à la première, et redemande les trois',
-    async () => {
-      const { wrapper, router, demandes } = await ouvrir(CAMPAGNE_3 + PERIODE, TROIS_PAGES)
-      await suivant(wrapper, LOTS)
-      const avant = demandes.length
-      await choisir(wrapper, '2026-09-01', '2026-09-30')
-      expect(router.currentRoute.value.query).toEqual({ du: '2026-09-01', au: '2026-09-30' })
-      expect(routes(demandes.slice(avant))).toEqual(['stats', 'datasets', 'annotators'])
-      expect(demandes[avant + 1]!.query).toEqual({
-        from: '2026-09-01',
-        to: '2026-09-30',
-        limit: String(PAGE_SIZE),
-        offset: '0',
-      })
-    },
-  )
+  it('changer la période depuis la page 2 des lots la ramène à la première, et redemande les trois', async () => {
+    const { wrapper, router, demandes } = await ouvrir(CAMPAGNE_3 + PERIODE, TROIS_PAGES)
+    await suivant(wrapper, LOTS)
+    const avant = demandes.length
+    await choisir(wrapper, '2026-09-01', '2026-09-30')
+    expect(router.currentRoute.value.query).toEqual({ du: '2026-09-01', au: '2026-09-30' })
+    expect(routes(demandes.slice(avant))).toEqual(['stats', 'datasets', 'annotators'])
+    expect(demandes[avant + 1]!.query).toEqual({
+      from: '2026-09-01',
+      to: '2026-09-30',
+      limit: String(PAGE_SIZE),
+      offset: '0',
+    })
+  })
 
-  it.fails(
-    "pendant le chargement d'une autre période, aucun lot de l'ancienne ne s'affiche",
-    async () => {
-      const nouvelle = tenue()
-      const { wrapper, router } = await ouvrir(CAMPAGNE_3 + PERIODE, {
-        'GET /campaigns/3/stats': (request) =>
-          request.query.get('to') === '2026-09-30' ? nouvelle.handler() : stats3(),
-      })
-      expect(wrapper.find('main').text()).toContain('LOT_DEMO_VEHICULES')
-      await router.push(`${CAMPAGNE_3}?du=2026-09-01&au=2026-09-30`)
-      await flushPromises()
-      expect(wrapper.find('main').text()).not.toContain('LOT_DEMO_VEHICULES')
-      nouvelle.liberer(stats3({ from: '2026-09-01', to: '2026-09-30' }))
-      await flushPromises()
-      expect(wrapper.find('main').text()).toContain('LOT_DEMO_VEHICULES')
-    },
-  )
+  it("pendant le chargement d'une autre période, aucun lot de l'ancienne ne s'affiche", async () => {
+    const nouvelle = tenue()
+    const { wrapper, router } = await ouvrir(CAMPAGNE_3 + PERIODE, {
+      'GET /campaigns/3/stats': (request) =>
+        request.query.get('to') === '2026-09-30' ? nouvelle.handler() : stats3(),
+    })
+    expect(wrapper.find('main').text()).toContain('LOT_DEMO_VEHICULES')
+    await router.push(`${CAMPAGNE_3}?du=2026-09-01&au=2026-09-30`)
+    await flushPromises()
+    expect(wrapper.find('main').text()).not.toContain('LOT_DEMO_VEHICULES')
+    nouvelle.liberer(stats3({ from: '2026-09-01', to: '2026-09-30' }))
+    await flushPromises()
+    expect(wrapper.find('main').text()).toContain('LOT_DEMO_VEHICULES')
+  })
 })
 
 // --------------------------------------------------------------------------
@@ -590,7 +549,7 @@ const LOTS_PIEGES: Record<string, Reponse> = {
 }
 
 describe("Statistiques d'une campagne : le lien vers l'historique d'un lot", () => {
-  it.fails("le nom d'un lot piégé mène à l'historique de ce lot, et de lui seul", async () => {
+  it("le nom d'un lot piégé mène à l'historique de ce lot, et de lui seul", async () => {
     const { wrapper, router } = await ouvrir(CAMPAGNE_3 + PERIODE, LOTS_PIEGES)
     const rangee = lignes(zone(wrapper, LOTS)).find((l) => premiere(l) === NOM_PIEGE)
     expect(rangee, 'la ligne du lot piégé').toBeDefined()
@@ -604,20 +563,17 @@ describe("Statistiques d'une campagne : le lien vers l'historique d'un lot", () 
     expect(router.currentRoute.value.params.dataset).toBe(NOM_PIEGE)
   })
 
-  it.fails(
-    "chaque ligne porte son lien, et un nom, un code et une date absente s'affichent comme du texte",
-    async () => {
-      const { wrapper, router } = await ouvrir(CAMPAGNE_3 + PERIODE, LOTS_PIEGES)
-      const parLot = zone(wrapper, LOTS)
-      const rangees = lignes(parLot)
-      expect(rangees.map(premiere)).toEqual([NOM_PIEGE, NOM_EN_BALISE, 'LOT_SANS_DATE'])
-      for (const rangee of rangees) {
-        const attendu = router.resolve({ name: 'lot', params: { dataset: premiere(rangee) } }).href
-        expect(rangee.find('a').attributes('href')).toBe(attendu)
-      }
-      expect(parLot.find('img').exists()).toBe(false)
-      expect(parLot.text()).toContain(CODE_EN_BALISE)
-      expect(rangees[2]!.text()).toContain('aucun')
-    },
-  )
+  it("chaque ligne porte son lien, et un nom, un code et une date absente s'affichent comme du texte", async () => {
+    const { wrapper, router } = await ouvrir(CAMPAGNE_3 + PERIODE, LOTS_PIEGES)
+    const parLot = zone(wrapper, LOTS)
+    const rangees = lignes(parLot)
+    expect(rangees.map(premiere)).toEqual([NOM_PIEGE, NOM_EN_BALISE, 'LOT_SANS_DATE'])
+    for (const rangee of rangees) {
+      const attendu = router.resolve({ name: 'lot', params: { dataset: premiere(rangee) } }).href
+      expect(rangee.find('a').attributes('href')).toBe(attendu)
+    }
+    expect(parLot.find('img').exists()).toBe(false)
+    expect(parLot.text()).toContain(CODE_EN_BALISE)
+    expect(rangees[2]!.text()).toContain('aucun')
+  })
 })
