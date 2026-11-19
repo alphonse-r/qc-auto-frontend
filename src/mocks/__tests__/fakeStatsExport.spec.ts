@@ -206,16 +206,13 @@ describe("le faux serveur, l'export de l'ensemble", () => {
     }
   })
 
-  it("refuse l'export de l'ensemble à qui n'est pas admin, et celui d'une campagne à l'opérateur", async () => {
-    for (const access of ['projectManager', 'operator'] as const) {
-      await expect(
-        createTestApi(access).api.exportStats('campaigns', PERIOD),
-        access,
-      ).rejects.toMatchObject({ kind: 'forbidden' })
-    }
-    // Le project manager exporte ses campagnes depuis la ligne R (fakeStatsProjectManager.spec).
-    await expect(
-      createTestApi('operator').api.exportCampaignStats(3, 'annotators', PERIOD),
-    ).rejects.toMatchObject({ kind: 'forbidden' })
+  it("refuse les deux exports à l'opérateur", async () => {
+    // Le project manager exporte ses campagnes et son ensemble depuis la ligne R
+    // (fakeStatsProjectManager.spec, fakeGlobalStatsProjectManager.spec).
+    const { api } = createTestApi('operator')
+    await expect(api.exportStats('campaigns', PERIOD)).rejects.toMatchObject({ kind: 'forbidden' })
+    await expect(api.exportCampaignStats(3, 'annotators', PERIOD)).rejects.toMatchObject({
+      kind: 'forbidden',
+    })
   })
 })

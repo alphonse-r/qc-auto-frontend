@@ -76,13 +76,6 @@ describe('le faux serveur, statistiques du project manager', () => {
         }
       }
     })
-
-    it(`${who} : l'ensemble reste à l'admin`, async () => {
-      await expect(api.getStats(PERIOD, PAGE)).rejects.toMatchObject({ kind: 'forbidden' })
-      await expect(api.exportStats('campaigns', PERIOD)).rejects.toMatchObject({
-        kind: 'forbidden',
-      })
-    })
   }
 
   it('ne lui montre ni alerte du développeur, ni règle hors catalogue, ni ligne à null', () => {

@@ -3,6 +3,7 @@ import { computed, onMounted, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { useApi } from '@/api'
+import { useSessionStore } from '@/auth/session'
 import type { GlobalExportTable } from '@/api/endpoints'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
@@ -22,9 +23,10 @@ import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
  * Les statistiques de l'ensemble (tâche 10, seconde branche, plan frontend-statistiques.md,
- * section 4, contrat 0.56 à 0.61), pour l'admin. La même période, la même activité, la
- * même photo et les mêmes répartitions que l'écran d'une campagne, puis le tableau par
- * campagne, paginé par 50.
+ * section 4, contrat 0.56 à 0.61), pour l'admin, et pour le project manager, qui ne reçoit
+ * que les campagnes de ses projets avec ses chiffres (contrat 0.69). La même période, la
+ * même activité, la même photo et les mêmes répartitions que l'écran d'une campagne, puis
+ * le tableau par campagne, paginé par 50.
  *
  * Une seule demande de statistiques, `GET /stats` : elle porte l'ensemble et la page du
  * tableau. Chaque chiffre d'ensemble est, d'après le contrat, la somme de ses lignes :
@@ -33,6 +35,7 @@ import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
  * l'export).
  */
 const api = useApi()
+const session = useSessionStore()
 const { offset, goTo } = usePageOffset()
 const period = useStatsPeriod()
 const queue = useRequestQueue()
@@ -144,7 +147,14 @@ const exportError = (table: GlobalExportTable) =>
 
     <section aria-labelledby="campaigns-title">
       <h2 id="campaigns-title">Alertes par campagne</h2>
-      <p v-if="stats.data.value.total === 0">Aucune campagne.</p>
+      <!-- Pour le project manager, aucune campagne n'est liée à ses projets (ADR 0006). -->
+      <p v-if="stats.data.value.total === 0">
+        {{
+          session.access === 'admin'
+            ? 'Aucune campagne.'
+            : "Aucune campagne n'est liée à vos projets."
+        }}
+      </p>
       <template v-else>
         <StatsRowsTable
           label="Tableau des alertes par campagne"

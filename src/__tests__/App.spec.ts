@@ -23,21 +23,21 @@ const SCREENS: { path: string; open: readonly AccessType[] }[] = [
   { path: '/campagnes', open: ['projectManager', 'admin'] },
   { path: '/campagnes/3', open: ['projectManager', 'admin'] },
   // Les statistiques d'une campagne, pour lui aussi (tâche 11, seconde branche, contrat
-  // 0.67) ; l'écran d'ensemble reste à l'admin (précision 3 d'architect).
+  // 0.67), et l'écran d'ensemble (contrat 0.69, plan de l'écran d'ensemble pour lui).
   { path: '/campagnes/3/statistiques', open: ['projectManager', 'admin'] },
-  { path: '/statistiques', open: ['admin'] },
+  { path: '/statistiques', open: ['projectManager', 'admin'] },
 ]
 
 const MENUS: Record<AccessType, string[]> = {
   operator: ['Mes alertes'],
-  projectManager: ['Lots', 'Campagnes'],
+  projectManager: ['Lots', 'Campagnes', 'Statistiques'],
   admin: ['Lots', 'Campagnes', 'Lancer un contrôle', 'Statistiques'],
 }
 
 /**
- * Tests d'abord de la tâche 11 (écrits par qa, une branche après l'autre) : ce qui change
- * pour le project manager, en `it.fails` jusqu'à l'écran. Ces ensembles se vident quand il
- * passe.
+ * Tests d'abord des écrans du project manager (écrits par qa, une branche après l'autre) :
+ * ce qui change pour lui, en `it.fails` jusqu'à l'écran. Ces ensembles se vident quand il
+ * passe. Aujourd'hui : l'écran d'ensemble des statistiques.
  * Le corps de ces tests est nommé avant l'appel : le lint ne reconnaît pas `it` choisi
  * par une condition.
  */

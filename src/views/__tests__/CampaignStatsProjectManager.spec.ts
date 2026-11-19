@@ -23,8 +23,8 @@ import { lignes, nombres, zone } from '../../../tests/support/statistiques'
  *
  * Ce que l'écran doit tenir pour lui (`mountAs('projectManager')`, faux serveur `bb0e276`) :
  * - E9 lui montre « Statistiques de la campagne » ; l'écran garde son titre et son fil
- *   d'Ariane vers ses campagnes ; aucun lien vers `/statistiques`, ni au menu, ni au fil,
- *   ni dans l'écran (précision 3) ;
+ *   d'Ariane vers ses campagnes ; son menu, avec « Statistiques » depuis l'écran d'ensemble
+ *   pour lui (la précision 3 de la tâche 11 est tombée) ;
  * - ses chiffres, filtrés par le serveur et affichés tels quels (précision 2) : la photo,
  *   les trois répartitions sans règle du développeur ni règle sortie du catalogue, le
  *   tableau par annotateur, le tableau par lot ; ses fichiers CSV sont ceux de ses données ;
@@ -119,10 +119,6 @@ async function aller(router: Router, chemin: string) {
 
 const texte = (wrapper: VueWrapper) => wrapper.find('main').text()
 const routes = (demandes: Demande[]) => demandes.map((d) => d.route)
-const liens = (wrapper: VueWrapper) => wrapper.findAll('a').map((a) => a.attributes('href') ?? '')
-/** Un lien vers l'écran d'ensemble, `/statistiques`, avec ou sans période. */
-const versLEnsemble = (href: string) =>
-  href === '/statistiques' || href.startsWith('/statistiques?')
 
 /** La ligne d'un tableau dont le texte contient `libelle`, seule de son espèce. */
 function ligne(element: DOMWrapper<Element>, libelle: string): DOMWrapper<Element> {
@@ -146,7 +142,9 @@ describe("Statistiques d'une campagne, pour le project manager : l'accès et les
     expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
   })
 
-  it('son titre, son fil d’Ariane vers ses campagnes, et aucun lien vers /statistiques (précision 3)', async () => {
+  // L'écran d'ensemble pour lui (tests d'abord de qa) : son menu gagne « Statistiques ». En
+  // `it.fails` jusqu'à l'écran.
+  it('son titre, son fil d’Ariane vers ses campagnes, et son menu', async () => {
     const { wrapper } = await ouvrir(CAMPAGNE_3)
     expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
     const fil = wrapper.find('nav[aria-label="Fil d\'Ariane"]')
@@ -159,9 +157,11 @@ describe("Statistiques d'une campagne, pour le project manager : l'accès et les
       '/campagnes',
       '/campagnes/3',
     ])
-    expect(wrapper.findAll('header nav a').map((a) => a.text())).toEqual(['Lots', 'Campagnes'])
-    // Sur toute la page : le menu, le fil d'Ariane et l'écran.
-    expect(liens(wrapper).filter(versLEnsemble)).toEqual([])
+    expect(wrapper.findAll('header nav a').map((a) => a.text())).toEqual([
+      'Lots',
+      'Campagnes',
+      'Statistiques',
+    ])
   })
 })
 
