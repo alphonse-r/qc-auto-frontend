@@ -276,3 +276,12 @@ test('lancé par un lien symbolique, le script échoue sur un dossier sans verro
     rmSync(dossier, { recursive: true, force: true })
   }
 })
+
+test('le fichier d’exceptions du dépôt est lisible et sans faute', async () => {
+  // Les autres essais lisent leur propre exemple : celui-ci garde le fichier vivant, que
+  // le script lit en vrai. Une exception expirée y est aussi une faute, comme pour l'audit.
+  const { lireExceptions } = await import('./audit-npm.mjs')
+  const vivant = lire('../securite/audit-exceptions.json')
+  const { fautes } = lireExceptions(vivant, new Date().toISOString().slice(0, 10))
+  assert.deepEqual(fautes, [])
+})
