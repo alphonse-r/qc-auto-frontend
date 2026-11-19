@@ -310,6 +310,25 @@ describe("Statistiques d'un projet : d'un projet à l'autre (précision 7)", () 
     expect(demandes).toHaveLength(avant)
   })
 
+  // Validation de b06a2df (qa) : arrivé par une valeur hors de la forme, l'écran n'avait lu
+  // aucun catalogue ; le menu « Statistiques » ou un projet valable, dans la même adresse,
+  // le laissaient sans les noms des règles.
+  for (const arrivee of [ENSEMBLE, `${ENSEMBLE}?projet=101`]) {
+    it.fails(
+      `d’une valeur hors de la forme à ${arrivee} : le même écran qu’une arrivée directe`,
+      async () => {
+        const direct = await ouvrir(arrivee, { [STATS]: stats101() })
+        const attendu = texte(direct.wrapper)
+        direct.wrapper.unmount()
+        const { wrapper, router } = await ouvrir(`${ENSEMBLE}?projet=zz%20yy`, {
+          [STATS]: stats101(),
+        })
+        await aller(router, arrivee)
+        expect(texte(wrapper)).toBe(attendu)
+      },
+    )
+  }
+
   it('un 403 sur un projet : « accès refusé » sous le titre du projet, sans autre lien', async () => {
     const { wrapper } = await ouvrir(`${ENSEMBLE}?projet=101`, { [STATS]: FORBIDDEN_REPLY })
     expect(titre(wrapper)).toBe(`Statistiques · ${NOM_101}`)
