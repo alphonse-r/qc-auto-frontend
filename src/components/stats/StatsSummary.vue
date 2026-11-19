@@ -24,8 +24,14 @@ const props = defineProps<{
   catalogue: readonly Rule[] | null
 }>()
 
-/** Sous la photo, ce qui est propre à l'écran (le dernier contrôle d'une campagne). */
-defineSlots<{ 'last-run'?(): unknown }>()
+/**
+ * Sous la photo, ce qui est propre à l'écran (le dernier contrôle d'une campagne) ; sous
+ * chaque répartition, son bouton de téléchargement.
+ */
+defineSlots<{
+  'last-run'?(): unknown
+  export?(props: { table: 'by_rule' | 'by_severity' | 'by_recipient' }): unknown
+}>()
 
 const rulesByCode = computed(
   () => new Map<string, Rule>((props.catalogue ?? []).map((rule) => [rule.code, rule])),
@@ -115,6 +121,7 @@ function failedRunsWarning(count: number): string {
           <span v-if="ruleOutOfCatalogue(row.code)" class="remark"> règle sortie du catalogue</span>
         </template>
       </DistributionTable>
+      <slot name="export" table="by_rule" />
     </section>
 
     <section aria-labelledby="by-severity-title">
@@ -130,6 +137,7 @@ function failedRunsWarning(count: number): string {
           <SeverityBadge v-else :value="row.severity" />
         </template>
       </DistributionTable>
+      <slot name="export" table="by_severity" />
     </section>
 
     <section aria-labelledby="by-recipient-title">
@@ -145,6 +153,7 @@ function failedRunsWarning(count: number): string {
           <RecipientBadge v-else :value="row.recipient" />
         </template>
       </DistributionTable>
+      <slot name="export" table="by_recipient" />
     </section>
   </template>
 </template>

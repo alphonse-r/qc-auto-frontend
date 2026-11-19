@@ -268,141 +268,123 @@ async function pageSuivante(wrapper: VueWrapper, titre: string) {
 // --------------------------------------------------------------------------
 
 describe("Téléchargement en CSV : l'écran d'une campagne", () => {
-  it.fails(
-    'un bouton sous chacun des cinq tableaux ; celui des annotateurs prévient des e-mails',
-    async () => {
-      const { wrapper } = await ouvrir(CAMPAGNE_3, { 'GET /campaigns/3/stats': stats3() })
-      for (const [titre, table] of TABLEAUX_D_UNE_CAMPAGNE) {
-        const attendu = table === 'annotators' ? TELECHARGER_AVEC_EMAILS : TELECHARGER
-        expect(boutonDe(zone(wrapper, titre)).text(), titre).toBe(attendu)
-      }
-      expect(boutons(wrapper)).toHaveLength(TABLEAUX_D_UNE_CAMPAGNE.length)
-    },
-  )
+  it('un bouton sous chacun des cinq tableaux ; celui des annotateurs prévient des e-mails', async () => {
+    const { wrapper } = await ouvrir(CAMPAGNE_3, { 'GET /campaigns/3/stats': stats3() })
+    for (const [titre, table] of TABLEAUX_D_UNE_CAMPAGNE) {
+      const attendu = table === 'annotators' ? TELECHARGER_AVEC_EMAILS : TELECHARGER
+      expect(boutonDe(zone(wrapper, titre)).text(), titre).toBe(attendu)
+    }
+    expect(boutons(wrapper)).toHaveLength(TABLEAUX_D_UNE_CAMPAGNE.length)
+  })
 
   for (const [titre, table] of TABLEAUX_D_UNE_CAMPAGNE) {
-    it.fails(
-      `« ${titre} » : table=${table}, la période rendue, et le fichier du serveur sous le nom du contrat`,
-      async () => {
-        const { wrapper, demandes } = await ouvrir(CAMPAGNE_3, {
-          'GET /campaigns/3/stats': stats3(),
-        })
-        await telecharger(wrapper, titre)
-        expect(exports(demandes)).toEqual([
-          { route: EXPORT_3, query: { table, from: RENDUE.from, to: RENDUE.to } },
-        ])
-        expect(fichiers.map((f) => f.nom)).toEqual([
-          `statistiques-campagne-3-${table}-${RENDUE.to}.csv`,
-        ])
-        expect(await octets(fichiers[0]!.blob)).toEqual(attendus(campaignExportCsv(3, table)))
-      },
-    )
+    it(`« ${titre} » : table=${table}, la période rendue, et le fichier du serveur sous le nom du contrat`, async () => {
+      const { wrapper, demandes } = await ouvrir(CAMPAGNE_3, {
+        'GET /campaigns/3/stats': stats3(),
+      })
+      await telecharger(wrapper, titre)
+      expect(exports(demandes)).toEqual([
+        { route: EXPORT_3, query: { table, from: RENDUE.from, to: RENDUE.to } },
+      ])
+      expect(fichiers.map((f) => f.nom)).toEqual([
+        `statistiques-campagne-3-${table}-${RENDUE.to}.csv`,
+      ])
+      expect(await octets(fichiers[0]!.blob)).toEqual(attendus(campaignExportCsv(3, table)))
+    })
   }
 
-  it.fails(
-    'pendant un export, son bouton est occupé et les autres inactifs ; ensuite, tous actifs',
-    async () => {
-      const reponse = tenue()
-      const { wrapper } = await ouvrir(CAMPAGNE_3, {
-        'GET /campaigns/3/stats': stats3(),
-        [EXPORT_3]: reponse.handler,
-      })
-      await telecharger(wrapper, 'Alertes par règle')
-      const enCours = boutonDe(zone(wrapper, 'Alertes par règle'))
-      expect(enCours.attributes('aria-busy')).toBe('true')
-      for (const bouton of boutons(wrapper)) {
-        expect(inactif(bouton), bouton.text()).toBe(true)
-      }
-      reponse.liberer({
+  it('pendant un export, son bouton est occupé et les autres inactifs ; ensuite, tous actifs', async () => {
+    const reponse = tenue()
+    const { wrapper } = await ouvrir(CAMPAGNE_3, {
+      'GET /campaigns/3/stats': stats3(),
+      [EXPORT_3]: reponse.handler,
+    })
+    await telecharger(wrapper, 'Alertes par règle')
+    const enCours = boutonDe(zone(wrapper, 'Alertes par règle'))
+    expect(enCours.attributes('aria-busy')).toBe('true')
+    for (const bouton of boutons(wrapper)) {
+      expect(inactif(bouton), bouton.text()).toBe(true)
+    }
+    reponse.liberer({
+      status: 200,
+      rawBody: campaignExportCsv(3, 'by_rule'),
+      contentType: 'text/csv; charset=utf-8',
+    })
+    await flushPromises()
+    expect(fichiers).toHaveLength(1)
+    for (const bouton of boutons(wrapper)) {
+      expect(inactif(bouton), bouton.text()).toBe(false)
+    }
+  })
+
+  it("pendant une demande de statistiques, les boutons sont inactifs et un clic n'exporte rien", async () => {
+    const page2 = tenue()
+    const { wrapper, demandes } = await ouvrir(CAMPAGNE_3, {
+      'GET /campaigns/3/stats': stats3(),
+      'GET /campaigns/3/stats/annotators': (request) =>
+        request.query.get('offset') === '50' ? page2.handler() : annotateurs(request, 120),
+    })
+    expect(boutons(wrapper).length).toBeGreaterThan(0)
+    await pageSuivante(wrapper, 'Alertes par annotateur')
+    for (const bouton of boutons(wrapper)) {
+      expect(inactif(bouton), bouton.text()).toBe(true)
+    }
+    await boutonDe(zone(wrapper, 'Alertes par règle')).trigger('click')
+    await flushPromises()
+    page2.liberer(
+      annotateurs(
+        {
+          query: new URLSearchParams({ offset: '50', limit: '50', to: RENDUE.to }),
+        } as FakeRequest,
+        120,
+      ),
+    )
+    await flushPromises()
+    expect(exports(demandes)).toEqual([])
+    expect(fichiers).toEqual([])
+  })
+
+  it('un échec s’affiche sous le bouton, avec la phrase du serveur, sans relance', async () => {
+    const { wrapper, demandes } = await ouvrir(CAMPAGNE_3, {
+      'GET /campaigns/3/stats': stats3(),
+      [EXPORT_3]: { status: 503, body: { detail: TROP_DE_CALCULS } },
+    })
+    await telecharger(wrapper, 'Alertes par lot')
+    expect(zone(wrapper, 'Alertes par lot').find('[role="alert"]').text()).toContain(
+      TROP_DE_CALCULS,
+    )
+    await flushPromises()
+    expect(exports(demandes)).toHaveLength(1)
+    expect(fichiers).toEqual([])
+  })
+
+  it('pas de bouton sans contrôle, ni sous un tableau par lot réduit à sa phrase', async () => {
+    const sansControle = await ouvrir(CAMPAGNE_9)
+    expect(sansControle.wrapper.find('main').text()).toContain(
+      'Aucun contrôle pour cette campagne à cette date.',
+    )
+    expect(boutons(sansControle.wrapper)).toEqual([])
+    sansControle.wrapper.unmount()
+    const { wrapper } = await ouvrir(CAMPAGNE_3, {
+      'GET /campaigns/3/stats': stats3(),
+      'GET /campaigns/3/stats/datasets': (request) => ({
         status: 200,
-        rawBody: campaignExportCsv(3, 'by_rule'),
-        contentType: 'text/csv; charset=utf-8',
-      })
-      await flushPromises()
-      expect(fichiers).toHaveLength(1)
-      for (const bouton of boutons(wrapper)) {
-        expect(inactif(bouton), bouton.text()).toBe(false)
-      }
-    },
-  )
-
-  it.fails(
-    "pendant une demande de statistiques, les boutons sont inactifs et un clic n'exporte rien",
-    async () => {
-      const page2 = tenue()
-      const { wrapper, demandes } = await ouvrir(CAMPAGNE_3, {
-        'GET /campaigns/3/stats': stats3(),
-        'GET /campaigns/3/stats/annotators': (request) =>
-          request.query.get('offset') === '50' ? page2.handler() : annotateurs(request, 120),
-      })
-      expect(boutons(wrapper).length).toBeGreaterThan(0)
-      await pageSuivante(wrapper, 'Alertes par annotateur')
-      for (const bouton of boutons(wrapper)) {
-        expect(inactif(bouton), bouton.text()).toBe(true)
-      }
-      await boutonDe(zone(wrapper, 'Alertes par règle')).trigger('click')
-      await flushPromises()
-      page2.liberer(
-        annotateurs(
-          {
-            query: new URLSearchParams({ offset: '50', limit: '50', to: RENDUE.to }),
-          } as FakeRequest,
-          120,
-        ),
-      )
-      await flushPromises()
-      expect(exports(demandes)).toEqual([])
-      expect(fichiers).toEqual([])
-    },
-  )
-
-  it.fails(
-    'un échec s’affiche sous le bouton, avec la phrase du serveur, sans relance',
-    async () => {
-      const { wrapper, demandes } = await ouvrir(CAMPAGNE_3, {
-        'GET /campaigns/3/stats': stats3(),
-        [EXPORT_3]: { status: 503, body: { detail: TROP_DE_CALCULS } },
-      })
-      await telecharger(wrapper, 'Alertes par lot')
-      expect(zone(wrapper, 'Alertes par lot').find('[role="alert"]').text()).toContain(
-        TROP_DE_CALCULS,
-      )
-      await flushPromises()
-      expect(exports(demandes)).toHaveLength(1)
-      expect(fichiers).toEqual([])
-    },
-  )
-
-  it.fails(
-    'pas de bouton sans contrôle, ni sous un tableau par lot réduit à sa phrase',
-    async () => {
-      const sansControle = await ouvrir(CAMPAGNE_9)
-      expect(sansControle.wrapper.find('main').text()).toContain(
-        'Aucun contrôle pour cette campagne à cette date.',
-      )
-      expect(boutons(sansControle.wrapper)).toEqual([])
-      sansControle.wrapper.unmount()
-      const { wrapper } = await ouvrir(CAMPAGNE_3, {
-        'GET /campaigns/3/stats': stats3(),
-        'GET /campaigns/3/stats/datasets': (request) => ({
-          status: 200,
-          body: {
-            campaign: { id: 3, name: 'Campagne démo' },
-            period: { from: request.query.get('from'), to: request.query.get('to') },
-            total: 0,
-            limit: 50,
-            offset: 0,
-            datasets: [],
-          },
-        }),
-      })
-      const parLot = zone(wrapper, 'Alertes par lot')
-      expect(parLot.text()).toContain('Aucun lot contrôlé pour cette campagne à cette date.')
-      expect(parLot.findAll('button').filter((b) => b.text().startsWith(TELECHARGER))).toEqual([])
-      // Témoin : les autres tableaux affichés ont leur bouton.
-      expect(boutonDe(zone(wrapper, 'Alertes par règle')).exists()).toBe(true)
-    },
-  )
+        body: {
+          campaign: { id: 3, name: 'Campagne démo' },
+          period: { from: request.query.get('from'), to: request.query.get('to') },
+          total: 0,
+          limit: 50,
+          offset: 0,
+          datasets: [],
+        },
+      }),
+    })
+    const parLot = zone(wrapper, 'Alertes par lot')
+    expect(parLot.text()).toContain('Aucun lot contrôlé pour cette campagne à cette date.')
+    expect(parLot.findAll('button').filter((b) => b.text().startsWith(TELECHARGER))).toEqual([])
+    // Témoin : les autres tableaux affichés ont leur bouton.
+    expect(boutonDe(zone(wrapper, 'Alertes par règle')).exists()).toBe(true)
+  })
 })
 
 // --------------------------------------------------------------------------
@@ -410,88 +392,79 @@ describe("Téléchargement en CSV : l'écran d'une campagne", () => {
 // --------------------------------------------------------------------------
 
 describe("Téléchargement en CSV : la file de l'écran et les réponses tardives", () => {
-  it.fails(
-    "export puis page : l'export est annulé, la page part ensuite, jamais deux demandes en cours",
-    async () => {
-      const reponse = tenue()
-      const { wrapper, client, demandes } = await ouvrir(CAMPAGNE_3, {
-        'GET /campaigns/3/stats': stats3(),
-        'GET /campaigns/3/stats/annotators': (request) => annotateurs(request, 120),
-        [EXPORT_3]: reponse.handler,
-      })
-      const compte = compterLesDemandes(client)
-      await telecharger(wrapper, 'Alertes par règle')
-      expect(exports(demandes)).toHaveLength(1)
-      await pageSuivante(wrapper, 'Alertes par annotateur')
-      expect(demandes.at(-1)).toMatchObject({
-        route: 'GET /campaigns/3/stats/annotators',
-        query: { offset: '50' },
-      })
-      expect(compte.auPlus).toBe(1)
-      reponse.liberer({
-        status: 200,
-        rawBody: campaignExportCsv(3, 'by_rule'),
-        contentType: 'text/csv; charset=utf-8',
-      })
-      await flushPromises()
-      expect(fichiers).toEqual([])
-      expect(wrapper.find('main [role="alert"]').exists()).toBe(false)
-    },
-  )
+  it("export puis page : l'export est annulé, la page part ensuite, jamais deux demandes en cours", async () => {
+    const reponse = tenue()
+    const { wrapper, client, demandes } = await ouvrir(CAMPAGNE_3, {
+      'GET /campaigns/3/stats': stats3(),
+      'GET /campaigns/3/stats/annotators': (request) => annotateurs(request, 120),
+      [EXPORT_3]: reponse.handler,
+    })
+    const compte = compterLesDemandes(client)
+    await telecharger(wrapper, 'Alertes par règle')
+    expect(exports(demandes)).toHaveLength(1)
+    await pageSuivante(wrapper, 'Alertes par annotateur')
+    expect(demandes.at(-1)).toMatchObject({
+      route: 'GET /campaigns/3/stats/annotators',
+      query: { offset: '50' },
+    })
+    expect(compte.auPlus).toBe(1)
+    reponse.liberer({
+      status: 200,
+      rawBody: campaignExportCsv(3, 'by_rule'),
+      contentType: 'text/csv; charset=utf-8',
+    })
+    await flushPromises()
+    expect(fichiers).toEqual([])
+    expect(wrapper.find('main [role="alert"]').exists()).toBe(false)
+  })
 
-  it.fails(
-    "export puis autre période : l'export est annulé, les statistiques repartent, rien ne sort de l'export",
-    async () => {
-      const reponse = tenue()
-      const { wrapper, router, client, demandes } = await ouvrir(CAMPAGNE_3, {
-        'GET /campaigns/3/stats': (request) =>
-          request.query.get('to') === '2026-09-30'
-            ? stats3({ from: '2026-09-01', to: '2026-09-30' })
-            : stats3(),
-        [EXPORT_3]: reponse.handler,
-      })
-      const compte = compterLesDemandes(client)
-      await telecharger(wrapper, 'Alertes par gravité')
-      const avant = demandes.length
-      await aller(router, CAMPAGNE_3 + AUTRE_PERIODE)
-      expect(demandes[avant]).toMatchObject({ route: 'GET /campaigns/3/stats' })
-      expect(compte.auPlus).toBe(1)
-      reponse.liberer({ status: 503, body: { detail: TROP_DE_CALCULS } })
-      await flushPromises()
-      expect(fichiers).toEqual([])
-      expect(wrapper.find('main').text()).not.toContain(TROP_DE_CALCULS)
-    },
-  )
+  it("export puis autre période : l'export est annulé, les statistiques repartent, rien ne sort de l'export", async () => {
+    const reponse = tenue()
+    const { wrapper, router, client, demandes } = await ouvrir(CAMPAGNE_3, {
+      'GET /campaigns/3/stats': (request) =>
+        request.query.get('to') === '2026-09-30'
+          ? stats3({ from: '2026-09-01', to: '2026-09-30' })
+          : stats3(),
+      [EXPORT_3]: reponse.handler,
+    })
+    const compte = compterLesDemandes(client)
+    await telecharger(wrapper, 'Alertes par gravité')
+    const avant = demandes.length
+    await aller(router, CAMPAGNE_3 + AUTRE_PERIODE)
+    expect(demandes[avant]).toMatchObject({ route: 'GET /campaigns/3/stats' })
+    expect(compte.auPlus).toBe(1)
+    reponse.liberer({ status: 503, body: { detail: TROP_DE_CALCULS } })
+    await flushPromises()
+    expect(fichiers).toEqual([])
+    expect(wrapper.find('main').text()).not.toContain(TROP_DE_CALCULS)
+  })
 
   for (const issue of ['réussite', '503'] as const) {
     for (const [vers, chemin] of [
       ['une autre campagne', CAMPAGNE_7],
       ["l'écran quitté", '/campagnes'],
     ] as const) {
-      it.fails(
-        `un export tenu, puis ${vers}, puis sa réponse (${issue}) : aucun fichier, aucune alerte`,
-        async () => {
-          const reponse = tenue()
-          const { wrapper, router } = await ouvrir(CAMPAGNE_3, {
-            'GET /campaigns/3/stats': stats3(),
-            [EXPORT_3]: reponse.handler,
-          })
-          await telecharger(wrapper, 'Alertes par destinataire')
-          await aller(router, chemin)
-          reponse.liberer(
-            issue === 'réussite'
-              ? {
-                  status: 200,
-                  rawBody: campaignExportCsv(3, 'by_recipient'),
-                  contentType: 'text/csv; charset=utf-8',
-                }
-              : { status: 503, body: { detail: TROP_DE_CALCULS } },
-          )
-          await flushPromises()
-          expect(fichiers).toEqual([])
-          expect(wrapper.find('main').text()).not.toContain(TROP_DE_CALCULS)
-        },
-      )
+      it(`un export tenu, puis ${vers}, puis sa réponse (${issue}) : aucun fichier, aucune alerte`, async () => {
+        const reponse = tenue()
+        const { wrapper, router } = await ouvrir(CAMPAGNE_3, {
+          'GET /campaigns/3/stats': stats3(),
+          [EXPORT_3]: reponse.handler,
+        })
+        await telecharger(wrapper, 'Alertes par destinataire')
+        await aller(router, chemin)
+        reponse.liberer(
+          issue === 'réussite'
+            ? {
+                status: 200,
+                rawBody: campaignExportCsv(3, 'by_recipient'),
+                contentType: 'text/csv; charset=utf-8',
+              }
+            : { status: 503, body: { detail: TROP_DE_CALCULS } },
+        )
+        await flushPromises()
+        expect(fichiers).toEqual([])
+        expect(wrapper.find('main').text()).not.toContain(TROP_DE_CALCULS)
+      })
     }
   }
 })
@@ -513,7 +486,7 @@ describe("Téléchargement en CSV : l'écran d'ensemble", () => {
     }
   }
 
-  it.fails('un bouton sous chacun des quatre tableaux', async () => {
+  it('un bouton sous chacun des quatre tableaux', async () => {
     const { wrapper } = await ouvrir(ENSEMBLE, { 'GET /stats': ensemble() })
     for (const [titre] of TABLEAUX_DE_L_ENSEMBLE) {
       expect(boutonDe(zone(wrapper, titre)).text(), titre).toBe(TELECHARGER)
@@ -522,43 +495,37 @@ describe("Téléchargement en CSV : l'écran d'ensemble", () => {
   })
 
   for (const [titre, table] of TABLEAUX_DE_L_ENSEMBLE) {
-    it.fails(
-      `« ${titre} » : table=${table}, la période rendue, et le fichier du serveur sous le nom du contrat`,
-      async () => {
-        const { wrapper, demandes } = await ouvrir(ENSEMBLE, { 'GET /stats': ensemble() })
-        await telecharger(wrapper, titre)
-        expect(exports(demandes)).toEqual([
-          { route: EXPORT_ENSEMBLE, query: { table, from: RENDUE.from, to: RENDUE.to } },
-        ])
-        expect(fichiers.map((f) => f.nom)).toEqual([
-          `statistiques-ensemble-${table}-${RENDUE.to}.csv`,
-        ])
-        expect(await octets(fichiers[0]!.blob)).toEqual(attendus(globalExportCsv(table)))
-      },
-    )
+    it(`« ${titre} » : table=${table}, la période rendue, et le fichier du serveur sous le nom du contrat`, async () => {
+      const { wrapper, demandes } = await ouvrir(ENSEMBLE, { 'GET /stats': ensemble() })
+      await telecharger(wrapper, titre)
+      expect(exports(demandes)).toEqual([
+        { route: EXPORT_ENSEMBLE, query: { table, from: RENDUE.from, to: RENDUE.to } },
+      ])
+      expect(fichiers.map((f) => f.nom)).toEqual([
+        `statistiques-ensemble-${table}-${RENDUE.to}.csv`,
+      ])
+      expect(await octets(fichiers[0]!.blob)).toEqual(attendus(globalExportCsv(table)))
+    })
   }
 
-  it.fails(
-    "export puis autre période : l'export est annulé, jamais deux demandes en cours, aucun fichier",
-    async () => {
-      const reponse = tenue()
-      const { wrapper, router, client, demandes } = await ouvrir(ENSEMBLE, {
-        'GET /stats': ensemble(),
-        [EXPORT_ENSEMBLE]: reponse.handler,
-      })
-      const compte = compterLesDemandes(client)
-      await telecharger(wrapper, 'Alertes par campagne')
-      const avant = demandes.length
-      await aller(router, ENSEMBLE + AUTRE_PERIODE)
-      expect(demandes[avant]).toMatchObject({ route: 'GET /stats' })
-      expect(compte.auPlus).toBe(1)
-      reponse.liberer({
-        status: 200,
-        rawBody: globalExportCsv('campaigns'),
-        contentType: 'text/csv; charset=utf-8',
-      })
-      await flushPromises()
-      expect(fichiers).toEqual([])
-    },
-  )
+  it("export puis autre période : l'export est annulé, jamais deux demandes en cours, aucun fichier", async () => {
+    const reponse = tenue()
+    const { wrapper, router, client, demandes } = await ouvrir(ENSEMBLE, {
+      'GET /stats': ensemble(),
+      [EXPORT_ENSEMBLE]: reponse.handler,
+    })
+    const compte = compterLesDemandes(client)
+    await telecharger(wrapper, 'Alertes par campagne')
+    const avant = demandes.length
+    await aller(router, ENSEMBLE + AUTRE_PERIODE)
+    expect(demandes[avant]).toMatchObject({ route: 'GET /stats' })
+    expect(compte.auPlus).toBe(1)
+    reponse.liberer({
+      status: 200,
+      rawBody: globalExportCsv('campaigns'),
+      contentType: 'text/csv; charset=utf-8',
+    })
+    await flushPromises()
+    expect(fichiers).toEqual([])
+  })
 })

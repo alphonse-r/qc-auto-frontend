@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { useApi } from '@/api'
-import type { StatsPeriodRequest } from '@/api/endpoints'
+import type { CampaignExportTable, StatsPeriodRequest } from '@/api/endpoints'
 import type { StatsDay } from '@/api/types'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import DateTime from '@/components/common/DateTime.vue'
@@ -11,15 +11,18 @@ import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
+import StatsExportButton from '@/components/stats/StatsExportButton.vue'
 import StatsPeriodForm from '@/components/stats/StatsPeriodForm.vue'
 import StatsRowsTable from '@/components/stats/StatsRowsTable.vue'
 import StatsSummary from '@/components/stats/StatsSummary.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useRequestQueue } from '@/composables/useRequestQueue'
 import { useResource, type Resource } from '@/composables/useResource'
+import { useStatsExport } from '@/composables/useStatsExport'
 import { useStatsPeriod } from '@/composables/useStatsPeriod'
 import { campaignName } from '@/labels/campaign'
 import { formatNumber, plural } from '@/labels/format'
+import { statsFileName } from '@/utils/saveFile'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
@@ -42,6 +45,7 @@ const route = useRoute()
 const { offset, goTo } = usePageOffset()
 const { offset: lotsOffset, goTo: goToLots } = usePageOffset('page_lots')
 const queue = useRequestQueue()
+const exporter = useStatsExport(queue)
 const period = useStatsPeriod()
 const { queryFrom, queryTo, addressValid } = period
 
@@ -102,6 +106,7 @@ function loadAll(): Promise<void> {
   stats.reset()
   datasets.reset()
   annotators.reset()
+  exporter.reset()
   if (!addressValid.value) {
     return Promise.resolve()
   }
@@ -153,6 +158,9 @@ watch([queryFrom, queryTo, lotsOffset, offset], (now, before) => {
     void loadAll()
     return
   }
+  // Sinon, une page a changé : elle annule d'abord le téléchargement en cours (précision 1
+  // de l'export).
+  exporter.cancel()
   if (now[2] !== before[2]) {
     reloadPage(datasets)
   }
@@ -160,6 +168,35 @@ watch([queryFrom, queryTo, lotsOffset, offset], (now, before) => {
     reloadPage(annotators)
   }
 })
+
+/**
+ * Les boutons de téléchargement attendent la fin de toute demande de statistiques, et
+ * d'un autre téléchargement : jamais deux calculs à la fois (contrat 0.57).
+ */
+const exportsInactive = computed(
+  () =>
+    stats.loading.value ||
+    datasets.loading.value ||
+    annotators.loading.value ||
+    exporter.running.value !== null,
+)
+
+/**
+ * Télécharge un tableau entier sur la période rendue par les statistiques ; le nom du
+ * fichier porte le seul jour `to` (retouche du plan de l'export).
+ */
+function exportTable(table: CampaignExportTable): void {
+  const { period } = stats.data.value!
+  exporter.start(
+    table,
+    (signal) => api.exportCampaignStats(campaignId.value, table, period, signal),
+    statsFileName(`campagne-${campaignId.value}`, table, period.to),
+  )
+}
+
+/** L'alerte d'un téléchargement échoué, sous le bouton de son tableau. */
+const exportError = (table: CampaignExportTable) =>
+  exporter.error.value?.table === table ? exporter.error.value.message : null
 
 /* Ce que l'écran affiche. */
 const refused = computed(() => stats.error.value?.kind === 'forbidden')
@@ -248,6 +285,15 @@ const annotatorsZone = computed(
       </p>
       <p v-else>Dernier contrôle le <DateTime :value="stats.data.value.last_run_at" /></p>
     </template>
+    <template #export="{ table }">
+      <StatsExportButton
+        label="Télécharger en CSV"
+        :busy="exporter.running.value === table"
+        :inactive="exportsInactive"
+        :error="exportError(table)"
+        @click="exportTable(table)"
+      />
+    </template>
   </StatsSummary>
 
   <section v-if="datasetsZone" aria-labelledby="datasets-title">
@@ -292,6 +338,13 @@ const annotatorsZone = computed(
           :count="datasets.data.value.datasets.length"
           :total="datasets.data.value.total"
           @change="goToLots"
+        />
+        <StatsExportButton
+          label="Télécharger en CSV"
+          :busy="exporter.running.value === 'datasets'"
+          :inactive="exportsInactive"
+          :error="exportError('datasets')"
+          @click="exportTable('datasets')"
         />
       </template>
     </template>
@@ -361,6 +414,14 @@ const annotatorsZone = computed(
         :count="annotators.data.value.annotators.length"
         :total="annotators.data.value.total"
         @change="goTo"
+      />
+      <!-- Le fichier porte des e-mails : le bouton le dit, lecteur d'écran compris. -->
+      <StatsExportButton
+        label="Télécharger en CSV (le fichier contient des adresses e-mail)"
+        :busy="exporter.running.value === 'annotators'"
+        :inactive="exportsInactive"
+        :error="exportError('annotators')"
+        @click="exportTable('annotators')"
       />
     </template>
   </section>
