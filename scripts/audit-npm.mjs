@@ -16,7 +16,6 @@
 
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
 
 export const RANGS = { info: 0, low: 1, moderate: 2, high: 3, critical: 4 }
 
@@ -87,9 +86,10 @@ function formeInconnue(rapport) {
   if (rapport.auditReportVersion !== 2)
     return `version de rapport inconnue (${rapport.auditReportVersion})`
   const vulns = rapport.vulnerabilities
-  if (!vulns || typeof vulns !== 'object') return 'liste des vulnérabilités absente'
+  if (!vulns || typeof vulns !== 'object' || Array.isArray(vulns))
+    return 'liste des vulnérabilités absente'
   for (const [nom, entree] of Object.entries(vulns)) {
-    if (!(entree?.severity in RANGS) || !Array.isArray(entree.via))
+    if (!Object.hasOwn(RANGS, entree?.severity) || !Array.isArray(entree.via))
       return `entrée ${nom} de forme inconnue`
     for (const via of entree.via) {
       if (typeof via === 'string') {
@@ -98,7 +98,7 @@ function formeInconnue(rapport) {
         typeof via?.url !== 'string' ||
         typeof via.name !== 'string' ||
         typeof via.range !== 'string' ||
-        !(via.severity in RANGS)
+        !Object.hasOwn(RANGS, via.severity)
       ) {
         return `avis de forme inconnue sous ${nom}`
       }
@@ -201,7 +201,10 @@ function rapportNpm(args) {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+// import.meta.main (Node 24.2) : vrai quand ce fichier est lancé, même par un chemin qui
+// traverse un lien symbolique. L'ancienne comparaison de deux écritures du même chemin
+// était fausse par un lien : le script ne faisait rien et sortait avec 0.
+if (import.meta.main) {
   let resultat
   try {
     resultat = juger({
