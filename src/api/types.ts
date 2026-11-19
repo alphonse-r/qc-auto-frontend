@@ -441,6 +441,31 @@ export interface CampaignAnnotators extends Page {
   annotators: AnnotatorStats[]
 }
 
+/** Une ligne du tableau par lot d'une campagne : l'activité du lot, puis sa photo. */
+export interface DatasetStatsRow {
+  /** Le nom du lot, tel que les contrôles l'ont enregistré. */
+  dataset: string
+  runs: number
+  entries: number
+  /** Le dernier contrôle de la campagne sur ce lot avant la fin du jour `to`. */
+  last_run_at: IsoDate | null
+  open_alerts: number
+  covered_entries: number
+  /** La règle qui signale le plus ; à égalité, le premier code ; `null` sans alerte. */
+  top_rule: RuleCount | null
+}
+
+/**
+ * GET /campaigns/{campaign_id}/stats/datasets (contrat 0.63), paginée : une ligne par lot
+ * de la campagne. La somme des lignes égale les chiffres de la campagne sur la même
+ * période.
+ */
+export interface CampaignDatasets extends Page {
+  campaign: { id: number; name: string }
+  period: { from: StatsDay; to: StatsDay }
+  datasets: DatasetStatsRow[]
+}
+
 /** Une ligne du tableau par campagne de GET /stats : l'activité, puis la photo. */
 export interface CampaignStatsRow {
   /** `null` : les contrôles sans campagne (la ligne de commande, par exemple). */

@@ -66,8 +66,10 @@ export function useStatsPeriod(): StatsPeriod {
     const from = fromInput.value.trim()
     const to = toInput.value.trim()
     const query = { ...route.query }
-    // Une autre période repart de la première page : l'ancienne pourrait être vide.
+    // Une autre période repart de la première page de chaque tableau : l'ancienne
+    // pourrait être vide.
     delete query.page
+    delete query.page_lots
     if (from === '' && to === '') {
       formErrors.value = null
       delete query.du
