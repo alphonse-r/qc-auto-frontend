@@ -138,6 +138,16 @@ describe("Statistiques d'un projet : le projet dans l'adresse", () => {
     expect(de(demandes, PROJETS)).toHaveLength(1)
   })
 
+  // Validation de b06a2df (qa) : un projet que la liste ne connaît pas ne la fait pas relire.
+  it('un projet absent de la liste : l’identifiant, et la liste lue une seule fois par l’écran', async () => {
+    const { wrapper, router, demandes } = await ouvrir(`${ENSEMBLE}?projet=999`)
+    expect(titre(wrapper)).toBe('Statistiques · identifiant 999')
+    await choisir(wrapper, '2026-09-01', '2026-09-30')
+    await aller(router, `${ENSEMBLE}?projet=998`)
+    expect(titre(wrapper)).toBe('Statistiques · identifiant 998')
+    expect(de(demandes, PROJETS)).toHaveLength(1)
+  })
+
   // [requête, cas, ce qui ne doit pas s'afficher] : la valeur tapée, ou à défaut le mot
   // qui précède un identifiant sans nom.
   for (const [requete, cas, cachee] of [
