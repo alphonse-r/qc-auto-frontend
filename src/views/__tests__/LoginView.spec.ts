@@ -460,8 +460,7 @@ describe('E1 Connexion, avec un compte IDAH', () => {
     expect(signOut?.isVisible()).toBe(true)
   })
 
-  // Tâche 11, première branche (tests d'abord de qa) : son menu gagne « Campagnes », après
-  // « Lots ». En `it.fails` jusqu'à l'écran, la marque se retire ensuite.
+  // Tâche 11, première branche : son menu gagne « Campagnes », après « Lots ».
   it('le project manager arrive sur « Lots », avec le repli, et « Project manager » sans nom', async () => {
     const { wrapper, router } = await signInWithIdah(FAKE_IDAH_PM_EMAIL)
     expect(router.currentRoute.value.name).toBe('lots')
