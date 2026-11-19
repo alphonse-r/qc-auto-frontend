@@ -1,19 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
-import { RouterLink } from 'vue-router'
 
 import { useApi } from '@/api'
 import { useSessionStore } from '@/auth/session'
-import DateTime from '@/components/common/DateTime.vue'
+import CampaignsTable from '@/components/campaigns/CampaignsTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
-import TableScroll from '@/components/common/TableScroll.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
-import { campaignName } from '@/labels/campaign'
-import { formatNumber, formatRange, plural } from '@/labels/format'
+import { formatRange, plural } from '@/labels/format'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
@@ -88,40 +85,7 @@ function countLine(page: { total: number; limit: number; offset: number; count: 
     }}</EmptyState>
 
     <template v-else>
-      <TableScroll label="Tableau des campagnes">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th scope="col">Campagne</th>
-              <th scope="col">Lots concernés (motif)</th>
-              <th scope="col" class="num">Règles désactivées</th>
-              <th scope="col" class="num">Seuils enregistrés</th>
-              <th scope="col">Créée le</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="campaign in campaigns.data.value.campaigns" :key="campaign.id">
-              <td>
-                <RouterLink :to="{ name: 'campaign', params: { campaignId: campaign.id } }">{{
-                  campaignName(campaign)
-                }}</RouterLink>
-              </td>
-              <td>
-                <code v-if="campaign.dataset_pattern !== null" class="pattern">{{
-                  campaign.dataset_pattern
-                }}</code>
-                <template v-else>
-                  <span class="none">aucun motif</span><span class="visually-hidden">, </span
-                  ><span class="hint">jamais déduite d'un nom de lot</span>
-                </template>
-              </td>
-              <td class="num">{{ formatNumber(campaign.disabled_rules_count) }}</td>
-              <td class="num">{{ formatNumber(campaign.thresholds_count) }}</td>
-              <td><DateTime :value="campaign.created_at" /></td>
-            </tr>
-          </tbody>
-        </table>
-      </TableScroll>
+      <CampaignsTable :campaigns="campaigns.data.value.campaigns" />
       <PaginationBar
         :offset="campaigns.data.value.offset"
         :limit="campaigns.data.value.limit"
@@ -137,21 +101,5 @@ function countLine(page: { total: number; limit: number; offset: number; count: 
 .results {
   font-size: var(--font-size-small);
   margin: 6px 0;
-}
-
-.pattern {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-small);
-  overflow-wrap: anywhere;
-}
-
-.none {
-  color: var(--color-text-muted);
-}
-
-.hint {
-  display: block;
-  font-size: var(--font-size-min);
-  color: var(--color-text-muted);
 }
 </style>
