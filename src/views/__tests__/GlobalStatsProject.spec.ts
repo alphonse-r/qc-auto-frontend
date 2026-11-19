@@ -148,6 +148,14 @@ describe("Statistiques d'un projet : le projet dans l'adresse", () => {
     expect(de(demandes, PROJETS)).toHaveLength(1)
   })
 
+  // Validation de b06a2df (qa, demandé par architect) : avec une valeur refusée, il n'y a
+  // rien à filtrer, donc pas de formulaire de période.
+  it('une valeur hors de la forme : aucun formulaire de période', async () => {
+    const { wrapper } = await ouvrir(`${ENSEMBLE}?projet=zz%20yy`)
+    expect(texte(wrapper)).toContain(INTROUVABLE)
+    expect(wrapper.find('main form').exists()).toBe(false)
+  })
+
   // [requête, cas, ce qui ne doit pas s'afficher] : la valeur tapée, ou à défaut le mot
   // qui précède un identifiant sans nom.
   for (const [requete, cas, cachee] of [
