@@ -1,4 +1,6 @@
 import { apiPath, type ApiClient } from '@/api/client'
+import { ApiError, MESSAGES } from '@/api/errors'
+import { isProjectId } from '@/labels/project'
 import type {
   CampaignAnnotators,
   CampaignDatasets,
@@ -40,6 +42,18 @@ export interface StatsPeriodRequest {
  */
 export interface ProjectFilter {
   project?: string
+}
+
+/**
+ * Seul un projet absent veut dire « sans filtre ». Un projet fourni mais vide ou mal formé
+ * ne part pas : le client retire les valeurs vides de l'adresse, et la demande lirait alors
+ * tout (revue d'architect). Elle échoue comme le refus que le serveur aurait donné.
+ */
+function withProject<T>(project: string | undefined, send: () => Promise<T>): Promise<T> {
+  if (project !== undefined && !isProjectId(project)) {
+    return Promise.reject(new ApiError('invalid', MESSAGES.invalid, null, null))
+  }
+  return send()
 }
 
 /** Les tableaux qu'une campagne exporte en CSV (contrat 0.63). */
@@ -123,7 +137,9 @@ export function createApi(client: ApiClient) {
       client.request<DatasetList>('GET', '/datasets', { query: { ...page }, signal }),
 
     listCampaigns: (page: PageRequest & ProjectFilter, signal?: AbortSignal) =>
-      client.request<CampaignList>('GET', '/campaigns', { query: { ...page }, signal }),
+      withProject(page.project, () =>
+        client.request<CampaignList>('GET', '/campaigns', { query: { ...page }, signal }),
+      ),
 
     /** Les projets de l'appelant (contrat 0.70, ligne U) : une question à IDAH par demande. */
     listProjects: (page: PageRequest, signal?: AbortSignal) =>
@@ -179,10 +195,12 @@ export function createApi(client: ApiClient) {
       page: PageRequest,
       signal?: AbortSignal,
     ) =>
-      client.request<GlobalStats>('GET', '/stats', {
-        query: { from: period.from, to: period.to, project: period.project, ...page },
-        signal,
-      }),
+      withProject(period.project, () =>
+        client.request<GlobalStats>('GET', '/stats', {
+          query: { from: period.from, to: period.to, project: period.project, ...page },
+          signal,
+        }),
+      ),
 
     /**
      * Un tableau d'une campagne en CSV, entier (contrat 0.57 et 0.63) : des octets, jamais
@@ -206,10 +224,12 @@ export function createApi(client: ApiClient) {
       period: StatsPeriodRequest & ProjectFilter,
       signal?: AbortSignal,
     ) =>
-      client.requestBlob('GET', '/stats/export', {
-        query: { table, from: period.from, to: period.to, project: period.project },
-        signal,
-      }),
+      withProject(period.project, () =>
+        client.requestBlob('GET', '/stats/export', {
+          query: { table, from: period.from, to: period.to, project: period.project },
+          signal,
+        }),
+      ),
 
     listMyViolations: (state: 'todo' | 'all', page: PageRequest, signal?: AbortSignal) =>
       client.request<MyViolations>('GET', '/me/violations', { query: { state, ...page }, signal }),
