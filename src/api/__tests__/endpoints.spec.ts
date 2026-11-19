@@ -35,6 +35,21 @@ describe('le paramètre project des trois lectures', () => {
   }
 
   for (const [route, call] of Object.entries(calls)) {
+    // Sonde d'architect sur cc4cd9c : une valeur qui n'est pas un texte passait encore.
+    // `RegExp.test(null)` lit « null », qui a la forme d'un identifiant, puis le client
+    // retire null de l'adresse : la demande partait sans filtre. `?projet` sans valeur
+    // donne null dans `route.query`. En échec attendu jusqu'au correctif.
+    it.fails(`${route} : null, false ou 0, la demande ne part pas non plus`, async () => {
+      for (const project of [null, false, 0]) {
+        const { api, urls } = recordingApi()
+        await expect(
+          call(api, project as unknown as string),
+          String(project),
+        ).rejects.toMatchObject({ kind: 'invalid', status: null })
+        expect(urls, String(project)).toEqual([])
+      }
+    })
+
     it(`${route} : vide ou mal formé, la demande ne part pas et échoue comme un 422`, async () => {
       for (const project of ['', 'a b', '../101', 'é']) {
         const { api, urls } = recordingApi()
