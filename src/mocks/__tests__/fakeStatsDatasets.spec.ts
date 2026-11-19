@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import type { CampaignDatasets, DatasetStatsRow } from '@/api/types'
 import { CAMPAIGNS } from '@/mocks/fixtures/campaigns'
-import { CAMPAIGN_DATASETS, CAMPAIGN_STATS } from '@/mocks/fixtures/stats'
+import {
+  ADMIN_STATS_VIEW,
+  CAMPAIGN_DATASETS,
+  CAMPAIGN_STATS,
+  PM_STATS_VIEW,
+} from '@/mocks/fixtures/stats'
 import { createTestApi } from '../../../tests/support/api'
 import { compareShape } from '../../../tests/support/shape'
 
@@ -82,10 +87,35 @@ describe('le faux serveur, GET /campaigns/{campaign_id}/stats/datasets', () => {
     }
   })
 
+  it('les lots du project manager ont pour somme ses chiffres filtrés (ligne R)', () => {
+    for (const [id, rows] of Object.entries(PM_STATS_VIEW.datasets)) {
+      const stats = PM_STATS_VIEW.stats[Number(id)]!
+      const sum = (pick: (row: DatasetStatsRow) => number) =>
+        rows.reduce((total, row) => total + pick(row), 0)
+      expect(
+        [
+          sum((r) => r.runs),
+          sum((r) => r.entries),
+          sum((r) => r.open_alerts),
+          sum((r) => r.covered_entries),
+        ],
+        `campagne ${id}`,
+      ).toEqual([
+        stats.activity.runs,
+        stats.activity.entries,
+        stats.open_alerts.total,
+        stats.open_alerts.covered_entries,
+      ])
+    }
+  })
+
   it('donne à chaque lot une règle principale prise dans les règles de sa campagne', () => {
-    for (const [id, rows] of Object.entries(CAMPAIGN_DATASETS)) {
+    const lots = [ADMIN_STATS_VIEW, PM_STATS_VIEW].flatMap((view) =>
+      Object.entries(view.datasets).map(([id, rows]) => ({ id, rows, view })),
+    )
+    for (const { id, rows, view } of lots) {
       const byRule = new Map(
-        CAMPAIGN_STATS[Number(id)]!.open_alerts.by_rule.map((r) => [r.code, r.count]),
+        view.stats[Number(id)]!.open_alerts.by_rule.map((r) => [r.code, r.count]),
       )
       // Sans règle principale, aucune alerte.
       const withoutRule = rows.filter((row) => row.top_rule === null)
@@ -187,15 +217,13 @@ describe('le faux serveur, GET /campaigns/{campaign_id}/stats/datasets', () => {
     ).rejects.toMatchObject({ kind: 'invalid' })
   })
 
-  it("rend 404 pour une campagne inconnue, et 403 à qui n'est pas admin", async () => {
+  it("rend 404 pour une campagne inconnue, et 403 à l'opérateur", async () => {
     await expect(
       createTestApi('admin').api.listCampaignDatasets(42, {}, PAGE),
     ).rejects.toMatchObject({ kind: 'notFound', message: 'Campagne 42 inconnue' })
-    for (const access of ['projectManager', 'operator'] as const) {
-      await expect(
-        createTestApi(access).api.listCampaignDatasets(3, {}, PAGE),
-        access,
-      ).rejects.toMatchObject({ kind: 'forbidden' })
-    }
+    // Le project manager lit ses campagnes depuis la ligne R (fakeStatsProjectManager.spec).
+    await expect(
+      createTestApi('operator').api.listCampaignDatasets(3, {}, PAGE),
+    ).rejects.toMatchObject({ kind: 'forbidden' })
   })
 })

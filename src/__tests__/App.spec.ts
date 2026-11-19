@@ -22,6 +22,10 @@ const SCREENS: { path: string; open: readonly AccessType[] }[] = [
   // contrat 0.65, ADR 0006).
   { path: '/campagnes', open: ['projectManager', 'admin'] },
   { path: '/campagnes/3', open: ['projectManager', 'admin'] },
+  // Les statistiques d'une campagne, pour lui aussi (tâche 11, seconde branche, contrat
+  // 0.67) ; l'écran d'ensemble reste à l'admin (précision 3 d'architect).
+  { path: '/campagnes/3/statistiques', open: ['projectManager', 'admin'] },
+  { path: '/statistiques', open: ['admin'] },
 ]
 
 const MENUS: Record<AccessType, string[]> = {
@@ -31,8 +35,9 @@ const MENUS: Record<AccessType, string[]> = {
 }
 
 /**
- * Tests d'abord de la tâche 11, première branche (écrits par qa) : ce qui change pour le
- * project manager, en `it.fails` jusqu'à l'écran. Ces ensembles se vident quand il passe.
+ * Tests d'abord de la tâche 11 (écrits par qa, une branche après l'autre) : ce qui change
+ * pour le project manager, en `it.fails` jusqu'à l'écran. Ces ensembles se vident quand il
+ * passe.
  * Le corps de ces tests est nommé avant l'appel : le lint ne reconnaît pas `it` choisi
  * par une condition.
  */

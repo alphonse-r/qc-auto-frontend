@@ -16,6 +16,7 @@ import type {
   OpenAlerts,
   RuleCount,
 } from '@/api/types'
+import type { AccessType } from '@/auth/access'
 import { CAMPAIGNS } from '@/mocks/fixtures/campaigns'
 
 type StatsBody = Omit<CampaignStats, 'campaign' | 'period'>
@@ -213,6 +214,109 @@ export const CAMPAIGN_ANNOTATORS: Record<number, AnnotatorStats[]> = {
       ],
     },
   ],
+}
+
+/**
+ * Ce que le project manager voit de ses campagnes (contrat 0.67, ligne R, première
+ * branche) : seule la « Campagne démo » (n° 3) est de ses projets. Mêmes champs, chiffres
+ * filtrés, écrits à la main et non recalculés (les données fictives n'ont pas le détail
+ * alerte par alerte) :
+ * - sans les 40 alertes destinées au développeur. Dans ces données, ce sont celles de
+ *   GRP_LABEL_CONFLICT, comme le disent la répartition par destinataire de l'admin et les
+ *   alertes du contrôle n° 42 (le catalogue fictif, lui, la donne à l'annotateur) ;
+ * - sans la règle sortie du catalogue (REGLE_RETIREE_DEMO, 4 alertes) : aucune ligne à
+ *   `null` dans les gravités ni les destinataires.
+ * L'activité, les vidéos au dernier contrôle et le dernier contrôle ne changent pas : tous
+ * les contrôles de la campagne sont sur son projet. Les sommes tiennent : un test le vérifie.
+ */
+export const CAMPAIGN_STATS_PM: Record<number, StatsBody> = {
+  3: {
+    activity: { runs: 42, datasets: 5, entries: 118 },
+    last_run_at: '2026-11-14T10:00:00Z',
+    open_alerts: {
+      total: 266,
+      covered_entries: 120,
+      runs_with_failed_rules: 0,
+      by_rule: [
+        { code: 'TRK_KEYFRAME_SPACING', count: 120 },
+        { code: 'GEO_OUT_OF_BOUNDS', count: 90 },
+        { code: 'TRK_ABANDONED', count: 50 },
+        { code: 'CLS_UNDEFINED_RATE', count: 6 },
+      ],
+      by_severity: [
+        { severity: 'HIGH', count: 120 },
+        { severity: 'LOW', count: 90 },
+        { severity: 'MEDIUM', count: 56 },
+      ],
+      by_recipient: [
+        { recipient: 'Annotateur', count: 260 },
+        { recipient: 'Superviseur', count: 6 },
+      ],
+    },
+  },
+}
+
+/** Le tableau par annotateur du project manager : les mêmes personnes, sans les alertes retirées. */
+export const CAMPAIGN_ANNOTATORS_PM: Record<number, AnnotatorStats[]> = {
+  3: [
+    {
+      annotator: 'annotateur.un@exemple.test',
+      open_alerts: 180,
+      by_rule: [
+        { code: 'TRK_KEYFRAME_SPACING', count: 100 },
+        { code: 'GEO_OUT_OF_BOUNDS', count: 80 },
+      ],
+    },
+    {
+      annotator: 'annotateur.deux@exemple.test',
+      open_alerts: 80,
+      by_rule: [
+        { code: 'TRK_ABANDONED', count: 50 },
+        { code: 'TRK_KEYFRAME_SPACING', count: 20 },
+        { code: 'GEO_OUT_OF_BOUNDS', count: 10 },
+      ],
+    },
+    { annotator: null, open_alerts: 6, by_rule: [{ code: 'CLS_UNDEFINED_RATE', count: 6 }] },
+  ],
+}
+
+/**
+ * Le tableau par lot du project manager : les alertes retirées touchaient trois lots, et
+ * celui des navires change de règle principale.
+ */
+export const CAMPAIGN_DATASETS_PM: Record<number, DatasetStatsRow[]> = {
+  3: CAMPAIGN_DATASETS[3]!.map((lot) => {
+    const filtered: Record<string, Partial<DatasetStatsRow>> = {
+      LOT_DEMO_PERSONNES: { open_alerts: 75 },
+      LOT_DEMO_HELICOPTERES: { open_alerts: 46 },
+      LOT_DEMO_NAVIRES: { open_alerts: 15, top_rule: { code: 'GEO_OUT_OF_BOUNDS', count: 10 } },
+    }
+    return { ...lot, ...filtered[lot.dataset] }
+  }),
+}
+
+/** Les données d'une campagne, telles qu'un accès les voit. */
+export interface StatsView {
+  stats: Record<number, StatsBody>
+  annotators: Record<number, AnnotatorStats[]>
+  datasets: Record<number, DatasetStatsRow[]>
+}
+
+export const ADMIN_STATS_VIEW: StatsView = {
+  stats: CAMPAIGN_STATS,
+  annotators: CAMPAIGN_ANNOTATORS,
+  datasets: CAMPAIGN_DATASETS,
+}
+
+export const PM_STATS_VIEW: StatsView = {
+  stats: CAMPAIGN_STATS_PM,
+  annotators: CAMPAIGN_ANNOTATORS_PM,
+  datasets: CAMPAIGN_DATASETS_PM,
+}
+
+/** L'admin voit tout ; le project manager, ses chiffres filtrés (les routes refusent les autres). */
+export function statsViewFor(access: AccessType | null): StatsView {
+  return access === 'admin' ? ADMIN_STATS_VIEW : PM_STATS_VIEW
 }
 
 /**

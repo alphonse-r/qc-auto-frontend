@@ -10,15 +10,9 @@
  * porte, et aucune donnée fictive n'en a besoin.
  */
 import type { CampaignExportTable, GlobalExportTable } from '@/api/endpoints'
-import type { DatasetStatsRow, OpenAlerts, Rule } from '@/api/types'
+import type { AnnotatorStats, DatasetStatsRow, OpenAlerts, Rule } from '@/api/types'
 import { RULES } from '@/mocks/fixtures/rules'
-import {
-  CAMPAIGN_ANNOTATORS,
-  CAMPAIGN_DATASETS,
-  CAMPAIGN_STATS,
-  globalStats,
-  serverOrder,
-} from '@/mocks/fixtures/stats'
+import { ADMIN_STATS_VIEW, globalStats, serverOrder, type StatsView } from '@/mocks/fixtures/stats'
 
 type Cell = string | number
 type Row = Cell[]
@@ -86,8 +80,7 @@ const sumOf = <T>(rows: readonly T[], pick: (row: T) => number) =>
   rows.reduce((total, row) => total + pick(row), 0)
 
 /** Le tableau par annotateur : une colonne par code de règle présent, dans l'ordre alphabétique. */
-function annotatorsTable(campaignId: number): Row[] {
-  const annotators = CAMPAIGN_ANNOTATORS[campaignId]!
+function annotatorsTable(annotators: readonly AnnotatorStats[]): Row[] {
   const codes = [...new Set(annotators.flatMap((row) => row.by_rule.map((r) => r.code)))].sort()
   const countOf = (byRule: { code: string; count: number }[], code: string) =>
     byRule.find((r) => r.code === code)?.count ?? 0
@@ -145,11 +138,19 @@ export function datasetsTable(lots: readonly DatasetStatsRow[]): Row[] {
   ]
 }
 
-/** Le CSV d'un tableau d'une campagne fictive. */
-export function campaignExportCsv(campaignId: number, table: CampaignExportTable): string {
-  if (table === 'annotators') return toCsv(annotatorsTable(campaignId))
-  if (table === 'datasets') return toCsv(datasetsTable(CAMPAIGN_DATASETS[campaignId]!))
-  return toCsv(distribution(CAMPAIGN_STATS[campaignId]!.open_alerts, table))
+/**
+ * Le CSV d'un tableau d'une campagne fictive, tel qu'un accès le voit : par défaut celui de
+ * l'admin ; celui du project manager sort de ses chiffres filtrés, par le même écrivain
+ * (précision 2 d'architect, tâche 11).
+ */
+export function campaignExportCsv(
+  campaignId: number,
+  table: CampaignExportTable,
+  view: StatsView = ADMIN_STATS_VIEW,
+): string {
+  if (table === 'annotators') return toCsv(annotatorsTable(view.annotators[campaignId]!))
+  if (table === 'datasets') return toCsv(datasetsTable(view.datasets[campaignId]!))
+  return toCsv(distribution(view.stats[campaignId]!.open_alerts, table))
 }
 
 /** Le CSV d'un tableau de l'ensemble ; la ligne `Total` du tableau par campagne porte les chiffres d'ensemble. */

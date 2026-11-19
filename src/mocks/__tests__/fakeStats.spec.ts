@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { CAMPAIGNS } from '@/mocks/fixtures/campaigns'
-import { CAMPAIGN_ANNOTATORS, CAMPAIGN_STATS } from '@/mocks/fixtures/stats'
+import {
+  ADMIN_STATS_VIEW,
+  CAMPAIGN_ANNOTATORS,
+  CAMPAIGN_STATS,
+  PM_STATS_VIEW,
+} from '@/mocks/fixtures/stats'
 import { createTestApi } from '../../../tests/support/api'
 import { compareShape } from '../../../tests/support/shape'
 
@@ -58,20 +63,27 @@ describe('le faux serveur, statistiques des campagnes', () => {
   const sum = (rows: { count: number }[]) => rows.reduce((total, row) => total + row.count, 0)
 
   it('respecte les sommes : chaque répartition et les annotateurs égalent le total', () => {
-    for (const [id, stats] of Object.entries(CAMPAIGN_STATS)) {
-      const { total } = stats.open_alerts
-      expect(sum(stats.open_alerts.by_rule), `campagne ${id}, par règle`).toBe(total)
-      expect(sum(stats.open_alerts.by_severity), `campagne ${id}, par gravité`).toBe(total)
-      expect(sum(stats.open_alerts.by_recipient), `campagne ${id}, par destinataire`).toBe(total)
-      const annotators = CAMPAIGN_ANNOTATORS[Number(id)] ?? []
-      expect(
-        annotators.reduce((all, row) => all + row.open_alerts, 0),
-        `campagne ${id}, annotateurs`,
-      ).toBe(total)
-      for (const row of annotators) {
-        expect(sum(row.by_rule), `campagne ${id}, ${row.annotator ?? 'sans annotateur'}`).toBe(
-          row.open_alerts,
-        )
+    // Les chiffres de l'admin, puis ceux du project manager, saisis à la main (ligne R).
+    for (const [who, view] of [
+      ['admin', ADMIN_STATS_VIEW],
+      ['project manager', PM_STATS_VIEW],
+    ] as const) {
+      for (const [id, stats] of Object.entries(view.stats)) {
+        const where = `${who}, campagne ${id}`
+        const { total } = stats.open_alerts
+        expect(sum(stats.open_alerts.by_rule), `${where}, par règle`).toBe(total)
+        expect(sum(stats.open_alerts.by_severity), `${where}, par gravité`).toBe(total)
+        expect(sum(stats.open_alerts.by_recipient), `${where}, par destinataire`).toBe(total)
+        const annotators = view.annotators[Number(id)]!
+        expect(
+          annotators.reduce((all, row) => all + row.open_alerts, 0),
+          `${where}, annotateurs`,
+        ).toBe(total)
+        for (const row of annotators) {
+          expect(sum(row.by_rule), `${where}, ${row.annotator ?? 'sans annotateur'}`).toBe(
+            row.open_alerts,
+          )
+        }
       }
     }
   })
@@ -115,19 +127,17 @@ describe('le faux serveur, statistiques des campagnes', () => {
     ).resolves.toBeTruthy()
   })
 
-  it("rend 404 pour une campagne inconnue, et 403 à qui n'est pas admin", async () => {
+  it("rend 404 pour une campagne inconnue, et 403 à l'opérateur", async () => {
     await expect(createTestApi('admin').api.getCampaignStats(42, {})).rejects.toMatchObject({
       kind: 'notFound',
       message: 'Campagne 42 inconnue',
     })
-    for (const access of ['projectManager', 'operator'] as const) {
-      await expect(createTestApi(access).api.getCampaignStats(3, {})).rejects.toMatchObject({
-        kind: 'forbidden',
-      })
-      await expect(
-        createTestApi(access).api.listCampaignAnnotators(3, undefined, { limit: 50, offset: 0 }),
-      ).rejects.toMatchObject({ kind: 'forbidden' })
-    }
+    // Le project manager lit ses campagnes depuis la ligne R (fakeStatsProjectManager.spec).
+    const { api } = createTestApi('operator')
+    await expect(api.getCampaignStats(3, {})).rejects.toMatchObject({ kind: 'forbidden' })
+    await expect(
+      api.listCampaignAnnotators(3, undefined, { limit: 50, offset: 0 }),
+    ).rejects.toMatchObject({ kind: 'forbidden' })
   })
 
   it('pagine le tableau par annotateur et rend le jour demandé', async () => {

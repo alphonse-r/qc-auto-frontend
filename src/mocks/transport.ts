@@ -18,13 +18,7 @@ import {
   campaignSummary,
   type CampaignRecord,
 } from '@/mocks/fixtures/campaigns'
-import {
-  CAMPAIGN_ANNOTATORS,
-  CAMPAIGN_DATASETS,
-  CAMPAIGN_STATS,
-  globalStats,
-  serverOrder,
-} from '@/mocks/fixtures/stats'
+import { globalStats, serverOrder, statsViewFor } from '@/mocks/fixtures/stats'
 import { HEALTH, RULES } from '@/mocks/fixtures/rules'
 import { campaignExportCsv, globalExportCsv } from '@/mocks/fixtures/statsExport'
 import {
@@ -72,6 +66,11 @@ export interface FakeRequest {
   access: AccessType | null
   json: unknown
   form: FormData | null
+  /**
+   * Une session d'IDAH dont IDAH est en panne : seules les routes qui vérifient leurs
+   * paramètres avant d'interroger IDAH (les statistiques d'une campagne) le reçoivent.
+   */
+  idahDown?: boolean
 }
 
 type Handler = (request: FakeRequest) => FakeReply
@@ -122,7 +121,24 @@ export function idahAccountToken(email: string): string | undefined {
 }
 
 /** Les routes qu'une session d'IDAH peut appeler, outre GET /auth/me (ligne E du backend). */
-const IDAH_SESSION_ROUTES = new Set(['GET /rules', 'GET /campaigns', 'GET /campaigns/:campaignId'])
+/**
+ * Les routes de statistiques d'une campagne, ouvertes au project manager (contrat 0.67,
+ * ligne R, première branche). Elles vérifient leurs paramètres (422) avant d'interroger
+ * IDAH : la panne d'IDAH et le refus du profil passent par le gestionnaire de la route.
+ */
+const STATS_ROUTES_OF_A_CAMPAIGN = [
+  'GET /campaigns/:campaignId/stats',
+  'GET /campaigns/:campaignId/stats/datasets',
+  'GET /campaigns/:campaignId/stats/annotators',
+  'GET /campaigns/:campaignId/stats/export',
+]
+
+const IDAH_SESSION_ROUTES = new Set([
+  'GET /rules',
+  'GET /campaigns',
+  'GET /campaigns/:campaignId',
+  ...STATS_ROUTES_OF_A_CAMPAIGN,
+])
 
 /** Les routes qui posent une question à IDAH pour une session d'IDAH (contrat 0.65). */
 const IDAH_ASKING_ROUTES = new Set(['GET /campaigns', 'GET /campaigns/:campaignId'])
@@ -187,10 +203,19 @@ function csvReply(text: string): FakeReply {
   return { status: 200, rawBody: text, contentType: 'text/csv; charset=utf-8' }
 }
 
-/** La campagne d'une route de statistiques : 422 si l'identifiant n'est pas un entier, 404. */
-function statsCampaign(campaignId: string): CampaignRecord | FakeReply {
+/**
+ * La campagne d'une route de statistiques, une fois les paramètres vérifiés (contrat 0.67,
+ * « Pour le project manager ») : IDAH en panne (502), puis qui n'est ni admin ni project
+ * manager (403), puis une campagne inconnue, ou qui n'est pas de ses projets (404, la même
+ * réponse).
+ */
+function statsCampaign(campaignId: string, request: FakeRequest): CampaignRecord | FakeReply {
+  if (request.idahDown) return IDAH_ERROR
+  if (request.access !== 'admin' && request.access !== 'projectManager') return FORBIDDEN
   const campaign = CAMPAIGNS.find((c) => c.id === Number(campaignId))
-  return campaign ?? detail(404, `Campagne ${campaignId} inconnue`)
+  return campaign && campaignFor(request.access, campaign)
+    ? campaign
+    : detail(404, `Campagne ${campaignId} inconnue`)
 }
 
 /** L'identifiant d'une campagne, validé comme le serveur : un entier, sinon 422. */
@@ -544,22 +569,23 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/campaigns/:campaignId/stats',
-    ({ params, query }) => {
+    (request) => {
+      const { params, query } = request
       // Comme le serveur : les paramètres sont validés (422) avant de lire la base (404).
       const idError = campaignIdError(params.campaignId!)
       if (idError) return idError
       const period = periodOf(query)
       if (isReply(period)) return period
-      const campaign = statsCampaign(params.campaignId!)
+      const campaign = statsCampaign(params.campaignId!, request)
       if (isReply(campaign)) return campaign
       return json(200, {
         campaign: { id: campaign.id, name: campaign.name },
         period,
         // Chaque campagne fictive a ses statistiques : un test du faux serveur le vérifie.
-        ...CAMPAIGN_STATS[campaign.id]!,
+        ...statsViewFor(request.access).stats[campaign.id]!,
       })
     },
-    { allowed: ['admin'] },
+    { allowed: ['projectManager', 'admin'] },
   ],
 
   [
@@ -587,7 +613,8 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/campaigns/:campaignId/stats/datasets',
-    ({ params, query }) => {
+    (request) => {
+      const { params, query } = request
       // Comme le serveur : l'identifiant, la période, puis la page (422), avant la campagne (404).
       const idError = campaignIdError(params.campaignId!)
       if (idError) return idError
@@ -595,10 +622,10 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (isReply(period)) return period
       const page = pageOf(query)
       if (isReply(page)) return page
-      const campaign = statsCampaign(params.campaignId!)
+      const campaign = statsCampaign(params.campaignId!, request)
       if (isReply(campaign)) return campaign
       // Tri du serveur : alertes décroissantes, puis nom du lot, caractère par caractère.
-      const datasets = [...CAMPAIGN_DATASETS[campaign.id]!].sort((a, b) =>
+      const datasets = [...statsViewFor(request.access).datasets[campaign.id]!].sort((a, b) =>
         serverOrder(a.open_alerts, a.dataset, b.open_alerts, b.dataset),
       )
       return json(200, {
@@ -609,13 +636,14 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         datasets: datasets.slice(page.offset, page.offset + page.limit),
       })
     },
-    { allowed: ['admin'] },
+    { allowed: ['projectManager', 'admin'] },
   ],
 
   [
     'GET',
     '/campaigns/:campaignId/stats/export',
-    ({ params, query }) => {
+    (request) => {
+      const { params, query } = request
       // Comme le serveur : l'identifiant et `table` (422), la période (422), puis la campagne (404).
       const idError = campaignIdError(params.campaignId!)
       if (idError) return idError
@@ -623,11 +651,11 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (!table) return validationError('table')
       const period = periodOf(query)
       if (isReply(period)) return period
-      const campaign = statsCampaign(params.campaignId!)
+      const campaign = statsCampaign(params.campaignId!, request)
       if (isReply(campaign)) return campaign
-      return csvReply(campaignExportCsv(campaign.id, table))
+      return csvReply(campaignExportCsv(campaign.id, table, statsViewFor(request.access)))
     },
-    { allowed: ['admin'] },
+    { allowed: ['projectManager', 'admin'] },
   ],
 
   [
@@ -646,7 +674,8 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/campaigns/:campaignId/stats/annotators',
-    ({ params, query }) => {
+    (request) => {
+      const { params, query } = request
       // Comme le serveur : les paramètres sont validés (422) avant de lire la base (404).
       const idError = campaignIdError(params.campaignId!)
       if (idError) return idError
@@ -654,9 +683,9 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (!isStatsDay(to)) return validationError('to')
       const page = pageOf(query)
       if (isReply(page)) return page
-      const campaign = statsCampaign(params.campaignId!)
+      const campaign = statsCampaign(params.campaignId!, request)
       if (isReply(campaign)) return campaign
-      const annotators = CAMPAIGN_ANNOTATORS[campaign.id]!
+      const annotators = statsViewFor(request.access).annotators[campaign.id]!
       return json(200, {
         campaign: { id: campaign.id, name: campaign.name },
         to,
@@ -665,7 +694,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         annotators: annotators.slice(page.offset, page.offset + page.limit),
       })
     },
-    { allowed: ['admin'] },
+    { allowed: ['projectManager', 'admin'] },
   ],
 
   [
@@ -892,11 +921,18 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
         if (!IDAH_SESSION_ROUTES.has(route)) {
           return toResponse(FORBIDDEN)
         }
+        const idahAccess: AccessType = idah === 'project_manager' ? 'projectManager' : 'operator'
+        // Les statistiques refusent d'abord leurs paramètres, puis interrogent IDAH, puis
+        // vérifient le profil (contrat 0.67) : leur gestionnaire s'en charge.
+        if (STATS_ROUTES_OF_A_CAMPAIGN.includes(route)) {
+          return toResponse(
+            handler({ ...request, params, access: idahAccess, idahDown: idah === 'down' }),
+          )
+        }
         // IDAH en panne : la route qui l'interroge répond 502, jamais une liste par défaut.
         if (idah === 'down' && IDAH_ASKING_ROUTES.has(route)) {
           return toResponse(IDAH_ERROR)
         }
-        const idahAccess: AccessType = idah === 'project_manager' ? 'projectManager' : 'operator'
         if (rules.allowed && !rules.allowed.includes(idahAccess)) {
           return toResponse(FORBIDDEN)
         }

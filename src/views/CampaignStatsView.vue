@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { useApi } from '@/api'
+import { useSessionStore } from '@/auth/session'
 import type { CampaignExportTable, StatsPeriodRequest } from '@/api/endpoints'
 import type { StatsDay } from '@/api/types'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
@@ -27,7 +28,8 @@ import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
  * Les statistiques d'une campagne (tâche 10, plan frontend-statistiques.md, contrat 0.56),
- * pour l'admin. Deux chiffres, à ne pas mélanger : l'activité de la période, et la photo
+ * pour l'admin, et pour le project manager de ses campagnes (tâche 11, contrat 0.67) : le
+ * serveur lui rend les mêmes champs, avec ses chiffres filtrés. Deux chiffres, à ne pas mélanger : l'activité de la période, et la photo
  * des alertes au dernier contrôle de chaque vidéo, à la fin du dernier jour.
  *
  * Trois demandes de statistiques, l'une après l'autre, jamais ensemble : le serveur
@@ -41,6 +43,7 @@ import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
  * dans l'adresse, ni dans un journal du navigateur, ni dans un stockage.
  */
 const api = useApi()
+const session = useSessionStore()
 const route = useRoute()
 const { offset, goTo } = usePageOffset()
 const { offset: lotsOffset, goTo: goToLots } = usePageOffset('page_lots')
@@ -258,7 +261,10 @@ const annotatorsZone = computed(
 
   <template v-else-if="stats.error.value">
     <template v-if="missing">
-      <p>Cette campagne n'existe pas ou n'existe plus.</p>
+      <!-- Pour le project manager, une campagne qui n'est pas de ses projets répond comme une
+           inconnue : l'écran n'affirme pas qu'elle n'existe pas (ADR 0005, S4 ; ADR 0006). -->
+      <p v-if="session.access === 'admin'">Cette campagne n'existe pas ou n'existe plus.</p>
+      <p v-else>Cette campagne est introuvable, ou ne vous est pas ouverte.</p>
       <p><RouterLink :to="{ name: 'campaigns' }">Retour aux campagnes</RouterLink></p>
     </template>
     <!-- 403 du serveur : « accès refusé » sous le titre (regles.md, section 7). -->

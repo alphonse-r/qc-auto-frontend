@@ -10,7 +10,6 @@ import { fakeToken } from '@/mocks/session'
 import { createFakeTransport, type FakeReply, type FakeRequest } from '@/mocks/transport'
 import { TEST_API_BASE_URL } from '../../../tests/support/api'
 import { mountAs } from '../../../tests/support/mountAs'
-import CampaignView from '@/views/CampaignView.vue'
 import { expectServerRefusal, FORBIDDEN_REPLY } from '../../../tests/support/refusal'
 
 /**
@@ -281,34 +280,14 @@ describe("Statistiques d'une campagne : l'écran et son accès", () => {
     expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
   })
 
-  it('E9, une fois ouvert au project manager, ne lui montre pas le lien (précision 7)', async () => {
-    // Trouvé à la validation de b1eec78 : la permission ouverte au PM survivait, puisque E9
-    // lui est encore fermé. La ligne F du frontend le lui ouvrira : l'écran monté seul, avec
-    // une campagne que le serveur lui rendrait, ne doit pas proposer les statistiques.
-    const { wrapper } = await mountAs('projectManager', CampaignView, '/campagnes/3', {
-      fake: {
-        overrides: {
-          'GET /campaigns/3': {
-            status: 200,
-            body: {
-              id: 3,
-              name: 'Campagne démo',
-              dataset_pattern: null,
-              created_at: '2026-11-01T08:00:00Z',
-              referential_status: 'none',
-              disabled_rules: [],
-              thresholds: {},
-            },
-          },
-        },
-      },
-    })
-    await flushPromises()
-    expect(wrapper.text()).toContain('Campagne démo')
-    expect(wrapper.findAll('a').some((a) => a.text() === 'Statistiques de la campagne')).toBe(false)
-  })
+  // Le test « E9, une fois ouvert au project manager, ne lui montre pas le lien
+  // (précision 7) » est retiré à la seconde branche de la tâche 11 : le lien s'ouvre à lui
+  // à dessein. Le relais : « E9 lui montre « Statistiques de la campagne » » dans
+  // CampaignStatsProjectManager.spec.ts ; l'opérateur, lui, n'ouvre pas E9 (App.spec).
 
-  for (const acces of ['projectManager', 'operator'] as const) {
+  // Le project manager en est sorti à la seconde branche de la tâche 11 : l'écran lui
+  // est ouvert (App.spec et CampaignStatsProjectManager.spec.ts).
+  for (const acces of ['operator'] as const) {
     it(`${acces} : « Accès refusé » à l'adresse tapée, sans aucune demande (précision 7)`, async () => {
       const { wrapper, router, demandes } = await ouvrir(CAMPAGNE_3 + PERIODE, {}, acces)
       expect(wrapper.find('main h1').text()).toBe('Accès refusé')
