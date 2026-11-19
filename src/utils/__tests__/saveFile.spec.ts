@@ -69,4 +69,29 @@ describe('statsFileName', () => {
       expect(statsFileName('ensemble', 'campaigns', day), day).toBeNull()
     }
   })
+
+  // Statistiques d'un projet (tests d'abord de qa, plan frontend-projets.md, point 2 du feu
+  // vert d'architect) : l'identifiant entre dans le nom, à la place de « ensemble ».
+  it('fait le nom d’un projet avec un identifiant de la forme du contrat', () => {
+    expect(statsFileName('projet-101', 'campaigns', '2026-11-16')).toBe(
+      'statistiques-projet-101-campaigns-2026-11-16.csv',
+    )
+    expect(statsFileName(`projet-A_b-${'9'.repeat(58)}`, 'campaigns', '2026-11-16')).toBe(
+      `statistiques-projet-A_b-${'9'.repeat(58)}-campaigns-2026-11-16.csv`,
+    )
+  })
+
+  it.fails('ne fait aucun nom avec un identifiant de projet hors de la forme du contrat', () => {
+    for (const scope of [
+      'projet-',
+      'projet-zz yy',
+      'projet-zzé',
+      `projet-${'z'.repeat(65)}`,
+      'projet-../101',
+      'projet-101/x',
+      'projet-101\n',
+    ]) {
+      expect(statsFileName(scope, 'campaigns', '2026-11-16'), scope).toBeNull()
+    }
+  })
 })
