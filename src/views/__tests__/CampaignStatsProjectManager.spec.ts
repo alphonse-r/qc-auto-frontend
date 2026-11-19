@@ -209,7 +209,7 @@ describe("Statistiques d'une campagne, pour le project manager : ses chiffres (p
       })
     }
     expect(zone(wrapper, 'Alertes par destinataire').text()).not.toContain('Développeur')
-    for (const absent of ['GRP_LABEL_CONFLICT', 'REGLE_RETIREE_DEMO', 'sortie du catalogue']) {
+    for (const absent of ['STR_EXPORT_INCOHERENT', 'REGLE_RETIREE_DEMO', 'sortie du catalogue']) {
       expect(texte(wrapper)).not.toContain(absent)
     }
   })
@@ -236,7 +236,7 @@ describe("Statistiques d'une campagne, pour le project manager : ses chiffres (p
     }
     const navires = ligne(lots, 'LOT_DEMO_NAVIRES')
     expect(navires.text()).toContain('GEO_OUT_OF_BOUNDS')
-    expect(navires.text()).not.toContain('GRP_LABEL_CONFLICT')
+    expect(navires.text()).not.toContain('STR_EXPORT_INCOHERENT')
   })
 
   it('témoin : ses données diffèrent de celles de l’admin dans chacun des cinq fichiers', () => {

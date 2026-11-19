@@ -910,8 +910,10 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
       // Une session d'IDAH (ligne E du backend) : GET /auth/me rend son profil, ou 502 si
       // IDAH tombe en panne au calcul ; GET /rules et les campagnes (ligne F) lui sont
       // ouverts, avec l'accès de son profil ; toute autre route lui répond 403, et non 401,
-      // puisque le jeton est valable. Écart connu : le vrai serveur ouvre aussi
-      // POST /runs/entry (le Submit d'IDAH) à une session d'IDAH.
+      // puisque le jeton est valable. Écarts connus : le vrai serveur ouvre aussi
+      // POST /runs/entry (le Submit d'IDAH) à une session d'IDAH ; et, depuis le contrat
+      // 0.69, GET /stats et GET /stats/export au project manager, que le faux lui refuse
+      // encore jusqu'à la tâche de l'écran d'ensemble.
       const idah = rules.open ? null : idahSessionFromFakeToken(token)
       if (idah) {
         const route = `${routeMethod} ${pattern}`

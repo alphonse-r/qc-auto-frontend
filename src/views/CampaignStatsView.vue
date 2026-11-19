@@ -29,8 +29,9 @@ import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 /**
  * Les statistiques d'une campagne (tâche 10, plan frontend-statistiques.md, contrat 0.56),
  * pour l'admin, et pour le project manager de ses campagnes (tâche 11, contrat 0.67) : le
- * serveur lui rend les mêmes champs, avec ses chiffres filtrés. Deux chiffres, à ne pas mélanger : l'activité de la période, et la photo
- * des alertes au dernier contrôle de chaque vidéo, à la fin du dernier jour.
+ * serveur lui rend les mêmes champs, avec ses chiffres filtrés. Deux chiffres, à ne pas
+ * mélanger : l'activité de la période, et la photo des alertes au dernier contrôle de
+ * chaque vidéo, à la fin du dernier jour.
  *
  * Trois demandes de statistiques, l'une après l'autre, jamais ensemble : le serveur
  * n'accepte que deux calculs à la fois. Les statistiques, puis le tableau par lot sur la

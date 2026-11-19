@@ -47,7 +47,8 @@ export const CAMPAIGN_STATS: Record<number, StatsBody> = {
         { code: 'TRK_KEYFRAME_SPACING', count: 120 },
         { code: 'GEO_OUT_OF_BOUNDS', count: 90 },
         { code: 'TRK_ABANDONED', count: 50 },
-        { code: 'GRP_LABEL_CONFLICT', count: 40 },
+        // Les alertes destinées au développeur : la règle que le catalogue fictif lui donne.
+        { code: 'STR_EXPORT_INCOHERENT', count: 40 },
         { code: 'CLS_UNDEFINED_RATE', count: 6 },
         { code: 'REGLE_RETIREE_DEMO', count: 4 },
       ],
@@ -135,7 +136,7 @@ export const CAMPAIGN_DATASETS: Record<number, DatasetStatsRow[]> = {
       last_run_at: '2026-11-10T11:45:00Z',
       open_alerts: 40,
       covered_entries: 24,
-      top_rule: { code: 'GRP_LABEL_CONFLICT', count: 25 },
+      top_rule: { code: 'STR_EXPORT_INCOHERENT', count: 25 },
     },
     {
       dataset: 'LOT_DEMO_HELICOPTERES',
@@ -195,7 +196,8 @@ export const CAMPAIGN_ANNOTATORS: Record<number, AnnotatorStats[]> = {
       open_alerts: 124,
       by_rule: [
         { code: 'TRK_ABANDONED', count: 50 },
-        { code: 'GRP_LABEL_CONFLICT', count: 40 },
+        // Les alertes destinées au développeur : la règle que le catalogue fictif lui donne.
+        { code: 'STR_EXPORT_INCOHERENT', count: 40 },
         { code: 'TRK_KEYFRAME_SPACING', count: 20 },
         { code: 'GEO_OUT_OF_BOUNDS', count: 10 },
         { code: 'REGLE_RETIREE_DEMO', count: 4 },
@@ -221,9 +223,8 @@ export const CAMPAIGN_ANNOTATORS: Record<number, AnnotatorStats[]> = {
  * branche) : seule la « Campagne démo » (n° 3) est de ses projets. Mêmes champs, chiffres
  * filtrés, écrits à la main et non recalculés (les données fictives n'ont pas le détail
  * alerte par alerte) :
- * - sans les 40 alertes destinées au développeur. Dans ces données, ce sont celles de
- *   GRP_LABEL_CONFLICT, comme le disent la répartition par destinataire de l'admin et les
- *   alertes du contrôle n° 42 (le catalogue fictif, lui, la donne à l'annotateur) ;
+ * - sans les 40 alertes destinées au développeur, celles de STR_EXPORT_INCOHERENT, la
+ *   règle que le catalogue fictif lui donne ;
  * - sans la règle sortie du catalogue (REGLE_RETIREE_DEMO, 4 alertes) : aucune ligne à
  *   `null` dans les gravités ni les destinataires.
  * L'activité, les vidéos au dernier contrôle et le dernier contrôle ne changent pas : tous

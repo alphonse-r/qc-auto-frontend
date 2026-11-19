@@ -349,7 +349,7 @@ describe("Statistiques d'une campagne : l'activité, la photo, les répartitions
       'TRK_KEYFRAME_SPACING',
       'GEO_OUT_OF_BOUNDS',
       'TRK_ABANDONED',
-      'GRP_LABEL_CONFLICT',
+      'STR_EXPORT_INCOHERENT',
       'CLS_UNDEFINED_RATE',
       'REGLE_RETIREE_DEMO',
     ])
