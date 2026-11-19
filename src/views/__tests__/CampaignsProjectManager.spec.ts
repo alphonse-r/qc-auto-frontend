@@ -22,8 +22,9 @@ import { expectServerRefusal, FORBIDDEN_REPLY } from '../../../tests/support/ref
  *   aucun project manager ne voit cette campagne » pour l'admin) ; une campagne qui n'est
  *   pas la sienne, ou inconnue : « Cette campagne est introuvable, ou ne vous est pas
  *   ouverte. » ; les règles du développeur affichées comme les autres (précision 1) ;
- * - aucun lien vers un écran qui lui est fermé : `/statistiques`, ni la statistique de la
- *   campagne dans cette branche (précision 3) ;
+ * - aucun lien vers l'écran d'ensemble, `/statistiques`, qui lui reste fermé (précision 3 ;
+ *   les statistiques de sa campagne s'ouvrent à la seconde branche, testées dans
+ *   `CampaignStatsProjectManager.spec.ts`) ;
  * - les erreurs : 401 renvoie à la connexion ; 502 et 503 d'IDAH dans l'état d'erreur,
  *   avec la phrase du serveur et « Réessayer » ; 403 « accès refusé » sous le titre ;
  *   le 429 du mandataire avec son message fixe (précision 4) ; jamais de relance ;
@@ -67,6 +68,10 @@ async function ouvrir(
 
 const texte = (wrapper: VueWrapper) => wrapper.find('main').text()
 
+/** Un lien vers l'écran d'ensemble, `/statistiques`, avec ou sans période. */
+const versLEnsemble = (href: string) =>
+  href === '/statistiques' || href.startsWith('/statistiques?')
+
 const liens = (wrapper: VueWrapper) => wrapper.findAll('a').map((a) => a.attributes('href') ?? '')
 
 const detailDe = (detail: string, status: number, extra: Partial<FakeReply> = {}): FakeReply => ({
@@ -86,8 +91,8 @@ describe('E8 Campagnes, pour le project manager', () => {
     expect(wrapper.findAll('tbody tr').map((tr) => tr.find('td, th').text())).toEqual([
       'Campagne démo',
     ])
-    // Précision 3 : ni le menu, ni la liste ne lui proposent un écran de statistiques.
-    expect(liens(wrapper).filter((href) => href.includes('statistiques'))).toEqual([])
+    // Précision 3 : ni le menu, ni la liste ne lui proposent l'écran d'ensemble.
+    expect(liens(wrapper).filter(versLEnsemble)).toEqual([])
   })
 
   it('vide, dit « Aucune campagne n’est liée à vos projets. », et non la phrase de l’admin', async () => {
@@ -222,10 +227,10 @@ describe('E9 Campagne, pour le project manager', () => {
     expect(wrapper.findAll('.rules li code').map((c) => c.text())).toContain('GEO_ZERO_WIDTH')
   })
 
-  it('aucun lien vers un écran qui lui est fermé : ni /statistiques, ni la statistique de la campagne (précision 3)', async () => {
+  it('aucun lien vers l’écran d’ensemble, qui lui reste fermé (précision 3)', async () => {
     const { wrapper } = await ouvrir('/campagnes/3')
     expect(wrapper.find('main h1').text()).toBe('Campagne démo')
-    expect(liens(wrapper).filter((href) => href.includes('statistiques'))).toEqual([])
+    expect(liens(wrapper).filter(versLEnsemble)).toEqual([])
   })
 
   for (const [statut, reponse] of [
