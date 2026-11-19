@@ -9,6 +9,10 @@
  * un second clic, ou un second envoi du formulaire par Entrée, pour empêcher un second
  * lancement de contrôle.
  *
+ * `inactive` dit qu'une action attend la fin d'une autre (un téléchargement pendant un
+ * calcul) : marqué `aria-disabled` lui aussi, sans `aria-busy`, et le clic est ignoré. Le
+ * bouton garde ainsi le focus s'il l'avait.
+ *
  * `disabled` reste le vrai `disabled` : une action indisponible, qui ne reçoit pas le focus.
  */
 const props = withDefaults(
@@ -17,14 +21,15 @@ const props = withDefaults(
     type?: 'button' | 'submit'
     disabled?: boolean
     busy?: boolean
+    inactive?: boolean
   }>(),
-  { variant: 'secondary', type: 'button', disabled: false, busy: false },
+  { variant: 'secondary', type: 'button', disabled: false, busy: false, inactive: false },
 )
 
 const emit = defineEmits<{ click: [event: MouseEvent] }>()
 
 function onClick(event: MouseEvent): void {
-  if (props.busy) {
+  if (props.busy || props.inactive) {
     // Empêche aussi l'envoi du formulaire : Entrée dans un champ « clique » sur ce bouton.
     event.preventDefault()
     return
@@ -39,7 +44,7 @@ function onClick(event: MouseEvent): void {
     class="button"
     :class="`button--${variant}`"
     :disabled="disabled"
-    :aria-disabled="busy ? 'true' : undefined"
+    :aria-disabled="busy || inactive ? 'true' : undefined"
     :aria-busy="busy ? 'true' : undefined"
     @click="onClick"
   >

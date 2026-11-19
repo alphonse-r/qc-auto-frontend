@@ -3,16 +3,21 @@ import { computed, onMounted, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { useApi } from '@/api'
+import type { GlobalExportTable } from '@/api/endpoints'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
+import StatsExportButton from '@/components/stats/StatsExportButton.vue'
 import StatsPeriodForm from '@/components/stats/StatsPeriodForm.vue'
 import StatsRowsTable from '@/components/stats/StatsRowsTable.vue'
 import StatsSummary from '@/components/stats/StatsSummary.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
+import { useRequestQueue } from '@/composables/useRequestQueue'
 import { useResource } from '@/composables/useResource'
+import { useStatsExport } from '@/composables/useStatsExport'
 import { useStatsPeriod } from '@/composables/useStatsPeriod'
 import { campaignName } from '@/labels/campaign'
+import { statsFileName } from '@/utils/saveFile'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
@@ -23,11 +28,15 @@ import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
  *
  * Une seule demande de statistiques, `GET /stats` : elle porte l'ensemble et la page du
  * tableau. Chaque chiffre d'ensemble est, d'après le contrat, la somme de ses lignes :
- * l'écran montre ceux du serveur et n'en recalcule aucun.
+ * l'écran montre ceux du serveur et n'en recalcule aucun. Elle passe par une file, avec
+ * les téléchargements en CSV : jamais deux calculs à la fois (retouche du plan de
+ * l'export).
  */
 const api = useApi()
 const { offset, goTo } = usePageOffset()
 const period = useStatsPeriod()
+const queue = useRequestQueue()
+const exporter = useStatsExport(queue)
 
 const stats = useResource((signal) =>
   api.getStats(period.request.value, { limit: PAGE_SIZE, offset: offset.value }, signal),
@@ -35,14 +44,18 @@ const stats = useResource((signal) =>
 const catalogue = useResource((signal) => api.listRules(signal))
 
 /**
- * La remise à zéro annule la demande en cours et oublie l'ancienne réponse : une adresse
- * refusée, ou une autre période en chargement, ne laisse aucun chiffre de la précédente.
+ * La remise à zéro annule la demande en cours, et le téléchargement en cours, et oublie
+ * l'ancienne réponse : une adresse refusée, ou une autre période en chargement, ne laisse
+ * aucun chiffre de la précédente, et aucun fichier n'en arrive.
  */
-async function load(): Promise<void> {
+function load(): Promise<void> {
+  queue.clear()
   stats.reset()
-  if (period.addressValid.value) {
-    await stats.reload()
+  exporter.reset()
+  if (!period.addressValid.value) {
+    return Promise.resolve()
   }
+  return queue.enqueue(() => stats.reload())
 }
 
 onMounted(() => {
@@ -68,6 +81,23 @@ const linkQuery = computed(() =>
     ? {}
     : { du: period.queryFrom.value, au: period.queryTo.value },
 )
+
+/** Les boutons de téléchargement attendent la fin de la demande et d'un autre téléchargement. */
+const exportsInactive = computed(() => stats.loading.value || exporter.running.value !== null)
+
+/** Télécharge un tableau entier sur la période rendue ; le nom porte le seul jour `to`. */
+function exportTable(table: GlobalExportTable): void {
+  const { period: shown } = stats.data.value!
+  exporter.start(
+    table,
+    (signal) => api.exportStats(table, shown, signal),
+    statsFileName('ensemble', table, shown.to),
+  )
+}
+
+/** L'alerte d'un téléchargement échoué, sous le bouton de son tableau. */
+const exportError = (table: GlobalExportTable) =>
+  exporter.error.value?.table === table ? exporter.error.value.message : null
 </script>
 
 <template>
@@ -100,7 +130,17 @@ const linkQuery = computed(() =>
       :activity="stats.data.value.activity"
       :open-alerts="stats.data.value.open_alerts"
       :catalogue="rules"
-    />
+    >
+      <template #export="{ table }">
+        <StatsExportButton
+          label="Télécharger en CSV"
+          :busy="exporter.running.value === table"
+          :inactive="exportsInactive"
+          :error="exportError(table)"
+          @click="exportTable(table)"
+        />
+      </template>
+    </StatsSummary>
 
     <section aria-labelledby="campaigns-title">
       <h2 id="campaigns-title">Alertes par campagne</h2>
@@ -133,6 +173,13 @@ const linkQuery = computed(() =>
           :count="stats.data.value.campaigns.length"
           :total="stats.data.value.total"
           @change="goTo"
+        />
+        <StatsExportButton
+          label="Télécharger en CSV"
+          :busy="exporter.running.value === 'campaigns'"
+          :inactive="exportsInactive"
+          :error="exportError('campaigns')"
+          @click="exportTable('campaigns')"
         />
       </template>
     </section>

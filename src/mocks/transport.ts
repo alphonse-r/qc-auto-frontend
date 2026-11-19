@@ -9,6 +9,7 @@
  * Ce filtrage vit ici, jamais dans les écrans.
  */
 import type { Transport } from '@/api/client'
+import { CAMPAIGN_EXPORT_TABLES, GLOBAL_EXPORT_TABLES } from '@/api/endpoints'
 import type { CampaignDetail, RunResult, Violation } from '@/api/types'
 import type { AccessType } from '@/auth/access'
 import { CAMPAIGNS, campaignSummary } from '@/mocks/fixtures/campaigns'
@@ -20,6 +21,7 @@ import {
   serverOrder,
 } from '@/mocks/fixtures/stats'
 import { HEALTH, RULES } from '@/mocks/fixtures/rules'
+import { campaignExportCsv, globalExportCsv } from '@/mocks/fixtures/statsExport'
 import {
   DATASET_RUNS,
   DATASETS,
@@ -170,6 +172,11 @@ function validationError(field: string): FakeReply {
   return json(422, {
     detail: [{ loc: ['query', field], msg: 'Input should be a valid value', type: 'value_error' }],
   })
+}
+
+/** Un export CSV réussi : du texte, avec son type ; les erreurs, elles, restent en JSON. */
+function csvReply(text: string): FakeReply {
+  return { status: 200, rawBody: text, contentType: 'text/csv; charset=utf-8' }
 }
 
 /** La campagne d'une route de statistiques : 422 si l'identifiant n'est pas un entier, 404. */
@@ -590,6 +597,37 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         ...page,
         datasets: datasets.slice(page.offset, page.offset + page.limit),
       })
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'GET',
+    '/campaigns/:campaignId/stats/export',
+    ({ params, query }) => {
+      // Comme le serveur : l'identifiant et `table` (422), la période (422), puis la campagne (404).
+      const idError = campaignIdError(params.campaignId!)
+      if (idError) return idError
+      const table = CAMPAIGN_EXPORT_TABLES.find((name) => name === query.get('table'))
+      if (!table) return validationError('table')
+      const period = periodOf(query)
+      if (isReply(period)) return period
+      const campaign = statsCampaign(params.campaignId!)
+      if (isReply(campaign)) return campaign
+      return csvReply(campaignExportCsv(campaign.id, table))
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'GET',
+    '/stats/export',
+    ({ query }) => {
+      const table = GLOBAL_EXPORT_TABLES.find((name) => name === query.get('table'))
+      if (!table) return validationError('table')
+      const period = periodOf(query)
+      if (isReply(period)) return period
+      return csvReply(globalExportCsv(table))
     },
     { allowed: ['admin'] },
   ],

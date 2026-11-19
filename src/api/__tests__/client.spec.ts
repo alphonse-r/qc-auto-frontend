@@ -347,3 +347,63 @@ describe('réseau, délai, annulation', () => {
     expect(calls).toHaveLength(1)
   })
 })
+
+describe('un fichier CSV (requestBlob)', () => {
+  // La marque d'ordre des octets, écrite par son code dans la source.
+  const BOM = String.fromCharCode(0xfeff)
+  const csvResponse = (text: string, type = 'text/csv; charset=utf-8') =>
+    new Response(text, { status: 200, headers: { 'Content-Type': type } })
+
+  it("rend les octets tels quels, marque d'ordre des octets comprise, avec le jeton", async () => {
+    const { calls, transport } = recording(() =>
+      csvResponse(`${BOM}gravite,alertes\r\nTotal,0\r\n`),
+    )
+    const blob = await client(transport).requestBlob('GET', '/stats/export', {
+      query: { table: 'by_severity' },
+    })
+    const bytes = new Uint8Array(await blob.arrayBuffer())
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
+    expect(calls[0]!.url).toBe(`${BASE}/stats/export?table=by_severity`)
+    const headers = new Headers(calls[0]!.init.headers)
+    expect(headers.get('Authorization')).toBe('Bearer jeton-de-test')
+    expect(headers.get('Accept')).toBe('text/csv')
+  })
+
+  it('lit une erreur en JSON comme les autres demandes', async () => {
+    const detail = 'Trop de calculs de statistiques en cours, réessayez dans un instant'
+    const { transport } = recording(() => jsonResponse(503, { detail }))
+    await expect(client(transport).requestBlob('GET', '/stats/export')).rejects.toMatchObject({
+      kind: 'unavailable',
+      status: 503,
+      detail,
+    })
+    const refused = recording(() => jsonResponse(422, { detail: [{ loc: ['query', 'table'] }] }))
+    await expect(
+      client(refused.transport).requestBlob('GET', '/stats/export'),
+    ).rejects.toMatchObject({ kind: 'invalid', status: 422 })
+  })
+
+  it("rend une erreur « unexpected » pour un 200 qui n'est pas du CSV", async () => {
+    for (const response of [
+      () => jsonResponse(200, {}),
+      () => csvResponse('<html></html>', 'text/html'),
+      // Des octets sans aucun type.
+      () => new Response(new Uint8Array([0x61]), { status: 200 }),
+    ]) {
+      const { transport } = recording(response)
+      await expect(client(transport).requestBlob('GET', '/stats/export')).rejects.toMatchObject({
+        kind: 'unexpected',
+      })
+    }
+  })
+
+  it('ne part pas si la demande est déjà annulée', async () => {
+    const { calls, transport } = recording(() => csvResponse('x'))
+    const controller = new AbortController()
+    controller.abort()
+    await expect(
+      client(transport).requestBlob('GET', '/stats/export', { signal: controller.signal }),
+    ).rejects.toMatchObject({ kind: 'aborted' })
+    expect(calls).toHaveLength(0)
+  })
+})

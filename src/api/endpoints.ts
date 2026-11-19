@@ -33,6 +33,20 @@ export interface StatsPeriodRequest {
   to?: StatsDay
 }
 
+/** Les tableaux qu'une campagne exporte en CSV (contrat 0.63). */
+export const CAMPAIGN_EXPORT_TABLES = [
+  'by_rule',
+  'by_severity',
+  'by_recipient',
+  'annotators',
+  'datasets',
+] as const
+export type CampaignExportTable = (typeof CAMPAIGN_EXPORT_TABLES)[number]
+
+/** Les tableaux que l'ensemble exporte en CSV (contrat 0.57). */
+export const GLOBAL_EXPORT_TABLES = ['by_rule', 'by_severity', 'by_recipient', 'campaigns'] as const
+export type GlobalExportTable = (typeof GLOBAL_EXPORT_TABLES)[number]
+
 export interface ViolationFilters {
   rule?: string
   entry_id?: string
@@ -150,6 +164,29 @@ export function createApi(client: ApiClient) {
     getStats: (period: StatsPeriodRequest, page: PageRequest, signal?: AbortSignal) =>
       client.request<GlobalStats>('GET', '/stats', {
         query: { from: period.from, to: period.to, ...page },
+        signal,
+      }),
+
+    /**
+     * Un tableau d'une campagne en CSV, entier (contrat 0.57 et 0.63) : des octets, jamais
+     * relus comme du texte. Un calcul comme les autres : jamais avec une autre demande de
+     * statistiques.
+     */
+    exportCampaignStats: (
+      campaignId: number,
+      table: CampaignExportTable,
+      period: StatsPeriodRequest,
+      signal?: AbortSignal,
+    ) =>
+      client.requestBlob('GET', apiPath`/campaigns/${campaignId}/stats/export`, {
+        query: { table, from: period.from, to: period.to },
+        signal,
+      }),
+
+    /** Un tableau de l'ensemble en CSV, entier (contrat 0.57, admin). */
+    exportStats: (table: GlobalExportTable, period: StatsPeriodRequest, signal?: AbortSignal) =>
+      client.requestBlob('GET', '/stats/export', {
+        query: { table, from: period.from, to: period.to },
         signal,
       }),
 
