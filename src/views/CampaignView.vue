@@ -10,11 +10,12 @@ import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
 import { useResource } from '@/composables/useResource'
-import { campaignName, referentialLabel, thresholdRows } from '@/labels/campaign'
+import { campaignName, linkedProjectText, referentialLabel, thresholdRows } from '@/labels/campaign'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
- * E9 Campagne, en lecture seule, pour l'admin (contrat 0.33 et 0.34). La campagne est
+ * E9 Campagne, en lecture seule, pour l'admin et le project manager de ses projets (contrat
+ * 0.33, 0.34 et 0.65). La campagne est
  * montrée telle qu'enregistrée : la table est remplie à la main, et le serveur ne corrige
  * rien. Un code de règle ou un seuil absent du catalogue, ou une valeur qui n'est pas un
  * nombre, s'affiche comme du texte et est signalé comme non reconnu.
@@ -76,7 +77,10 @@ const thresholds = computed(() =>
 
   <template v-else-if="campaign.error.value">
     <template v-if="campaign.error.value.kind === 'notFound'">
-      <p>Cette campagne n'existe pas ou n'existe plus.</p>
+      <!-- Pour le project manager, une campagne qui n'est pas de ses projets répond comme une
+           inconnue : l'écran n'affirme pas qu'elle n'existe pas (ADR 0005, S4 ; ADR 0006). -->
+      <p v-if="session.access === 'admin'">Cette campagne n'existe pas ou n'existe plus.</p>
+      <p v-else>Cette campagne est introuvable, ou ne vous est pas ouverte.</p>
       <p><RouterLink :to="{ name: 'campaigns' }">Retour aux campagnes</RouterLink></p>
     </template>
     <!-- 403 du serveur : « accès refusé » sous le titre (regles.md, section 7). -->
@@ -97,6 +101,12 @@ const thresholds = computed(() =>
       </li>
       <li v-else>Aucun motif : la campagne n'est jamais déduite d'un nom de lot</li>
       <li>créée le <DateTime :value="campaign.data.value.created_at" /></li>
+      <li class="api-text">
+        Projet lié :
+        {{
+          linkedProjectText(campaign.data.value.platform, campaign.data.value.platform_project_id)
+        }}
+      </li>
       <li v-if="!referential.warning">{{ referential.text }}</li>
     </ul>
     <!-- Un référentiel illisible bloque le contrôle des lots : dit en toutes lettres (contrat 0.36). -->

@@ -78,14 +78,15 @@ export const routes: RouteRecordRaw[] = [
     path: '/campagnes',
     name: 'campaigns',
     component: CampaignsView,
-    // Lecture seule, pour l'admin (contrat 0.33). Le project manager attend D1.
-    meta: { title: 'Campagnes', access: ['admin'], section: 'campaigns' },
+    // Lecture seule, pour l'admin et le project manager, qui ne reçoit que les campagnes
+    // de ses projets (contrat 0.65, ADR 0006).
+    meta: { title: 'Campagnes', access: PM_AND_ADMIN, section: 'campaigns' },
   },
   {
     path: '/campagnes/:campaignId(\\d+)',
     name: 'campaign',
     component: CampaignView,
-    meta: { title: 'Campagne', access: ['admin'], section: 'campaigns' },
+    meta: { title: 'Campagne', access: PM_AND_ADMIN, section: 'campaigns' },
   },
   {
     // Les statistiques d'une campagne, admin seulement (contrat 0.56) : la ligne R du

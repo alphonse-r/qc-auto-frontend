@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Rule } from '@/api/types'
-import { rawText, thresholdRows } from '@/labels/campaign'
+import { linkedProjectText, rawText, thresholdRows } from '@/labels/campaign'
 import { formatSetting } from '@/labels/format'
 
 const RULE = {
@@ -97,5 +97,21 @@ describe("thresholdRows, les seuils tels qu'enregistrés", () => {
     loop.self = loop
     expect(rawText(loop)).toBe('[object Object]')
     expect(rawText(undefined)).toBe('undefined')
+  })
+})
+
+describe('linkedProjectText, la ligne « Projet lié »', () => {
+  it("écrit la plateforme et l'identifiant tels quels, ou « aucun » sans projet complet", () => {
+    expect(linkedProjectText('idah', '101')).toBe('idah, identifiant 101')
+    expect(linkedProjectText('idah', 'proj-a1')).toBe('idah, identifiant proj-a1')
+    for (const [platform, id] of [
+      [null, null],
+      ['idah', null],
+      [null, '101'],
+    ] as const) {
+      expect(linkedProjectText(platform, id), `${platform} ${id}`).toBe(
+        'aucun : aucun project manager ne voit cette campagne',
+      )
+    }
   })
 })

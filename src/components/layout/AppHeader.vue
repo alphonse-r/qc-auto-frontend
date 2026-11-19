@@ -16,8 +16,12 @@ interface NavLink {
 /** Le menu de chaque type d'accès (regles.md, section 10). */
 const NAVIGATION: Record<AccessType, NavLink[]> = {
   operator: [{ label: 'Mes alertes', name: 'my-violations', section: 'my-violations' }],
-  // Les campagnes du project manager attendent D1 : il ne les voit pas encore.
-  projectManager: [{ label: 'Lots', name: 'lots', section: 'lots' }],
+  // Ses campagnes, en lecture seule (contrat 0.65) ; ses statistiques attendent la seconde
+  // branche de la tâche 11.
+  projectManager: [
+    { label: 'Lots', name: 'lots', section: 'lots' },
+    { label: 'Campagnes', name: 'campaigns', section: 'campaigns' },
+  ],
   admin: [
     { label: 'Lots', name: 'lots', section: 'lots' },
     { label: 'Campagnes', name: 'campaigns', section: 'campaigns' },

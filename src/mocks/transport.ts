@@ -10,9 +10,14 @@
  */
 import type { Transport } from '@/api/client'
 import { CAMPAIGN_EXPORT_TABLES, GLOBAL_EXPORT_TABLES } from '@/api/endpoints'
-import type { CampaignDetail, RunResult, Violation } from '@/api/types'
+import type { RunResult, Violation } from '@/api/types'
 import type { AccessType } from '@/auth/access'
-import { CAMPAIGNS, campaignSummary } from '@/mocks/fixtures/campaigns'
+import {
+  CAMPAIGNS,
+  campaignFor,
+  campaignSummary,
+  type CampaignRecord,
+} from '@/mocks/fixtures/campaigns'
 import {
   CAMPAIGN_ANNOTATORS,
   CAMPAIGN_DATASETS,
@@ -117,7 +122,10 @@ export function idahAccountToken(email: string): string | undefined {
 }
 
 /** Les routes qu'une session d'IDAH peut appeler, outre GET /auth/me (ligne E du backend). */
-const IDAH_SESSION_ROUTES = new Set(['GET /rules'])
+const IDAH_SESSION_ROUTES = new Set(['GET /rules', 'GET /campaigns', 'GET /campaigns/:campaignId'])
+
+/** Les routes qui posent une question à IDAH pour une session d'IDAH (contrat 0.65). */
+const IDAH_ASKING_ROUTES = new Set(['GET /campaigns', 'GET /campaigns/:campaignId'])
 
 /**
  * Un lot fictif de la « Campagne mal remplie » (n° 7, motif `LOT\_ESSAI\_%`), dont le
@@ -180,7 +188,7 @@ function csvReply(text: string): FakeReply {
 }
 
 /** La campagne d'une route de statistiques : 422 si l'identifiant n'est pas un entier, 404. */
-function statsCampaign(campaignId: string): CampaignDetail | FakeReply {
+function statsCampaign(campaignId: string): CampaignRecord | FakeReply {
   const campaign = CAMPAIGNS.find((c) => c.id === Number(campaignId))
   return campaign ?? detail(404, `Campagne ${campaignId} inconnue`)
 }
@@ -499,11 +507,12 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/campaigns',
-    // Contrat 0.33 : triées par nom puis par id, paginées ; admin seulement.
-    ({ query }) => {
+    // Contrat 0.33 : triées par nom puis par id, paginées. Contrat 0.65 : le project
+    // manager ne reçoit que les campagnes de ses projets.
+    ({ query, access }) => {
       const page = pageOf(query)
       if (isReply(page)) return page
-      const campaigns = [...CAMPAIGNS]
+      const campaigns = CAMPAIGNS.filter((campaign) => campaignFor(access, campaign) !== null)
         .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
         .map(campaignSummary)
       return json(200, {
@@ -512,22 +521,24 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         campaigns: campaigns.slice(page.offset, page.offset + page.limit),
       })
     },
-    { allowed: ['admin'] },
+    { allowed: ['projectManager', 'admin'] },
   ],
 
   [
     'GET',
     '/campaigns/:campaignId',
-    ({ params }) => {
+    ({ params, access }) => {
       // Comme le serveur : campaign_id est un entier, un négatif passe la validation et
       // répond 404 ; seul ce qui n'est pas un entier répond 422.
       if (!/^-?\d+$/.test(params.campaignId!)) {
         return validationError('campaign_id')
       }
-      const campaign = CAMPAIGNS.find((c) => c.id === Number(params.campaignId))
+      const record = CAMPAIGNS.find((c) => c.id === Number(params.campaignId))
+      // Une campagne qui n'est pas de ses projets répond comme une campagne inconnue.
+      const campaign = record ? campaignFor(access, record) : null
       return campaign ? json(200, campaign) : detail(404, `Campagne ${params.campaignId} inconnue`)
     },
-    { allowed: ['admin'] },
+    { allowed: ['projectManager', 'admin'] },
   ],
 
   [
@@ -868,18 +879,28 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
         continue
       }
       // Une session d'IDAH (ligne E du backend) : GET /auth/me rend son profil, ou 502 si
-      // IDAH tombe en panne au calcul ; GET /rules lui est ouvert ; toute autre route lui
-      // répond 403, et non 401, puisque le jeton est valable. Écart connu : le vrai serveur
-      // ouvre aussi POST /runs/entry (le Submit d'IDAH) à une session d'IDAH.
+      // IDAH tombe en panne au calcul ; GET /rules et les campagnes (ligne F) lui sont
+      // ouverts, avec l'accès de son profil ; toute autre route lui répond 403, et non 401,
+      // puisque le jeton est valable. Écart connu : le vrai serveur ouvre aussi
+      // POST /runs/entry (le Submit d'IDAH) à une session d'IDAH.
       const idah = rules.open ? null : idahSessionFromFakeToken(token)
       if (idah) {
         const route = `${routeMethod} ${pattern}`
         if (route === 'GET /auth/me') {
           return toResponse(idah === 'down' ? IDAH_ERROR : json(200, fakeIdahMe(idah)))
         }
-        return toResponse(
-          IDAH_SESSION_ROUTES.has(route) ? handler({ ...request, params }) : FORBIDDEN,
-        )
+        if (!IDAH_SESSION_ROUTES.has(route)) {
+          return toResponse(FORBIDDEN)
+        }
+        // IDAH en panne : la route qui l'interroge répond 502, jamais une liste par défaut.
+        if (idah === 'down' && IDAH_ASKING_ROUTES.has(route)) {
+          return toResponse(IDAH_ERROR)
+        }
+        const idahAccess: AccessType = idah === 'project_manager' ? 'projectManager' : 'operator'
+        if (rules.allowed && !rules.allowed.includes(idahAccess)) {
+          return toResponse(FORBIDDEN)
+        }
+        return toResponse(handler({ ...request, params, access: idahAccess }))
       }
       if (!rules.open && access === null) {
         return toResponse(UNAUTHENTICATED)

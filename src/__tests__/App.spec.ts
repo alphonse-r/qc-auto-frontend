@@ -18,35 +18,50 @@ const SCREENS: { path: string; open: readonly AccessType[] }[] = [
   { path: '/controles/42/alertes', open: ['projectManager', 'admin'] },
   { path: '/mes-alertes', open: ['operator'] },
   { path: '/lancer', open: ['admin'] },
-  // Les campagnes, en lecture seule, sont à l'admin seulement (contrat 0.33) ; le project
-  // manager attend D1.
-  { path: '/campagnes', open: ['admin'] },
-  { path: '/campagnes/3', open: ['admin'] },
+  // Les campagnes, en lecture seule, pour l'admin et le project manager (tâche 11,
+  // contrat 0.65, ADR 0006).
+  { path: '/campagnes', open: ['projectManager', 'admin'] },
+  { path: '/campagnes/3', open: ['projectManager', 'admin'] },
 ]
 
 const MENUS: Record<AccessType, string[]> = {
   operator: ['Mes alertes'],
-  projectManager: ['Lots'],
+  projectManager: ['Lots', 'Campagnes'],
   admin: ['Lots', 'Campagnes', 'Lancer un contrôle', 'Statistiques'],
 }
 
+/**
+ * Tests d'abord de la tâche 11, première branche (écrits par qa) : ce qui change pour le
+ * project manager, en `it.fails` jusqu'à l'écran. Ces ensembles se vident quand il passe.
+ * Le corps de ces tests est nommé avant l'appel : le lint ne reconnaît pas `it` choisi
+ * par une condition.
+ */
+const A_LIVRER = {
+  menus: new Set<AccessType>([]),
+  ecrans: new Set<string>([]),
+}
+
 describe.each<AccessType>(['operator', 'projectManager', 'admin'])('accès %s', (access) => {
-  it('voit son menu, et seulement lui', async () => {
+  const voitSonMenu = async () => {
     const { wrapper } = await mountAs(access, App, '/')
     const links = wrapper.findAll('nav[aria-label="Navigation principale"] a').map((a) => a.text())
     expect(links).toEqual(MENUS[access])
-  })
+  }
+  ;(A_LIVRER.menus.has(access) ? it.fails : it)('voit son menu, et seulement lui', voitSonMenu)
 
-  it.each(SCREENS)(
-    '$path : écran ou « Accès refusé » à la même adresse',
-    async ({ path, open }) => {
+  for (const { path, open } of SCREENS) {
+    const ecranOuRefus = async () => {
       const { wrapper, router } = await mountAs(access, App, path)
       const denied = !open.includes(access)
       expect(wrapper.find('main h1').text() === 'Accès refusé').toBe(denied)
       expect(wrapper.text().includes('Votre accès')).toBe(denied)
       expect(router.currentRoute.value.fullPath).toBe(path)
-    },
-  )
+    }
+    ;(A_LIVRER.ecrans.has(`${access} ${path}`) ? it.fails : it)(
+      `${path} : écran ou « Accès refusé » à la même adresse`,
+      ecranOuRefus,
+    )
+  }
 
   it("n'affiche aucun e-mail, ni dans l'en-tête ni dans le titre de l'onglet", async () => {
     const { wrapper } = await mountAs(access, App, '/')

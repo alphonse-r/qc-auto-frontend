@@ -180,7 +180,7 @@ describe('les données fictives, format des dates', () => {
 describe('le faux serveur, campagnes', () => {
   const page = { limit: 50, offset: 0 }
 
-  it("les liste triées par nom, avec les comptes du serveur, pour l'admin seulement", async () => {
+  it("les liste toutes à l'admin, triées par nom, avec les comptes du serveur", async () => {
     const list = await createTestApi('admin').api.listCampaigns(page)
     // Triées par nom, et non par id (3, 9, 7) : l'ordre des id diffère de celui des noms.
     expect(list.campaigns.map((c) => c.id)).toEqual([3, 9, 7])
@@ -193,11 +193,11 @@ describe('le faux serveur, campagnes', () => {
         ['Campagne mal remplie', 2, 5],
       ],
     )
-    for (const access of ['projectManager', 'operator'] as const) {
-      await expect(createTestApi(access).api.listCampaigns(page)).rejects.toMatchObject({
-        kind: 'forbidden',
-      })
-    }
+    // L'opérateur ne lit pas les campagnes ; le project manager, depuis la ligne F, lit les
+    // siennes (bloc « campagnes du project manager », plus bas).
+    await expect(createTestApi('operator').api.listCampaigns(page)).rejects.toMatchObject({
+      kind: 'forbidden',
+    })
   })
 
   it('compte zéro seuil pour des thresholds qui ne sont pas un objet (contrat 0.34)', () => {

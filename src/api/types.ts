@@ -367,6 +367,16 @@ export interface CampaignDetail {
    * le reste s'affiche comme du texte, signalé comme non reconnu.
    */
   thresholds: unknown
+  /** La plateforme du projet lié (`idah`), ou null pour une campagne sans projet (contrat 0.65). */
+  platform: string | null
+  /** L'identifiant du projet lié, un texte : il n'est pas toujours un nombre. Null sans projet. */
+  platform_project_id: string | null
+  /**
+   * Le droit de l'appelant sur cette campagne, calculé par le serveur (ADR 0006) : `admin`
+   * ou `gestionnaire`. L'écran s'en servira pour montrer ce qui se modifie ; il ne le
+   * devine jamais.
+   */
+  right: OpenString<'admin' | 'gestionnaire'>
 }
 
 /*

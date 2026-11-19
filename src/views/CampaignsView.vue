@@ -3,6 +3,7 @@ import { computed, onMounted, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { useApi } from '@/api'
+import { useSessionStore } from '@/auth/session'
 import DateTime from '@/components/common/DateTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -16,13 +17,15 @@ import { formatNumber, formatRange, plural } from '@/labels/format'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
- * E8 Campagnes, en lecture seule, pour l'admin (contrat 0.33). Aucun champ, aucun bouton
- * d'action, aucun état : la création, la modification et le démarrage attendent D1 et D2.
+ * E8 Campagnes, en lecture seule, pour l'admin et le project manager (contrat 0.33 et
+ * 0.65). Le serveur ne rend au project manager que les campagnes de ses projets. Aucun
+ * champ, aucun bouton d'action, aucun état : l'écriture attend ses routes.
  *
  * Le motif de lots est du texte : affiché tel quel, jamais interprété, et aucune liste de
  * lots n'en est déduite dans le navigateur.
  */
 const api = useApi()
+const session = useSessionStore()
 const { offset, goTo } = usePageOffset()
 
 const campaigns = useResource((signal) =>
@@ -77,7 +80,12 @@ function countLine(page: { total: number; limit: number; offset: number; count: 
   />
 
   <template v-else-if="campaigns.data.value">
-    <EmptyState v-if="campaigns.data.value.total === 0">Aucune campagne enregistrée.</EmptyState>
+    <!-- Liste vide : pour le project manager, aucune campagne n'est liée à ses projets (ADR 0006). -->
+    <EmptyState v-if="campaigns.data.value.total === 0">{{
+      session.access === 'admin'
+        ? 'Aucune campagne enregistrée.'
+        : "Aucune campagne n'est liée à vos projets."
+    }}</EmptyState>
 
     <template v-else>
       <TableScroll label="Tableau des campagnes">
