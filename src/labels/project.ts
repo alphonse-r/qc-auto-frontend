@@ -10,3 +10,12 @@ const PROJECT_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 export function isProjectId(value: string): boolean {
   return PROJECT_ID_PATTERN.test(value)
 }
+
+/**
+ * Ce que l'écran montre d'un projet (textes validés par architect) : son nom d'IDAH, ou
+ * « identifiant 102 » quand le nom manque, toujours pour l'admin. Le nom est un texte
+ * d'IDAH, affiché par interpolation.
+ */
+export function projectLabel(name: string | null, projectId: string): string {
+  return name ?? `identifiant ${projectId}`
+}

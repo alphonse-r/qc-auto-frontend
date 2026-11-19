@@ -45,11 +45,11 @@ const MENUS: Record<AccessType, string[]> = {
  * par une condition.
  */
 const A_LIVRER = {
-  menus: new Set<AccessType>(['projectManager', 'admin']),
+  menus: new Set<AccessType>([]),
   // Pour l'admin et le project manager, la « Page introuvable » d'aujourd'hui satisfait
   // déjà la vérification (ni refus ni changement d'adresse) : seul l'opérateur l'attend.
   // L'écran lui-même est prouvé dans Projects.spec.ts.
-  ecrans: new Set<string>(['operator /projets', 'operator /projets/101']),
+  ecrans: new Set<string>([]),
 }
 
 describe.each<AccessType>(['operator', 'projectManager', 'admin'])('accès %s', (access) => {

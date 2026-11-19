@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Me } from '@/api/types'
-import { accessType, allowedAccessPhrase, canView, landingRoute } from '@/auth/access'
+import { accessType, allowedAccessPhrase, canView, landingLabel, landingRoute } from '@/auth/access'
 
 function me(right: string, profile: string): Me {
   return {
@@ -64,9 +64,13 @@ describe('textes', () => {
     )
   })
 
-  it("donne l'écran d'arrivée de chaque accès", () => {
+  it("donne l'écran d'arrivée de chaque accès, et le texte de son lien", () => {
     expect(landingRoute('operator')).toEqual({ name: 'my-violations' })
-    expect(landingRoute('projectManager')).toEqual({ name: 'lots' })
+    // Le project manager arrive sur ses projets depuis la ligne U (plan frontend-projets.md).
+    expect(landingRoute('projectManager')).toEqual({ name: 'projects' })
     expect(landingRoute('admin')).toEqual({ name: 'lots' })
+    expect(landingLabel('operator')).toBe('Voir mes alertes')
+    expect(landingLabel('projectManager')).toBe('Voir les projets')
+    expect(landingLabel('admin')).toBe('Voir les lots')
   })
 })

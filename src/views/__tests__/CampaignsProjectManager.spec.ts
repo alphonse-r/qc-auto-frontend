@@ -123,7 +123,7 @@ describe('E8 Campagnes, pour le project manager', () => {
 
   // Écrans « Projets » (tests d'abord de qa) : l'arrivée du project manager devient
   // « Projets ». En `it.fails` jusqu'à l'écran.
-  it.fails('un 403 (aucun projet) : « accès refusé » sous le titre', async () => {
+  it('un 403 (aucun projet) : « accès refusé » sous le titre', async () => {
     const { wrapper } = await ouvrir('/campagnes', PM, { 'GET /campaigns': FORBIDDEN_REPLY })
     expectServerRefusal(wrapper, {
       title: 'Campagnes',
@@ -263,7 +263,7 @@ describe('E9 Campagne, pour le project manager', () => {
 
   // Écrans « Projets » (tests d'abord de qa) : l'arrivée du project manager devient
   // « Projets ». En `it.fails` jusqu'à l'écran.
-  it.fails('un 403 : « accès refusé » sous le titre, sans fil d’Ariane', async () => {
+  it('un 403 : « accès refusé » sous le titre, sans fil d’Ariane', async () => {
     const { wrapper } = await ouvrir('/campagnes/3', PM, { 'GET /campaigns/3': FORBIDDEN_REPLY })
     expectServerRefusal(wrapper, {
       title: 'Campagne n° 3',

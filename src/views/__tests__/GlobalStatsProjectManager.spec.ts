@@ -127,7 +127,7 @@ const vide = {
 describe("Statistiques de l'ensemble, pour le project manager : l'accès et les liens", () => {
   // Écrans « Projets » (tests d'abord de qa) : son menu commence par « Projets ». En
   // `it.fails` jusqu'à l'écran.
-  it.fails('« Statistiques » dans son menu, après « Campagnes », mène à l’écran', async () => {
+  it('« Statistiques » dans son menu, après « Campagnes », mène à l’écran', async () => {
     const { wrapper, router } = await ouvrir('/lots')
     expect(menu(wrapper).map((a) => a.text())).toEqual([
       'Projets',
@@ -306,7 +306,7 @@ describe("Statistiques de l'ensemble, pour le project manager : les refus et les
 
   // Écrans « Projets » (tests d'abord de qa) : l'arrivée du project manager devient
   // « Projets ». En `it.fails` jusqu'à l'écran.
-  it.fails('un 403 (aucun projet) : « accès refusé » sous le titre de l’écran', async () => {
+  it('un 403 (aucun projet) : « accès refusé » sous le titre de l’écran', async () => {
     const { wrapper } = await ouvrir(ENSEMBLE, { [STATS]: FORBIDDEN_REPLY })
     const titre = wrapper.find('main h1').text()
     expect(titre).toMatch(/^Statistiques/)

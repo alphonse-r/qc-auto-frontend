@@ -82,7 +82,7 @@ describe('le garde de navigation', () => {
 
   // Écrans « Projets » (tests d'abord de qa) : le project manager arrive sur « Projets »,
   // et non plus sur « Lots ». En `it.fails` jusqu'à l'écran.
-  it.fails("projectManager arrive sur son écran d'arrivée, « Projets »", async () => {
+  it("projectManager arrive sur son écran d'arrivée, « Projets »", async () => {
     expect((await routerAs('projectManager', '/')).path).toBe('/projets')
   })
 
