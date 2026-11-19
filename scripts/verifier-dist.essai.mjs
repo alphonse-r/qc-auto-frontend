@@ -275,3 +275,48 @@ test('.env.example : un nom de secret est refusé', () => {
 test(".env.example non versionné : il n'est pas lu", () => {
   assert.deepEqual(modeleEnv('VITE_API_TOKEN=x\n', false), [])
 })
+
+/** Lance un script du dépôt par un chemin qui traverse un lien symbolique vers le dépôt,
+ *  comme un déploiement par « current » ou un /tmp lié. Rend { code, sortie, erreurs }. */
+function lancerParUnLien(script, args, cwd) {
+  const dossier = mkdtempSync(join(tmpdir(), 'lien-'))
+  try {
+    const lien = join(dossier, 'depot')
+    symlinkSync(new URL('..', import.meta.url).pathname, lien)
+    const r = spawnSync(process.execPath, [join(lien, 'scripts', script), ...args], {
+      cwd: cwd ?? dossier,
+      encoding: 'utf8',
+    })
+    return { code: r.status, sortie: r.stdout, erreurs: r.stderr }
+  } finally {
+    rmSync(dossier, { recursive: true, force: true })
+  }
+}
+
+test('lancé par un lien, verifier-dist échoue sur un build absent au lieu de ne rien faire', () => {
+  const r = lancerParUnLien('verifier-dist.mjs', ['build-absent', 'en-tetes-absents.json'])
+  assert.equal(r.code, 1)
+  assert.match(r.erreurs, /vérification impossible/)
+})
+
+test('lancé par un lien, en-tetes-nginx échoue sans argument au lieu de ne rien écrire', () => {
+  const r = lancerParUnLien('en-tetes-nginx.mjs', [])
+  assert.equal(r.code, 1)
+  assert.notEqual(r.erreurs.trim(), '')
+})
+
+test('verifier-dist écrit une ligne de réussite : son journal prouve qu’il a tourné', () => {
+  const dossier = mkdtempSync(join(tmpdir(), 'dist-'))
+  try {
+    for (const [chemin, contenu] of Object.entries(PROPRE)) {
+      mkdirSync(dirname(join(dossier, chemin)), { recursive: true })
+      writeFileSync(join(dossier, chemin), contenu)
+    }
+    const racine = new URL('..', import.meta.url).pathname
+    const r = lancerParUnLien('verifier-dist.mjs', [dossier, 'securite/en-tetes.json'], racine)
+    assert.equal(r.code, 0, r.erreurs)
+    assert.match(r.sortie, /Vérification du build : rien à signaler\./)
+  } finally {
+    rmSync(dossier, { recursive: true, force: true })
+  }
+})

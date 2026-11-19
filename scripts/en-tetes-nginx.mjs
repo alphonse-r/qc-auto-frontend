@@ -8,8 +8,6 @@
 // `vite preview`. L'argument est la valeur de VITE_API_BASE_URL utilisée au build : un
 // chemin (« /api », même origine) ou une adresse en HTTPS, puisque le jeton y passe.
 
-import { pathToFileURL } from 'node:url'
-
 import { enTetesPour, origineApi } from '../securite/en-tetes.mjs'
 
 export function directivesNginx(baseUrlApi) {
@@ -28,7 +26,10 @@ export function directivesNginx(baseUrlApi) {
   })
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+// import.meta.main (Node 24.2) : vrai quand ce fichier est lancé, même par un chemin qui
+// traverse un lien symbolique. L'ancienne comparaison de deux écritures du même chemin
+// était fausse par un lien : le script ne faisait rien et sortait avec 0.
+if (import.meta.main) {
   try {
     if (process.argv.length !== 3) {
       throw new Error('Usage : node scripts/en-tetes-nginx.mjs <VITE_API_BASE_URL>')

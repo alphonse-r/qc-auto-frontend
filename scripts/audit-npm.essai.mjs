@@ -3,11 +3,14 @@
 //     node --test scripts/audit-npm.essai.mjs
 //
 // Sur des réponses de `npm audit --json` enregistrées le 2026-11-18 sur le verrou de main
-// (scripts/essais-audit/), et le fichier d'exceptions du dépôt. La date du jour est fixée
+// (scripts/essais-audit/), avec l'exception de ce jour-là. La date du jour est fixée
 // par chaque cas : aucun ne dépend de l'horloge.
 
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { DUREE_MAX_JOURS, juger } from './audit-npm.mjs'
@@ -15,7 +18,9 @@ import { DUREE_MAX_JOURS, juger } from './audit-npm.mjs'
 const lire = (chemin) => JSON.parse(readFileSync(new URL(chemin, import.meta.url), 'utf8'))
 const EXECUTION = lire('./essais-audit/execution-2026-11-18.json')
 const TOUT = lire('./essais-audit/tout-2026-11-18.json')
-const EXCEPTIONS = lire('../securite/audit-exceptions.json')
+// L'exception du 2026-11-18, enregistrée : les essais ne dépendent pas du fichier vivant,
+// qui n'en porte plus depuis le retrait de l'avis.
+const EXCEPTIONS = lire('./essais-audit/exceptions-2026-11-18.json')
 const copie = (objet) => structuredClone(objet)
 
 /** Le jugement d'un cas : par défaut, les réponses du jour et les exceptions du dépôt. */
@@ -217,4 +222,57 @@ test('une exception écrite deux fois fait échouer', () => {
 
 test('un fichier d’exceptions sans liste fait échouer', () => {
   assert.ok(fautesQui(cas({ exceptions: {} }), /une liste « exceptions » est attendue/).length)
+})
+
+for (const [nom, rapport] of [
+  [
+    'une gravité « constructor », héritée de tout objet',
+    { auditReportVersion: 2, vulnerabilities: { x: { severity: 'constructor', via: [] } } },
+  ],
+  [
+    'un avis de gravité « __proto__ »',
+    {
+      auditReportVersion: 2,
+      vulnerabilities: {
+        x: {
+          severity: 'low',
+          via: [
+            {
+              name: 'x',
+              url: 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc',
+              range: '*',
+              severity: '__proto__',
+            },
+          ],
+        },
+      },
+    },
+  ],
+]) {
+  test(`un nom hérité d'objet n'est pas une gravité : ${nom}`, () => {
+    assert.ok(fautesQui(cas({ execution: rapport }), /de forme inconnue/).length)
+  })
+}
+
+test("une liste de vulnérabilités en tableau n'est pas « aucune vulnérabilité »", () => {
+  const rapport = { auditReportVersion: 2, vulnerabilities: [] }
+  assert.ok(fautesQui(cas({ execution: rapport }), /liste des vulnérabilités absente/).length)
+})
+
+test('lancé par un lien symbolique, le script échoue sur un dossier sans verrou au lieu de ne rien faire', () => {
+  const dossier = mkdtempSync(join(tmpdir(), 'lien-'))
+  try {
+    const lien = join(dossier, 'depot')
+    symlinkSync(new URL('..', import.meta.url).pathname, lien)
+    const vide = mkdtempSync(join(dossier, 'vide-'))
+    // npm audit sans package-lock.json répond une erreur, sans appel au registre.
+    const r = spawnSync(process.execPath, [join(lien, 'scripts', 'audit-npm.mjs')], {
+      cwd: vide,
+      encoding: 'utf8',
+    })
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, /Audit des dépendances en échec/)
+  } finally {
+    rmSync(dossier, { recursive: true, force: true })
+  }
 })
