@@ -94,7 +94,7 @@ describe('le faux serveur, statistiques du project manager', () => {
     ]
     expect(codes.filter((code) => DEVELOPER_RULES.has(code) || !CATALOGUE.has(code))).toEqual([])
     // Les 40 alertes « Développeur » de la répartition de l'admin, retirées.
-    expect(codes).not.toContain('GRP_LABEL_CONFLICT')
+    expect(codes).not.toContain('STR_EXPORT_INCOHERENT')
     expect(open_alerts.by_recipient.map((r) => r.recipient)).not.toContain('Développeur')
     expect(open_alerts.by_severity.some((r) => r.severity === null)).toBe(false)
     expect(open_alerts.by_recipient.some((r) => r.recipient === null)).toBe(false)

@@ -87,7 +87,7 @@ describe('le faux serveur, GET /stats', () => {
       ['TRK_KEYFRAME_SPACING', 126],
       ['GEO_OUT_OF_BOUNDS', 99],
       ['TRK_ABANDONED', 50],
-      ['GRP_LABEL_CONFLICT', 40],
+      ['STR_EXPORT_INCOHERENT', 40],
       ['CLS_UNDEFINED_RATE', 6],
       ['REGLE_RETIREE_DEMO', 4],
     ])

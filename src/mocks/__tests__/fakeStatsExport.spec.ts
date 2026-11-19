@@ -100,11 +100,11 @@ describe("le faux serveur, l'export d'une campagne", () => {
   it("le tableau par annotateur : une colonne par code, dans l'ordre alphabétique, et leurs sommes", async () => {
     const lines = await campaignCsv(3, 'annotators')
     expect(lines).toEqual([
-      'annotateur,alertes,CLS_UNDEFINED_RATE,GEO_OUT_OF_BOUNDS,GRP_LABEL_CONFLICT,REGLE_RETIREE_DEMO,TRK_ABANDONED,TRK_KEYFRAME_SPACING',
+      'annotateur,alertes,CLS_UNDEFINED_RATE,GEO_OUT_OF_BOUNDS,REGLE_RETIREE_DEMO,STR_EXPORT_INCOHERENT,TRK_ABANDONED,TRK_KEYFRAME_SPACING',
       'annotateur.un@exemple.test,180,0,80,0,0,0,100',
-      'annotateur.deux@exemple.test,124,0,10,40,4,50,20',
+      'annotateur.deux@exemple.test,124,0,10,4,40,50,20',
       '(sans annotateur),6,6,0,0,0,0,0',
-      'Total,310,6,90,40,4,50,120',
+      'Total,310,6,90,4,40,50,120',
     ])
   })
 
