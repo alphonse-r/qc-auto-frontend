@@ -94,4 +94,18 @@ describe('statsFileName', () => {
       expect(statsFileName(scope, 'campaigns', '2026-11-16'), scope).toBeNull()
     }
   })
+
+  // Validation de b06a2df (qa) : la portée entière se vérifie, pas seulement son début.
+  it('ne fait aucun nom avec une portée hors du contrat', () => {
+    for (const scope of [
+      '',
+      'campagne-',
+      'campagne-3a',
+      '../campagne-3',
+      'campagne-3/x',
+      'xensemble',
+    ]) {
+      expect(statsFileName(scope, 'campaigns', '2026-11-16'), scope).toBeNull()
+    }
+  })
 })
