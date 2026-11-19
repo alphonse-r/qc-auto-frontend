@@ -1,4 +1,5 @@
 import { checkPeriod } from '@/labels/period'
+import { isProjectId } from '@/labels/project'
 
 /** Le délai avant de libérer l'adresse `blob:` : le navigateur a commencé à lire le fichier. */
 export const REVOKE_DELAY_MS = 1000
@@ -22,15 +23,25 @@ export function saveFile(blob: Blob, name: string): void {
 }
 
 /**
- * Le nom d'un fichier de statistiques, sur le modèle du contrat 0.57 :
- * `statistiques-campagne-3-annotators-2026-11-16.csv`, `statistiques-ensemble-…`. Il n'est
- * fait que de valeurs vérifiées : la portée et le tableau viennent de l'écran, le jour d'une
- * réponse du serveur, et il passe la même vérification que la période (précision 2
- * d'architect). Un jour refusé ne donne aucun nom.
+ * Le nom d'un fichier de statistiques, sur le modèle du contrat 0.57 et 0.70 :
+ * `statistiques-campagne-3-annotators-2026-11-16.csv`, `statistiques-ensemble-…`,
+ * `statistiques-projet-101-…`. Il n'est fait que de valeurs vérifiées : la portée vient de
+ * l'écran et se vérifie, le jour vient d'une réponse du serveur et passe la même
+ * vérification que la période (précision 2 d'architect). Une portée ou un jour refusés ne
+ * donnent aucun nom.
  */
 export function statsFileName(scope: string, table: string, day: string): string | null {
-  if (Object.keys(checkPeriod(day, day)).length > 0) {
+  if (!validScope(scope) || Object.keys(checkPeriod(day, day)).length > 0) {
     return null
   }
   return `statistiques-${scope}-${table}-${day}.csv`
+}
+
+/**
+ * Les portées du contrat : `ensemble`, `campagne-<numéro>`, ou `projet-<identifiant>`, où
+ * l'identifiant a la forme du contrat (précision d'architect sur le plan des projets).
+ */
+function validScope(scope: string): boolean {
+  if (scope === 'ensemble' || /^campagne-\d+$/.test(scope)) return true
+  return scope.startsWith('projet-') && isProjectId(scope.slice('projet-'.length))
 }
