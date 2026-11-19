@@ -114,8 +114,41 @@ export class ApiClient {
   }
 
   async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+    const response = await this.send(method, path, options, 'application/json')
+    if (response.status === 204) {
+      return undefined as T
+    }
+    const data = await readJson(response)
+    if (data === null) {
+      throw new ApiError('unexpected', MESSAGES.unexpected, response.status, null)
+    }
+    return data as T
+  }
+
+  /**
+   * Un fichier CSV (l'export des statistiques, contrat 0.57) : le même envoi que `request`,
+   * jeton, délai, annulation et erreurs en JSON compris. La réponse 200 est rendue telle
+   * quelle, en octets, sans être relue comme du texte : la marque d'ordre des octets reste.
+   * Un 200 d'un autre type que `text/csv` est une réponse inattendue.
+   */
+  async requestBlob(method: string, path: string, options: RequestOptions = {}): Promise<Blob> {
+    const response = await this.send(method, path, options, 'text/csv')
+    const type = response.headers.get('content-type') ?? ''
+    if (!type.startsWith('text/csv')) {
+      throw new ApiError('unexpected', MESSAGES.unexpected, response.status, null)
+    }
+    return response.blob()
+  }
+
+  /** L'envoi commun : rend une réponse réussie, ou lève l'erreur qui la décrit. */
+  private async send(
+    method: string,
+    path: string,
+    options: RequestOptions,
+    accept: string,
+  ): Promise<Response> {
     const url = `${this.options.baseUrl}${path}${buildQuery(options.query)}`
-    const headers = new Headers({ Accept: 'application/json' })
+    const headers = new Headers({ Accept: accept })
     const token = this.options.getToken()
     if (token && this.isApiUrl(url)) {
       headers.set('Authorization', `Bearer ${token}`)
@@ -184,13 +217,6 @@ export class ApiClient {
       }
       throw error
     }
-    if (response.status === 204) {
-      return undefined as T
-    }
-    const data = await readJson(response)
-    if (data === null) {
-      throw new ApiError('unexpected', MESSAGES.unexpected, response.status, null)
-    }
-    return data as T
+    return response
   }
 }
