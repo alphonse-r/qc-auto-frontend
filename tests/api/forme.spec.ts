@@ -237,6 +237,44 @@ describe("la forme des réponses de l'API locale", () => {
     expect(annotators.to).toBe(stats.period.to)
     expect(annotators.annotators.length, 'des lignes par annotateur').toBeGreaterThan(0)
   })
+
+  it("GET /stats : l'ensemble, et le tableau par campagne dont il est la somme", async () => {
+    // Après les deux routes d'une campagne, jamais en même temps qu'elles.
+    const page = { limit: 50, offset: 0 }
+    const stats = await real.getStats({}, page)
+    expectSameShape('stats', stats, await fake.getStats({}, page))
+    // La campagne fictive, contrôlée plus haut, a des alertes : les lignes sont comparées.
+    expect(stats.open_alerts.total, "des alertes dans l'ensemble").toBeGreaterThan(0)
+    expect(stats.campaigns.length, 'des lignes par campagne').toBeGreaterThan(0)
+    const { total, by_rule, by_severity, by_recipient } = stats.open_alerts
+    for (const [name, rows] of [
+      ['by_rule', by_rule],
+      ['by_severity', by_severity],
+      ['by_recipient', by_recipient],
+    ] as const) {
+      const counts: number[] = rows.map((row) => row.count)
+      expect(
+        counts.reduce((sum, count) => sum + count, 0),
+        `somme de ${name}`,
+      ).toBe(total)
+    }
+    // Chaque chiffre d'ensemble est la somme de ses lignes (contrat 0.56) : toutes les
+    // lignes doivent tenir dans la page pour l'additionner.
+    expect(stats.total, 'toutes les campagnes dans une page').toBeLessThanOrEqual(page.limit)
+    const sum = (pick: (row: (typeof stats.campaigns)[number]) => number) =>
+      stats.campaigns.reduce((acc, row) => acc + pick(row), 0)
+    expect({
+      runs: sum((row) => row.runs),
+      datasets: sum((row) => row.datasets),
+      entries: sum((row) => row.entries),
+      open_alerts: sum((row) => row.open_alerts),
+      covered_entries: sum((row) => row.covered_entries),
+    }).toEqual({
+      ...stats.activity,
+      open_alerts: stats.open_alerts.total,
+      covered_entries: stats.open_alerts.covered_entries,
+    })
+  })
 })
 
 describe("les refus de l'API locale", () => {
@@ -307,6 +345,11 @@ describe("les refus de l'API locale", () => {
     const refused = await kindOf(real.getCampaignStats(1, inverted))
     expect(refused).toEqual(await kindOf(fake.getCampaignStats(3, inverted)))
     expect(refused).toEqual({ kind: 'invalid', detail: null })
+    // GET /stats refuse la même période, de la même façon.
+    const page = { limit: 50, offset: 0 }
+    const refusedAll = await kindOf(real.getStats(inverted, page))
+    expect(refusedAll).toEqual(await kindOf(fake.getStats(inverted, page)))
+    expect(refusedAll).toEqual({ kind: 'invalid', detail: null })
   })
 
   it("422 pour un filtre mal formé, sans jamais lire la liste d'erreurs (input)", async () => {
