@@ -14,7 +14,7 @@ declare module 'vue-router' {
     /** Écran ouvert sans connexion (la connexion elle-même). */
     public?: boolean
     /** La rubrique du menu à laquelle l'écran appartient. */
-    section?: 'lots' | 'campaigns' | 'launch' | 'my-violations'
+    section?: 'lots' | 'campaigns' | 'launch' | 'stats' | 'my-violations'
   }
 }
 

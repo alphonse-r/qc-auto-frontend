@@ -440,3 +440,28 @@ export interface CampaignAnnotators extends Page {
   to: StatsDay
   annotators: AnnotatorStats[]
 }
+
+/** Une ligne du tableau par campagne de GET /stats : l'activité, puis la photo. */
+export interface CampaignStatsRow {
+  /** `null` : les contrôles sans campagne (la ligne de commande, par exemple). */
+  campaign: { id: number; name: string } | null
+  runs: number
+  datasets: number
+  entries: number
+  last_run_at: IsoDate | null
+  open_alerts: number
+  covered_entries: number
+  /** La règle qui signale le plus ; à égalité, le premier code ; `null` sans alerte. */
+  top_rule: RuleCount | null
+}
+
+/**
+ * GET /stats (admin) : l'activité et la photo de toutes les campagnes, puis le tableau par
+ * campagne, paginé. Chaque chiffre d'ensemble est la somme de ses lignes.
+ */
+export interface GlobalStats extends Page {
+  period: { from: StatsDay; to: StatsDay }
+  activity: StatsActivity
+  open_alerts: OpenAlerts
+  campaigns: CampaignStatsRow[]
+}

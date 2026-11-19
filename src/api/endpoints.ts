@@ -6,6 +6,7 @@ import type {
   CampaignStats,
   DatasetList,
   DatasetRuns,
+  GlobalStats,
   Health,
   LoginResponse,
   Me,
@@ -125,6 +126,16 @@ export function createApi(client: ApiClient) {
         apiPath`/campaigns/${campaignId}/stats/annotators`,
         { query: { to, ...page }, signal },
       ),
+
+    /**
+     * Les statistiques de l'ensemble et le tableau par campagne (contrat 0.56, admin). Un
+     * calcul comme les autres : jamais en même temps qu'une autre demande de statistiques.
+     */
+    getStats: (period: StatsPeriodRequest, page: PageRequest, signal?: AbortSignal) =>
+      client.request<GlobalStats>('GET', '/stats', {
+        query: { from: period.from, to: period.to, ...page },
+        signal,
+      }),
 
     listMyViolations: (state: 'todo' | 'all', page: PageRequest, signal?: AbortSignal) =>
       client.request<MyViolations>('GET', '/me/violations', { query: { state, ...page }, signal }),
