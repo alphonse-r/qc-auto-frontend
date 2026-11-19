@@ -11,6 +11,8 @@ import LoginView from '@/views/LoginView.vue'
 import LotHistoryView from '@/views/LotHistoryView.vue'
 import LotsView from '@/views/LotsView.vue'
 import MyViolationsView from '@/views/MyViolationsView.vue'
+import ProjectsView from '@/views/ProjectsView.vue'
+import ProjectView from '@/views/ProjectView.vue'
 import RunDetailView from '@/views/RunDetailView.vue'
 import RunViolationsView from '@/views/RunViolationsView.vue'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
@@ -73,6 +75,21 @@ export const routes: RouteRecordRaw[] = [
     name: 'launch',
     component: LaunchRunView,
     meta: { title: 'Lancer un contrôle', access: ['admin'], section: 'launch' },
+  },
+  {
+    // Les projets de l'appelant (contrat 0.70, ligne U) : l'écran d'arrivée du project
+    // manager ; l'admin n'y voit que des identifiants.
+    path: '/projets',
+    name: 'projects',
+    component: ProjectsView,
+    meta: { title: 'Projets', access: PM_AND_ADMIN, section: 'projects' },
+  },
+  {
+    // Un projet et ses campagnes. L'identifiant se vérifie dans l'écran, avant toute demande.
+    path: '/projets/:projectId',
+    name: 'project',
+    component: ProjectView,
+    meta: { title: 'Projet', access: PM_AND_ADMIN, section: 'projects' },
   },
   {
     path: '/campagnes',

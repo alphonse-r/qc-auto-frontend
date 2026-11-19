@@ -67,8 +67,9 @@ const FICTIONAL_LOT = requiredPath('QC_API_LOT_FICTIF')
  * Écarts connus du contrat : des champs « à faire évoluer » que le backend n'envoie pas
  * encore. Chacun renvoie à son repère ; un écart qui n'est pas ici fait échouer le test.
  * Aucun aujourd'hui : les champs de GET /rules (MANQUE-9, MANQUE-14) sont livrés depuis le
- * contrat 0.18, et launched_by depuis le 0.20. Contre une API plus ancienne, le test
- * échoue, et il a raison.
+ * contrat 0.18, launched_by depuis le 0.20, et le projet de la ligne U sur les lignes de
+ * GET /campaigns et de GET /stats depuis la fusion de U. Contre une API plus ancienne, le
+ * test échoue, et il a raison.
  */
 const KNOWN_GAPS: Record<string, string[]> = {}
 
@@ -222,6 +223,23 @@ describe("la forme des réponses de l'API locale", () => {
       )
       expect(summary.thresholds_count, 'thresholds_count').toBe(countThresholds(detail.thresholds))
     }
+  })
+
+  it('GET /projects, et le paramètre project de GET /campaigns et GET /stats', async () => {
+    const page = { limit: 50, offset: 0 }
+    const projects = await real.listProjects(page)
+    expectSameShape('projects', projects, await fake.listProjects(page))
+    // Pour l'admin, les projets d'au moins une campagne, toujours sans nom (contrat 0.70).
+    expect(projects.projects.every((p) => p.name === null)).toBe(true)
+    // Un projet que personne n'a : une liste vide et des zéros, jamais un refus.
+    const absent = 'projet-fictif-absent'
+    expect(await real.listCampaigns({ ...page, project: absent })).toMatchObject({
+      total: 0,
+      campaigns: [],
+    })
+    const stats = await real.getStats({ project: absent }, page)
+    expect(stats).toMatchObject({ total: 0, campaigns: [] })
+    expect(stats.open_alerts.total).toBe(0)
   })
 
   it("GET /campaigns/{campaign_id}/stats, puis …/stats/datasets et …/stats/annotators sur ce qu'elle a rendu", async () => {
@@ -456,6 +474,15 @@ describe("les refus de l'API locale", () => {
     const unknown = await kindOf(real.exportCampaignStats(999_999_999, 'by_rule', {}))
     expect(unknown).toEqual(await kindOf(fake.exportCampaignStats(999_999_999, 'by_rule', {})))
     expect(unknown.kind).toBe('notFound')
+  })
+
+  it('422 pour un projet mal formé, comme le faux, quand la demande part quand même', async () => {
+    // Le client refuse un projet mal formé avant de l'envoyer ; une adresse écrite à la main
+    // le fait partir, et le serveur le refuse comme le faux serveur.
+    const path = '/campaigns?project=a%20b&limit=50&offset=0'
+    const refused = await kindOf(clientWith(() => token).request('GET', path))
+    expect(refused).toEqual(await kindOf(createTestApi('admin').client.request('GET', path)))
+    expect(refused).toEqual({ kind: 'invalid', detail: null })
   })
 
   it("422 pour un filtre mal formé, sans jamais lire la liste d'erreurs (input)", async () => {

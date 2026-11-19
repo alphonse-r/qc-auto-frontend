@@ -460,22 +460,21 @@ describe('E1 Connexion, avec un compte IDAH', () => {
     expect(signOut?.isVisible()).toBe(true)
   })
 
-  // Tâche 11, première branche : son menu gagne « Campagnes », après « Lots » ; l'écran
-  // d'ensemble (tests d'abord de qa) : « Statistiques », après « Campagnes ». En `it.fails`
-  // jusqu'à l'écran.
-  it('le project manager arrive sur « Lots », avec le repli, et « Project manager » sans nom', async () => {
+  // Écrans « Projets » (tests d'abord de qa) : il arrive sur « Projets », et son menu
+  // commence par lui. En `it.fails` jusqu'à l'écran. Ce que le test prouvait de « Lots »
+  // (le repli, faute de GET /runs pour lui) reste prouvé par LotsView.spec.
+  it('le project manager arrive sur « Projets », et « Project manager » sans nom', async () => {
     const { wrapper, router } = await signInWithIdah(FAKE_IDAH_PM_EMAIL)
-    expect(router.currentRoute.value.name).toBe('lots')
+    expect(router.currentRoute.value.path).toBe('/projets')
     expect(useSessionStore().access).toBe('projectManager')
     expect(wrapper.find('[data-test="display-name"]').text()).toBe('Project manager')
     expect(wrapper.findAll('header nav a').map((a) => a.text())).toEqual([
+      'Projets',
       'Lots',
       'Campagnes',
       'Statistiques',
     ])
-    // GET /runs ne lui est pas encore ouvert : le repli de la maquette.
-    expect(wrapper.find('main h1').text()).toBe('Lots')
-    expect(wrapper.text()).toContain("Saisissez le nom d'un lot pour voir ses contrôles.")
+    expect(wrapper.find('main h1').text()).toBe('Projets')
   })
 
   it('un profil inconnu mène à « Accès non prévu », jamais à un accès par défaut', async () => {

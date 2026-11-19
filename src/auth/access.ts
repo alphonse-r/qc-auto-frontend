@@ -67,10 +67,13 @@ export function allowedAccessPhrase(allowed: readonly AccessType[]): string {
 
 /** L'écran d'arrivée de chaque type d'accès (regles.md, section 10). */
 export function landingRoute(access: AccessType): RouteLocationRaw {
-  return access === 'operator' ? { name: 'my-violations' } : { name: 'lots' }
+  if (access === 'operator') return { name: 'my-violations' }
+  // Le project manager arrive sur ses projets (contrat 0.70, plan frontend-projets.md).
+  return access === 'projectManager' ? { name: 'projects' } : { name: 'lots' }
 }
 
 /** Le texte du lien vers l'écran d'arrivée. */
 export function landingLabel(access: AccessType): string {
-  return access === 'operator' ? 'Voir mes alertes' : 'Voir les lots'
+  if (access === 'operator') return 'Voir mes alertes'
+  return access === 'projectManager' ? 'Voir les projets' : 'Voir les lots'
 }

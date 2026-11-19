@@ -16,9 +16,10 @@ interface NavLink {
 /** Le menu de chaque type d'accès (regles.md, section 10). */
 const NAVIGATION: Record<AccessType, NavLink[]> = {
   operator: [{ label: 'Mes alertes', name: 'my-violations', section: 'my-violations' }],
-  // Ses campagnes, en lecture seule (contrat 0.65), et l'ensemble de leurs statistiques
-  // (contrat 0.69).
+  // Ses projets d'abord, son écran d'arrivée (contrat 0.70) ; ses campagnes, en lecture
+  // seule (contrat 0.65), et l'ensemble de leurs statistiques (contrat 0.69).
   projectManager: [
+    { label: 'Projets', name: 'projects', section: 'projects' },
     { label: 'Lots', name: 'lots', section: 'lots' },
     { label: 'Campagnes', name: 'campaigns', section: 'campaigns' },
     { label: 'Statistiques', name: 'stats', section: 'stats' },
@@ -26,6 +27,7 @@ const NAVIGATION: Record<AccessType, NavLink[]> = {
   admin: [
     { label: 'Lots', name: 'lots', section: 'lots' },
     { label: 'Campagnes', name: 'campaigns', section: 'campaigns' },
+    { label: 'Projets', name: 'projects', section: 'projects' },
     { label: 'Lancer un contrôle', name: 'launch', section: 'launch' },
     { label: 'Statistiques', name: 'stats', section: 'stats' },
   ],

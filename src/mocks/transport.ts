@@ -16,6 +16,9 @@ import {
   CAMPAIGNS,
   campaignFor,
   campaignSummary,
+  inProject,
+  PROJECT_ID_PATTERN,
+  projectsFor,
   type CampaignRecord,
 } from '@/mocks/fixtures/campaigns'
 import { globalStats, serverOrder, statsViewFor } from '@/mocks/fixtures/stats'
@@ -122,11 +125,15 @@ export function idahAccountToken(email: string): string | undefined {
 
 /** Les routes qu'une session d'IDAH peut appeler, outre GET /auth/me (ligne E du backend). */
 /**
- * Les routes de statistiques, ouvertes au project manager (contrat 0.67 et 0.69, ligne R) :
- * celles d'une campagne, et l'ensemble. Elles vérifient leurs paramètres (422) avant
- * d'interroger IDAH : la panne d'IDAH et le refus du profil passent par leur gestionnaire.
+ * Les routes qu'une session d'IDAH lit en interrogeant IDAH : les campagnes (ligne F), les
+ * statistiques (ligne R) et les projets (ligne U). Elles vérifient leurs paramètres (422)
+ * avant d'interroger IDAH : la panne d'IDAH (502) et le refus du profil (403) passent par
+ * leur gestionnaire, par `statsGate`.
  */
-const STATS_ROUTES = [
+const IDAH_ASKING_ROUTES = [
+  'GET /campaigns',
+  'GET /campaigns/:campaignId',
+  'GET /projects',
   'GET /campaigns/:campaignId/stats',
   'GET /campaigns/:campaignId/stats/datasets',
   'GET /campaigns/:campaignId/stats/annotators',
@@ -135,15 +142,7 @@ const STATS_ROUTES = [
   'GET /stats/export',
 ]
 
-const IDAH_SESSION_ROUTES = new Set([
-  'GET /rules',
-  'GET /campaigns',
-  'GET /campaigns/:campaignId',
-  ...STATS_ROUTES,
-])
-
-/** Les routes qui posent une question à IDAH pour une session d'IDAH (contrat 0.65). */
-const IDAH_ASKING_ROUTES = new Set(['GET /campaigns', 'GET /campaigns/:campaignId'])
+const IDAH_SESSION_ROUTES = new Set(['GET /rules', ...IDAH_ASKING_ROUTES])
 
 /**
  * Un lot fictif de la « Campagne mal remplie » (n° 7, motif `LOT\_ESSAI\_%`), dont le
@@ -219,10 +218,27 @@ function statsGate(request: FakeRequest): FakeReply | null {
  * L'ensemble tel qu'un accès le voit (contrat 0.69) : l'admin, tout ; le project manager,
  * ses campagnes avec ses chiffres filtrés, sans la ligne sans campagne.
  */
-function globalStatsFor(access: AccessType | null): ReturnType<typeof globalStats> {
-  if (access === 'admin') return globalStats()
-  const own = CAMPAIGNS.filter((campaign) => campaignFor(access, campaign) !== null)
+function globalStatsFor(
+  access: AccessType | null,
+  project: string | null = null,
+): ReturnType<typeof globalStats> {
+  if (access === 'admin' && project === null) return globalStats()
+  // Avec `project`, seules restent les campagnes liées à ce projet (contrat 0.70), et la
+  // ligne sans campagne disparaît. Les chiffres de l'admin filtré (contrat 0.71) ne
+  // comptent que les contrôles qui portent le projet : dans ces données fictives, chaque
+  // contrôle d'une campagne liée porte son projet, donc ce sont ceux de la campagne, et
+  // jamais un chiffre plus grand que sans le paramètre.
+  const own = CAMPAIGNS.filter(
+    (campaign) => campaignFor(access, campaign) !== null && inProject(campaign, project),
+  )
   return globalStats(statsViewFor(access), own, null)
+}
+
+/** Le paramètre `project` (contrat 0.70) : absent, ou un identifiant valable ; sinon 422. */
+function projectOf(query: URLSearchParams): string | null | FakeReply {
+  const project = query.get('project')
+  if (project === null) return null
+  return PROJECT_ID_PATTERN.test(project) ? project : validationError('project')
 }
 
 /**
@@ -555,11 +571,19 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     'GET',
     '/campaigns',
     // Contrat 0.33 : triées par nom puis par id, paginées. Contrat 0.65 : le project
-    // manager ne reçoit que les campagnes de ses projets.
-    ({ query, access }) => {
+    // manager ne reçoit que les campagnes de ses projets. Contrat 0.70 : `project` ne fait
+    // que restreindre ; un projet qui n'est pas à lui donne une liste vide, jamais un refus.
+    (request) => {
+      const { query, access } = request
       const page = pageOf(query)
       if (isReply(page)) return page
-      const campaigns = CAMPAIGNS.filter((campaign) => campaignFor(access, campaign) !== null)
+      const project = projectOf(query)
+      if (isReply(project)) return project
+      const refused = statsGate(request)
+      if (refused) return refused
+      const campaigns = CAMPAIGNS.filter(
+        (campaign) => campaignFor(access, campaign) !== null && inProject(campaign, project),
+      )
         .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
         .map(campaignSummary)
       return json(200, {
@@ -574,16 +598,38 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/campaigns/:campaignId',
-    ({ params, access }) => {
+    (request) => {
+      const { params, access } = request
       // Comme le serveur : campaign_id est un entier, un négatif passe la validation et
       // répond 404 ; seul ce qui n'est pas un entier répond 422.
       if (!/^-?\d+$/.test(params.campaignId!)) {
         return validationError('campaign_id')
       }
+      const refused = statsGate(request)
+      if (refused) return refused
       const record = CAMPAIGNS.find((c) => c.id === Number(params.campaignId))
       // Une campagne qui n'est pas de ses projets répond comme une campagne inconnue.
       const campaign = record ? campaignFor(access, record) : null
       return campaign ? json(200, campaign) : detail(404, `Campagne ${params.campaignId} inconnue`)
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/projects',
+    // Contrat 0.70, ligne U : les projets de l'appelant, triés comme le serveur, paginés.
+    (request) => {
+      const page = pageOf(request.query)
+      if (isReply(page)) return page
+      const refused = statsGate(request)
+      if (refused) return refused
+      const projects = projectsFor(request.access)
+      return json(200, {
+        total: projects.length,
+        ...page,
+        projects: projects.slice(page.offset, page.offset + page.limit),
+      })
     },
     { allowed: ['projectManager', 'admin'] },
   ],
@@ -620,9 +666,11 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (isReply(period)) return period
       const page = pageOf(query)
       if (isReply(page)) return page
+      const project = projectOf(query)
+      if (isReply(project)) return project
       const refused = statsGate(request)
       if (refused) return refused
-      const { activity, open_alerts, campaigns } = globalStatsFor(request.access)
+      const { activity, open_alerts, campaigns } = globalStatsFor(request.access, project)
       return json(200, {
         period,
         activity,
@@ -692,9 +740,11 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (!table) return validationError('table')
       const period = periodOf(query)
       if (isReply(period)) return period
+      const project = projectOf(query)
+      if (isReply(project)) return project
       const refused = statsGate(request)
       if (refused) return refused
-      return csvReply(globalExportCsv(table, globalStatsFor(request.access)))
+      return csvReply(globalExportCsv(table, globalStatsFor(request.access, project)))
     },
     { allowed: ['projectManager', 'admin'] },
   ],
@@ -950,20 +1000,15 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
           return toResponse(FORBIDDEN)
         }
         const idahAccess: AccessType = idah === 'project_manager' ? 'projectManager' : 'operator'
-        // Les statistiques refusent d'abord leurs paramètres, puis interrogent IDAH, puis
-        // vérifient le profil (contrat 0.67) : leur gestionnaire s'en charge.
-        if (STATS_ROUTES.includes(route)) {
+        // Ces routes refusent d'abord leurs paramètres, puis interrogent IDAH (502 s'il est
+        // en panne, jamais une liste par défaut), puis vérifient le profil (contrat 0.67 et
+        // 0.70) : leur gestionnaire s'en charge.
+        if (IDAH_ASKING_ROUTES.includes(route)) {
           return toResponse(
             handler({ ...request, params, access: idahAccess, idahDown: idah === 'down' }),
           )
         }
-        // IDAH en panne : la route qui l'interroge répond 502, jamais une liste par défaut.
-        if (idah === 'down' && IDAH_ASKING_ROUTES.has(route)) {
-          return toResponse(IDAH_ERROR)
-        }
-        if (rules.allowed && !rules.allowed.includes(idahAccess)) {
-          return toResponse(FORBIDDEN)
-        }
+        // Reste GET /rules, ouvert à toute session valable.
         return toResponse(handler({ ...request, params, access: idahAccess }))
       }
       if (!rules.open && access === null) {

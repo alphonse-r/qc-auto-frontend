@@ -75,10 +75,15 @@ describe('le garde de navigation', () => {
 
   it.each<[AccessType, string]>([
     ['operator', 'my-violations'],
-    ['projectManager', 'lots'],
     ['admin', 'lots'],
   ])("%s arrive sur son écran d'arrivée", async (access, expected) => {
     expect((await routerAs(access, '/')).name).toBe(expected)
+  })
+
+  // Écrans « Projets » (tests d'abord de qa) : le project manager arrive sur « Projets »,
+  // et non plus sur « Lots ». En `it.fails` jusqu'à l'écran.
+  it("projectManager arrive sur son écran d'arrivée, « Projets »", async () => {
+    expect((await routerAs('projectManager', '/')).path).toBe('/projets')
   })
 
   it.each<AccessType>(['operator', 'projectManager', 'admin'])(

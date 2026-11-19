@@ -121,12 +121,14 @@ describe('E8 Campagnes, pour le project manager', () => {
     expect(compte['GET /campaigns']).toBe(1)
   })
 
+  // Écrans « Projets » (tests d'abord de qa) : l'arrivée du project manager devient
+  // « Projets ». En `it.fails` jusqu'à l'écran.
   it('un 403 (aucun projet) : « accès refusé » sous le titre', async () => {
     const { wrapper } = await ouvrir('/campagnes', PM, { 'GET /campaigns': FORBIDDEN_REPLY })
     expectServerRefusal(wrapper, {
       title: 'Campagnes',
       access: 'Project manager',
-      landing: { href: '/lots', label: 'Voir les lots' },
+      landing: { href: '/projets', label: 'Voir les projets' },
     })
     expect(wrapper.find('table').exists()).toBe(false)
   })
@@ -259,12 +261,14 @@ describe('E9 Campagne, pour le project manager', () => {
     expect(router.currentRoute.value.path).toBe('/connexion')
   })
 
+  // Écrans « Projets » (tests d'abord de qa) : l'arrivée du project manager devient
+  // « Projets ». En `it.fails` jusqu'à l'écran.
   it('un 403 : « accès refusé » sous le titre, sans fil d’Ariane', async () => {
     const { wrapper } = await ouvrir('/campagnes/3', PM, { 'GET /campaigns/3': FORBIDDEN_REPLY })
     expectServerRefusal(wrapper, {
       title: 'Campagne n° 3',
       access: 'Project manager',
-      landing: { href: '/lots', label: 'Voir les lots' },
+      landing: { href: '/projets', label: 'Voir les projets' },
     })
     expect(wrapper.find('nav.breadcrumb').exists()).toBe(false)
   })
