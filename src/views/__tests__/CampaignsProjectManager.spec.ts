@@ -80,7 +80,7 @@ const detailDe = (detail: string, status: number, extra: Partial<FakeReply> = {}
 // --------------------------------------------------------------------------
 
 describe('E8 Campagnes, pour le project manager', () => {
-  it.fails('liste les seules campagnes que le serveur lui rend', async () => {
+  it('liste les seules campagnes que le serveur lui rend', async () => {
     const { wrapper } = await ouvrir('/campagnes')
     expect(wrapper.find('main h1').text()).toBe('Campagnes')
     expect(wrapper.findAll('tbody tr').map((tr) => tr.find('td, th').text())).toEqual([
@@ -90,38 +90,32 @@ describe('E8 Campagnes, pour le project manager', () => {
     expect(liens(wrapper).filter((href) => href.includes('statistiques'))).toEqual([])
   })
 
-  it.fails(
-    'vide, dit « Aucune campagne n’est liée à vos projets. », et non la phrase de l’admin',
-    async () => {
-      const vide = { status: 200, body: { total: 0, limit: 50, offset: 0, campaigns: [] } }
-      const pm = await ouvrir('/campagnes', PM, { 'GET /campaigns': vide })
-      expect(texte(pm.wrapper)).toContain(VIDE_PM)
-      expect(texte(pm.wrapper)).not.toContain(VIDE_ADMIN)
-      pm.wrapper.unmount()
-      const admin = await ouvrir('/campagnes', 'admin', { 'GET /campaigns': vide })
-      expect(texte(admin.wrapper)).toContain(VIDE_ADMIN)
-      expect(texte(admin.wrapper)).not.toContain(VIDE_PM)
-    },
-  )
+  it('vide, dit « Aucune campagne n’est liée à vos projets. », et non la phrase de l’admin', async () => {
+    const vide = { status: 200, body: { total: 0, limit: 50, offset: 0, campaigns: [] } }
+    const pm = await ouvrir('/campagnes', PM, { 'GET /campaigns': vide })
+    expect(texte(pm.wrapper)).toContain(VIDE_PM)
+    expect(texte(pm.wrapper)).not.toContain(VIDE_ADMIN)
+    pm.wrapper.unmount()
+    const admin = await ouvrir('/campagnes', 'admin', { 'GET /campaigns': vide })
+    expect(texte(admin.wrapper)).toContain(VIDE_ADMIN)
+    expect(texte(admin.wrapper)).not.toContain(VIDE_PM)
+  })
 
   for (const [statut, reponse] of [
     [502, detailDe(IDAH_INJOIGNABLE, 502)],
     [503, detailDe(IDAH_INJOIGNABLE, 503)],
   ] as const) {
-    it.fails(
-      `un ${statut} d'IDAH : la phrase du serveur et « Réessayer », sans relance`,
-      async () => {
-        const { wrapper, compte } = await ouvrir('/campagnes', PM, { 'GET /campaigns': reponse })
-        const alerte = wrapper.find('main [role="alert"]')
-        expect(alerte.text()).toContain(IDAH_INJOIGNABLE)
-        expect(alerte.findAll('button').map((b) => b.text())).toContain('Réessayer')
-        await flushPromises()
-        expect(compte['GET /campaigns']).toBe(1)
-      },
-    )
+    it(`un ${statut} d'IDAH : la phrase du serveur et « Réessayer », sans relance`, async () => {
+      const { wrapper, compte } = await ouvrir('/campagnes', PM, { 'GET /campaigns': reponse })
+      const alerte = wrapper.find('main [role="alert"]')
+      expect(alerte.text()).toContain(IDAH_INJOIGNABLE)
+      expect(alerte.findAll('button').map((b) => b.text())).toContain('Réessayer')
+      await flushPromises()
+      expect(compte['GET /campaigns']).toBe(1)
+    })
   }
 
-  it.fails('un 429 du mandataire : son message fixe dans la zone, sans relance', async () => {
+  it('un 429 du mandataire : son message fixe dans la zone, sans relance', async () => {
     const { wrapper, compte } = await ouvrir('/campagnes', PM, {
       'GET /campaigns': { status: 429, rawBody: '<html>limite</html>', contentType: 'text/html' },
     })
@@ -130,7 +124,7 @@ describe('E8 Campagnes, pour le project manager', () => {
     expect(compte['GET /campaigns']).toBe(1)
   })
 
-  it.fails('un 403 (aucun projet) : « accès refusé » sous le titre', async () => {
+  it('un 403 (aucun projet) : « accès refusé » sous le titre', async () => {
     const { wrapper } = await ouvrir('/campagnes', PM, { 'GET /campaigns': FORBIDDEN_REPLY })
     expectServerRefusal(wrapper, {
       title: 'Campagnes',
@@ -140,7 +134,7 @@ describe('E8 Campagnes, pour le project manager', () => {
     expect(wrapper.find('table').exists()).toBe(false)
   })
 
-  it.fails('un 401 renvoie à la connexion', async () => {
+  it('un 401 renvoie à la connexion', async () => {
     const { router } = await ouvrir('/campagnes', PM, {
       'GET /campaigns': detailDe('Jeton absent, invalide ou expiré', 401),
     })
@@ -153,27 +147,24 @@ describe('E8 Campagnes, pour le project manager', () => {
 // --------------------------------------------------------------------------
 
 describe('E9 Campagne, pour le project manager', () => {
-  it.fails('montre sa campagne avec « Projet lié : idah, identifiant 101 »', async () => {
+  it('montre sa campagne avec « Projet lié : idah, identifiant 101 »', async () => {
     const { wrapper } = await ouvrir('/campagnes/3')
     expect(wrapper.find('main h1').text()).toBe('Campagne démo')
     expect(texte(wrapper)).toContain(PROJET_LIE)
     expect(texte(wrapper)).toContain(PROJET_101)
   })
 
-  it.fails(
-    "l'admin voit aussi la ligne, et « aucun : … » pour une campagne sans projet",
-    async () => {
-      const liee = await ouvrir('/campagnes/3', 'admin')
-      expect(texte(liee.wrapper)).toContain(PROJET_LIE)
-      expect(texte(liee.wrapper)).toContain(PROJET_101)
-      liee.wrapper.unmount()
-      const sans = await ouvrir('/campagnes/9', 'admin')
-      expect(texte(sans.wrapper)).toContain(PROJET_LIE)
-      expect(texte(sans.wrapper)).toContain(SANS_PROJET)
-    },
-  )
+  it("l'admin voit aussi la ligne, et « aucun : … » pour une campagne sans projet", async () => {
+    const liee = await ouvrir('/campagnes/3', 'admin')
+    expect(texte(liee.wrapper)).toContain(PROJET_LIE)
+    expect(texte(liee.wrapper)).toContain(PROJET_101)
+    liee.wrapper.unmount()
+    const sans = await ouvrir('/campagnes/9', 'admin')
+    expect(texte(sans.wrapper)).toContain(PROJET_LIE)
+    expect(texte(sans.wrapper)).toContain(SANS_PROJET)
+  })
 
-  it.fails('affiche le projet tel que l’API le rend, comme du texte', async () => {
+  it('affiche le projet tel que l’API le rend, comme du texte', async () => {
     const piege = '<img src=x onerror=alert(1)>'
     const { wrapper } = await ouvrir('/campagnes/3', 'admin', {
       'GET /campaigns/3': () => ({
@@ -197,14 +188,11 @@ describe('E9 Campagne, pour le project manager', () => {
   })
 
   for (const chemin of ['/campagnes/7', '/campagnes/9', '/campagnes/42']) {
-    it.fails(
-      `${chemin} : « introuvable, ou ne vous est pas ouverte », et non la phrase de l'admin`,
-      async () => {
-        const { wrapper } = await ouvrir(chemin)
-        expect(texte(wrapper)).toContain(INTROUVABLE_PM)
-        expect(texte(wrapper)).not.toContain(INTROUVABLE_ADMIN)
-      },
-    )
+    it(`${chemin} : « introuvable, ou ne vous est pas ouverte », et non la phrase de l'admin`, async () => {
+      const { wrapper } = await ouvrir(chemin)
+      expect(texte(wrapper)).toContain(INTROUVABLE_PM)
+      expect(texte(wrapper)).not.toContain(INTROUVABLE_ADMIN)
+    })
   }
 
   it("témoin : l'admin garde « Cette campagne n'existe pas ou n'existe plus. »", async () => {
@@ -213,82 +201,70 @@ describe('E9 Campagne, pour le project manager', () => {
     expect(texte(wrapper)).not.toContain(INTROUVABLE_PM)
   })
 
-  it.fails(
-    'une règle destinée au développeur s’affiche comme les autres (précision 1)',
-    async () => {
-      const { wrapper } = await ouvrir('/campagnes/3', PM, {
-        'GET /campaigns/3': {
-          status: 200,
-          body: {
-            id: 3,
-            name: 'Campagne démo',
-            dataset_pattern: null,
-            created_at: '2026-11-01T08:00:00Z',
-            referential_status: 'none',
-            disabled_rules: ['GEO_ZERO_WIDTH'],
-            thresholds: {},
-            platform: 'idah',
-            platform_project_id: '101',
-            right: 'gestionnaire',
-          },
+  it('une règle destinée au développeur s’affiche comme les autres (précision 1)', async () => {
+    const { wrapper } = await ouvrir('/campagnes/3', PM, {
+      'GET /campaigns/3': {
+        status: 200,
+        body: {
+          id: 3,
+          name: 'Campagne démo',
+          dataset_pattern: null,
+          created_at: '2026-11-01T08:00:00Z',
+          referential_status: 'none',
+          disabled_rules: ['GEO_ZERO_WIDTH'],
+          thresholds: {},
+          platform: 'idah',
+          platform_project_id: '101',
+          right: 'gestionnaire',
         },
-      })
-      expect(wrapper.findAll('.rules li code').map((c) => c.text())).toContain('GEO_ZERO_WIDTH')
-    },
-  )
+      },
+    })
+    expect(wrapper.findAll('.rules li code').map((c) => c.text())).toContain('GEO_ZERO_WIDTH')
+  })
 
-  it.fails(
-    'aucun lien vers un écran qui lui est fermé : ni /statistiques, ni la statistique de la campagne (précision 3)',
-    async () => {
-      const { wrapper } = await ouvrir('/campagnes/3')
-      expect(wrapper.find('main h1').text()).toBe('Campagne démo')
-      expect(liens(wrapper).filter((href) => href.includes('statistiques'))).toEqual([])
-    },
-  )
+  it('aucun lien vers un écran qui lui est fermé : ni /statistiques, ni la statistique de la campagne (précision 3)', async () => {
+    const { wrapper } = await ouvrir('/campagnes/3')
+    expect(wrapper.find('main h1').text()).toBe('Campagne démo')
+    expect(liens(wrapper).filter((href) => href.includes('statistiques'))).toEqual([])
+  })
 
   for (const [statut, reponse] of [
     [502, detailDe(IDAH_INJOIGNABLE, 502)],
     [503, detailDe(IDAH_INJOIGNABLE, 503)],
   ] as const) {
-    it.fails(
-      `un ${statut} d'IDAH : la phrase du serveur et « Réessayer », sans relance`,
-      async () => {
-        const { wrapper, compte } = await ouvrir('/campagnes/3', PM, {
-          'GET /campaigns/3': reponse,
-        })
-        const alerte = wrapper.find('main [role="alert"]')
-        expect(alerte.text()).toContain(IDAH_INJOIGNABLE)
-        expect(alerte.findAll('button').map((b) => b.text())).toContain('Réessayer')
-        await flushPromises()
-        expect(compte['GET /campaigns/3']).toBe(1)
-      },
-    )
-  }
-
-  it.fails(
-    'un 429 du mandataire : son message fixe dans la zone, sans relance (précision 4)',
-    async () => {
+    it(`un ${statut} d'IDAH : la phrase du serveur et « Réessayer », sans relance`, async () => {
       const { wrapper, compte } = await ouvrir('/campagnes/3', PM, {
-        'GET /campaigns/3': {
-          status: 429,
-          rawBody: '<html>limite</html>',
-          contentType: 'text/html',
-        },
+        'GET /campaigns/3': reponse,
       })
-      expect(wrapper.find('main [role="alert"]').text()).toContain(TROP_DE_TENTATIVES)
+      const alerte = wrapper.find('main [role="alert"]')
+      expect(alerte.text()).toContain(IDAH_INJOIGNABLE)
+      expect(alerte.findAll('button').map((b) => b.text())).toContain('Réessayer')
       await flushPromises()
       expect(compte['GET /campaigns/3']).toBe(1)
-    },
-  )
+    })
+  }
 
-  it.fails('un 401 renvoie à la connexion', async () => {
+  it('un 429 du mandataire : son message fixe dans la zone, sans relance (précision 4)', async () => {
+    const { wrapper, compte } = await ouvrir('/campagnes/3', PM, {
+      'GET /campaigns/3': {
+        status: 429,
+        rawBody: '<html>limite</html>',
+        contentType: 'text/html',
+      },
+    })
+    expect(wrapper.find('main [role="alert"]').text()).toContain(TROP_DE_TENTATIVES)
+    await flushPromises()
+    expect(compte['GET /campaigns/3']).toBe(1)
+  })
+
+  it('un 401 renvoie à la connexion', async () => {
     const { router } = await ouvrir('/campagnes/3', PM, {
       'GET /campaigns/3': detailDe('Jeton absent, invalide ou expiré', 401),
     })
     expect(router.currentRoute.value.path).toBe('/connexion')
   })
 
-  it.fails('un 403 : « accès refusé » sous le titre, sans fil d’Ariane', async () => {
+  it('un 403 : « accès refusé » sous le titre, sans fil d’Ariane', async () => {
     const { wrapper } = await ouvrir('/campagnes/3', PM, { 'GET /campaigns/3': FORBIDDEN_REPLY })
     expectServerRefusal(wrapper, {
       title: 'Campagne n° 3',
@@ -303,19 +279,16 @@ describe('E9 Campagne, pour le project manager', () => {
     ['503', detailDe(IDAH_INJOIGNABLE, 503)],
     ['403', FORBIDDEN_REPLY],
   ] as const) {
-    it.fails(
-      `de sa campagne à une autre en ${issue} : rien de la première ne reste (précision 5)`,
-      async () => {
-        const imposees: Record<string, Reponse> = reponse ? { 'GET /campaigns/7': reponse } : {}
-        const { wrapper, router } = await ouvrir('/campagnes/3', PM, imposees)
-        expect(wrapper.find('main h1').text()).toBe('Campagne démo')
-        expect(texte(wrapper)).toContain(PROJET_101)
-        await router.push('/campagnes/7')
-        await flushPromises()
-        expect(texte(wrapper)).not.toContain('Campagne démo')
-        expect(texte(wrapper)).not.toContain(PROJET_101)
-        expect(wrapper.find('.rules').exists()).toBe(false)
-      },
-    )
+    it(`de sa campagne à une autre en ${issue} : rien de la première ne reste (précision 5)`, async () => {
+      const imposees: Record<string, Reponse> = reponse ? { 'GET /campaigns/7': reponse } : {}
+      const { wrapper, router } = await ouvrir('/campagnes/3', PM, imposees)
+      expect(wrapper.find('main h1').text()).toBe('Campagne démo')
+      expect(texte(wrapper)).toContain(PROJET_101)
+      await router.push('/campagnes/7')
+      await flushPromises()
+      expect(texte(wrapper)).not.toContain('Campagne démo')
+      expect(texte(wrapper)).not.toContain(PROJET_101)
+      expect(wrapper.find('.rules').exists()).toBe(false)
+    })
   }
 })

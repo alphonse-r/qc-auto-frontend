@@ -79,7 +79,10 @@ export function campaignFor(
   if (access === 'admin') {
     return { ...campaign, right: 'admin' }
   }
-  // Seul le project manager arrive ici : les deux routes refusent les autres en 403.
+  // Les routes refusent déjà les autres en 403 ; la fonction ne compte pas sur elles.
+  if (access !== 'projectManager') {
+    return null
+  }
   const own =
     campaign.platform === PM_PLATFORM &&
     campaign.platform_project_id !== null &&

@@ -96,5 +96,8 @@ describe('le faux serveur, campagnes du project manager', () => {
       expect(campaignFor('projectManager', record), label).toBeNull()
     }
     expect(campaignFor('projectManager', demo)?.right).toBe('gestionnaire')
+    // Ni admin ni project manager : rien, sans compter sur le refus des routes.
+    expect(campaignFor('operator', demo)).toBeNull()
+    expect(campaignFor(null, demo)).toBeNull()
   })
 })

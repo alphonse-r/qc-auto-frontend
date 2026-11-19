@@ -127,3 +127,16 @@ export function referentialLabel(status: string): { text: string; warning: boole
 export function campaignName(campaign: { id: number; name: string }): string {
   return campaign.name.trim() !== '' ? campaign.name : `Campagne n° ${campaign.id} (sans nom)`
 }
+
+/**
+ * La ligne « Projet lié » de E9 (tâche 11, textes validés par architect) : la plateforme
+ * et l'identifiant tels que l'API les rend, sans traduire la plateforme ; « identifiant »
+ * et non « n° », un identifiant n'est pas toujours un nombre. Sans projet complet, aucun
+ * project manager ne voit la campagne (contrat 0.65).
+ */
+export function linkedProjectText(platform: string | null, projectId: string | null): string {
+  if (platform === null || projectId === null) {
+    return 'aucun : aucun project manager ne voit cette campagne'
+  }
+  return `${platform}, identifiant ${projectId}`
+}
