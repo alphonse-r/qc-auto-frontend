@@ -13,7 +13,7 @@ import { compareShape } from '../../../tests/support/shape'
 const CONTRACT_CAMPAIGN_STATS = {
   campaign: { id: 3, name: 'Campagne démo' },
   period: { from: '2026-10-18', to: '2026-11-16' },
-  activity: { runs: 42, datasets: 1, entries: 118 },
+  activity: { runs: 42, datasets: 5, entries: 118 },
   last_run_at: '2026-11-14T10:00:00Z',
   open_alerts: {
     total: 310,

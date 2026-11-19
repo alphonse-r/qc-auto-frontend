@@ -27,7 +27,7 @@ const SCREENS: { path: string; open: readonly AccessType[] }[] = [
 const MENUS: Record<AccessType, string[]> = {
   operator: ['Mes alertes'],
   projectManager: ['Lots'],
-  admin: ['Lots', 'Campagnes', 'Lancer un contrôle'],
+  admin: ['Lots', 'Campagnes', 'Lancer un contrôle', 'Statistiques'],
 }
 
 describe.each<AccessType>(['operator', 'projectManager', 'admin'])('accès %s', (access) => {

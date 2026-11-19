@@ -22,6 +22,7 @@ const NAVIGATION: Record<AccessType, NavLink[]> = {
     { label: 'Lots', name: 'lots', section: 'lots' },
     { label: 'Campagnes', name: 'campaigns', section: 'campaigns' },
     { label: 'Lancer un contrôle', name: 'launch', section: 'launch' },
+    { label: 'Statistiques', name: 'stats', section: 'stats' },
   ],
 }
 

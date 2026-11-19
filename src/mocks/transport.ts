@@ -12,7 +12,7 @@ import type { Transport } from '@/api/client'
 import type { CampaignDetail, RunResult, Violation } from '@/api/types'
 import type { AccessType } from '@/auth/access'
 import { CAMPAIGNS, campaignSummary } from '@/mocks/fixtures/campaigns'
-import { CAMPAIGN_ANNOTATORS, CAMPAIGN_STATS } from '@/mocks/fixtures/stats'
+import { CAMPAIGN_ANNOTATORS, CAMPAIGN_STATS, globalStats } from '@/mocks/fixtures/stats'
 import { HEALTH, RULES } from '@/mocks/fixtures/rules'
 import {
   DATASET_RUNS,
@@ -533,6 +533,28 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         period,
         // Chaque campagne fictive a ses statistiques : un test du faux serveur le vérifie.
         ...CAMPAIGN_STATS[campaign.id]!,
+      })
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'GET',
+    '/stats',
+    ({ query }) => {
+      // Comme le serveur : la période, puis la page, toutes deux refusées en 422.
+      const period = periodOf(query)
+      if (isReply(period)) return period
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      const { activity, open_alerts, campaigns } = globalStats()
+      return json(200, {
+        period,
+        activity,
+        open_alerts,
+        total: campaigns.length,
+        ...page,
+        campaigns: campaigns.slice(page.offset, page.offset + page.limit),
       })
     },
     { allowed: ['admin'] },
