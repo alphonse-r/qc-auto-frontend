@@ -485,13 +485,9 @@ export interface CampaignStatsRow {
   campaign: {
     id: number
     name: string
-    /**
-     * Le projet lié (contrat 0.70, ligne U) ; null pour une campagne sans projet. Facultatifs
-     * dans le type tant que U n'est pas dans `main` du backend : aucun écran ne les lit
-     * encore, et les réponses écrites avant U dans les tests ne les portent pas.
-     */
-    platform?: string | null
-    platform_project_id?: string | null
+    /** Le projet lié (contrat 0.70, ligne U) ; null pour une campagne sans projet. */
+    platform: string | null
+    platform_project_id: string | null
   } | null
   runs: number
   datasets: number

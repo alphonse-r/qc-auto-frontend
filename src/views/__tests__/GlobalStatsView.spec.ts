@@ -302,7 +302,12 @@ describe("Statistiques de l'ensemble : le tableau par campagne", () => {
     const ligne = base.campaigns[0]!
     const beaucoup = Array.from({ length: 120 }, (_, i) => ({
       ...ligne,
-      campaign: { id: 1000 + i, name: `Campagne fictive ${String(i).padStart(3, '0')}` },
+      campaign: {
+        id: 1000 + i,
+        name: `Campagne fictive ${String(i).padStart(3, '0')}`,
+        platform: null,
+        platform_project_id: null,
+      },
     }))
     const { wrapper, demandes } = await ouvrir(ENSEMBLE + PERIODE, {
       [STATS]: (request) => {
@@ -336,7 +341,12 @@ describe("Statistiques de l'ensemble : le tableau par campagne", () => {
         campaigns: [
           {
             ...base.campaigns[0]!,
-            campaign: { id: 3, name: '<b>Campagne piégée</b>' },
+            campaign: {
+              id: 3,
+              name: '<b>Campagne piégée</b>',
+              platform: 'idah',
+              platform_project_id: '101',
+            },
             top_rule: { code: '<img src=x onerror=alert(1)>', count: 310 },
           },
         ],
