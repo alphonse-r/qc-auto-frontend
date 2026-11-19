@@ -89,12 +89,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Campagne', access: PM_AND_ADMIN, section: 'campaigns' },
   },
   {
-    // Les statistiques d'une campagne, admin seulement (contrat 0.56) : la ligne R du
-    // backend les ouvrira plus tard au project manager.
+    // Les statistiques d'une campagne, pour l'admin et le project manager de ses projets
+    // (contrat 0.67, ligne R, première branche) : le serveur lui rend ses chiffres filtrés.
     path: '/campagnes/:campaignId(\\d+)/statistiques',
     name: 'campaign-stats',
     component: CampaignStatsView,
-    meta: { title: 'Statistiques de la campagne', access: ['admin'], section: 'campaigns' },
+    meta: { title: 'Statistiques de la campagne', access: PM_AND_ADMIN, section: 'campaigns' },
   },
   {
     // Les statistiques de l'ensemble, admin seulement (contrat 0.56) : ce que GET /stats

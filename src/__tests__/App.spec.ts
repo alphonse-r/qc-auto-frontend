@@ -43,7 +43,7 @@ const MENUS: Record<AccessType, string[]> = {
  */
 const A_LIVRER = {
   menus: new Set<AccessType>([]),
-  ecrans: new Set<string>(['projectManager /campagnes/3/statistiques']),
+  ecrans: new Set<string>([]),
 }
 
 describe.each<AccessType>(['operator', 'projectManager', 'admin'])('accès %s', (access) => {

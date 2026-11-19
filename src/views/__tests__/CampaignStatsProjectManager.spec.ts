@@ -136,39 +136,33 @@ function ligne(element: DOMWrapper<Element>, libelle: string): DOMWrapper<Elemen
 // --------------------------------------------------------------------------
 
 describe("Statistiques d'une campagne, pour le project manager : l'accès et les liens", () => {
-  it.fails(
-    'E9 lui montre « Statistiques de la campagne », qui mène à l’écran de sa campagne',
-    async () => {
-      const { wrapper, router } = await ouvrir('/campagnes/3')
-      const lien = wrapper.findAll('main a').find((a) => a.text() === 'Statistiques de la campagne')
-      expect(lien?.attributes('href')).toBe(CAMPAGNE_3)
-      await lien!.trigger('click')
-      await flushPromises()
-      expect(router.currentRoute.value.path).toBe(CAMPAGNE_3)
-      expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
-    },
-  )
+  it('E9 lui montre « Statistiques de la campagne », qui mène à l’écran de sa campagne', async () => {
+    const { wrapper, router } = await ouvrir('/campagnes/3')
+    const lien = wrapper.findAll('main a').find((a) => a.text() === 'Statistiques de la campagne')
+    expect(lien?.attributes('href')).toBe(CAMPAGNE_3)
+    await lien!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(CAMPAGNE_3)
+    expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
+  })
 
-  it.fails(
-    'son titre, son fil d’Ariane vers ses campagnes, et aucun lien vers /statistiques (précision 3)',
-    async () => {
-      const { wrapper } = await ouvrir(CAMPAGNE_3)
-      expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
-      const fil = wrapper.find('nav[aria-label="Fil d\'Ariane"]')
-      expect(fil.findAll('li').map((li) => li.text())).toEqual([
-        'Campagnes',
-        'Campagne démo',
-        'Statistiques',
-      ])
-      expect(fil.findAll('a').map((a) => a.attributes('href'))).toEqual([
-        '/campagnes',
-        '/campagnes/3',
-      ])
-      expect(wrapper.findAll('header nav a').map((a) => a.text())).toEqual(['Lots', 'Campagnes'])
-      // Sur toute la page : le menu, le fil d'Ariane et l'écran.
-      expect(liens(wrapper).filter(versLEnsemble)).toEqual([])
-    },
-  )
+  it('son titre, son fil d’Ariane vers ses campagnes, et aucun lien vers /statistiques (précision 3)', async () => {
+    const { wrapper } = await ouvrir(CAMPAGNE_3)
+    expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
+    const fil = wrapper.find('nav[aria-label="Fil d\'Ariane"]')
+    expect(fil.findAll('li').map((li) => li.text())).toEqual([
+      'Campagnes',
+      'Campagne démo',
+      'Statistiques',
+    ])
+    expect(fil.findAll('a').map((a) => a.attributes('href'))).toEqual([
+      '/campagnes',
+      '/campagnes/3',
+    ])
+    expect(wrapper.findAll('header nav a').map((a) => a.text())).toEqual(['Lots', 'Campagnes'])
+    // Sur toute la page : le menu, le fil d'Ariane et l'écran.
+    expect(liens(wrapper).filter(versLEnsemble)).toEqual([])
+  })
 })
 
 // --------------------------------------------------------------------------
@@ -176,54 +170,51 @@ describe("Statistiques d'une campagne, pour le project manager : l'accès et les
 // --------------------------------------------------------------------------
 
 describe("Statistiques d'une campagne, pour le project manager : ses chiffres (précision 2)", () => {
-  it.fails('la photo : ses 266 alertes, et non les 310 de l’admin', async () => {
+  it('la photo : ses 266 alertes, et non les 310 de l’admin', async () => {
     const { wrapper } = await ouvrir(CAMPAGNE_3)
     const photo = nombres(zone(wrapper, 'Alertes au dernier contrôle'))
     expect(photo).toContain('266')
     expect(photo).not.toContain('310')
   })
 
-  it.fails(
-    'les trois répartitions : ni règle du développeur, ni règle sortie du catalogue',
-    async () => {
-      const { wrapper } = await ouvrir(CAMPAGNE_3)
-      const regles = lignes(zone(wrapper, 'Alertes par règle'))
-      expect(regles.map((tr) => tr.find('code').text())).toEqual([
-        'TRK_KEYFRAME_SPACING',
-        'GEO_OUT_OF_BOUNDS',
-        'TRK_ABANDONED',
-        'CLS_UNDEFINED_RATE',
-      ])
-      for (const [i, n] of ['120', '90', '50', '6'].entries()) {
-        expect(nombres(regles[i]!)).toContain(n)
-      }
-      const attendues = {
-        'Alertes par gravité': [
-          ['Élevée', '120'],
-          ['Faible', '90'],
-          ['Moyenne', '56'],
-        ],
-        'Alertes par destinataire': [
-          ['Annotateur', '260'],
-          ['Project manager', '6'],
-        ],
-      }
-      for (const [titre, rangs] of Object.entries(attendues)) {
-        const trs = lignes(zone(wrapper, titre))
-        expect(trs, titre).toHaveLength(rangs.length)
-        rangs.forEach(([libelle, n], i) => {
-          expect(trs[i]!.text()).toContain(libelle)
-          expect(nombres(trs[i]!)).toContain(n)
-        })
-      }
-      expect(zone(wrapper, 'Alertes par destinataire').text()).not.toContain('Développeur')
-      for (const absent of ['GRP_LABEL_CONFLICT', 'REGLE_RETIREE_DEMO', 'sortie du catalogue']) {
-        expect(texte(wrapper)).not.toContain(absent)
-      }
-    },
-  )
+  it('les trois répartitions : ni règle du développeur, ni règle sortie du catalogue', async () => {
+    const { wrapper } = await ouvrir(CAMPAGNE_3)
+    const regles = lignes(zone(wrapper, 'Alertes par règle'))
+    expect(regles.map((tr) => tr.find('code').text())).toEqual([
+      'TRK_KEYFRAME_SPACING',
+      'GEO_OUT_OF_BOUNDS',
+      'TRK_ABANDONED',
+      'CLS_UNDEFINED_RATE',
+    ])
+    for (const [i, n] of ['120', '90', '50', '6'].entries()) {
+      expect(nombres(regles[i]!)).toContain(n)
+    }
+    const attendues = {
+      'Alertes par gravité': [
+        ['Élevée', '120'],
+        ['Faible', '90'],
+        ['Moyenne', '56'],
+      ],
+      'Alertes par destinataire': [
+        ['Annotateur', '260'],
+        ['Project manager', '6'],
+      ],
+    }
+    for (const [titre, rangs] of Object.entries(attendues)) {
+      const trs = lignes(zone(wrapper, titre))
+      expect(trs, titre).toHaveLength(rangs.length)
+      rangs.forEach(([libelle, n], i) => {
+        expect(trs[i]!.text()).toContain(libelle)
+        expect(nombres(trs[i]!)).toContain(n)
+      })
+    }
+    expect(zone(wrapper, 'Alertes par destinataire').text()).not.toContain('Développeur')
+    for (const absent of ['GRP_LABEL_CONFLICT', 'REGLE_RETIREE_DEMO', 'sortie du catalogue']) {
+      expect(texte(wrapper)).not.toContain(absent)
+    }
+  })
 
-  it.fails('le tableau par annotateur : annotateur.deux à 80, et non 124', async () => {
+  it('le tableau par annotateur : annotateur.deux à 80, et non 124', async () => {
     const { wrapper } = await ouvrir(CAMPAGNE_3)
     const deux = ligne(zone(wrapper, 'Alertes par annotateur'), 'annotateur.deux@exemple.test')
     expect(nombres(deux)).toContain('80')
@@ -231,25 +222,22 @@ describe("Statistiques d'une campagne, pour le project manager : ses chiffres (p
     expect(deux.text()).toContain('TRK_ABANDONED')
   })
 
-  it.fails(
-    'le tableau par lot : 75, 46 et 15, et GEO_OUT_OF_BOUNDS en tête pour les navires',
-    async () => {
-      const { wrapper } = await ouvrir(CAMPAGNE_3)
-      const lots = zone(wrapper, 'Alertes par lot')
-      for (const [lot, sien, admin] of [
-        ['LOT_DEMO_PERSONNES', '75', '90'],
-        ['LOT_DEMO_HELICOPTERES', '46', '50'],
-        ['LOT_DEMO_NAVIRES', '15', '40'],
-      ] as const) {
-        const tr = ligne(lots, lot)
-        expect(nombres(tr), lot).toContain(sien)
-        expect(nombres(tr), lot).not.toContain(admin)
-      }
-      const navires = ligne(lots, 'LOT_DEMO_NAVIRES')
-      expect(navires.text()).toContain('GEO_OUT_OF_BOUNDS')
-      expect(navires.text()).not.toContain('GRP_LABEL_CONFLICT')
-    },
-  )
+  it('le tableau par lot : 75, 46 et 15, et GEO_OUT_OF_BOUNDS en tête pour les navires', async () => {
+    const { wrapper } = await ouvrir(CAMPAGNE_3)
+    const lots = zone(wrapper, 'Alertes par lot')
+    for (const [lot, sien, admin] of [
+      ['LOT_DEMO_PERSONNES', '75', '90'],
+      ['LOT_DEMO_HELICOPTERES', '46', '50'],
+      ['LOT_DEMO_NAVIRES', '15', '40'],
+    ] as const) {
+      const tr = ligne(lots, lot)
+      expect(nombres(tr), lot).toContain(sien)
+      expect(nombres(tr), lot).not.toContain(admin)
+    }
+    const navires = ligne(lots, 'LOT_DEMO_NAVIRES')
+    expect(navires.text()).toContain('GEO_OUT_OF_BOUNDS')
+    expect(navires.text()).not.toContain('GRP_LABEL_CONFLICT')
+  })
 
   it('témoin : ses données diffèrent de celles de l’admin dans chacun des cinq fichiers', () => {
     for (const [, table] of TABLEAUX) {
@@ -305,7 +293,7 @@ describe("Statistiques d'une campagne, pour le project manager : ses chiffres (p
     })
 
     for (const [titre, table] of TABLEAUX) {
-      it.fails(`« ${titre} » : le fichier de ses chiffres, octet pour octet`, async () => {
+      it(`« ${titre} » : le fichier de ses chiffres, octet pour octet`, async () => {
         const { wrapper, demandes } = await ouvrir(CAMPAGNE_3)
         const bouton = zone(wrapper, titre)
           .findAll('button')
@@ -333,18 +321,15 @@ describe("Statistiques d'une campagne, pour le project manager : ses chiffres (p
 
 describe("Statistiques d'une campagne, pour le project manager : les refus et les pannes", () => {
   for (const chemin of [CAMPAGNE_7, CAMPAGNE_9, '/campagnes/42/statistiques']) {
-    it.fails(
-      `${chemin} : « introuvable, ou ne vous est pas ouverte », jamais « n’existe pas »`,
-      async () => {
-        const { wrapper, demandes } = await ouvrir(chemin)
-        expect(texte(wrapper)).toContain(INTROUVABLE_PM)
-        expect(texte(wrapper)).not.toContain(INTROUVABLE_ADMIN)
-        expect(nombres(wrapper.find('main'))).not.toContain('266')
-        // Après un 404 des statistiques, ni le tableau par annotateur ni celui par lot.
-        expect(routes(demandes).filter((r) => r.endsWith('/stats'))).toHaveLength(1)
-        expect(routes(demandes).filter((r) => !r.endsWith('/stats'))).toEqual([])
-      },
-    )
+    it(`${chemin} : « introuvable, ou ne vous est pas ouverte », jamais « n’existe pas »`, async () => {
+      const { wrapper, demandes } = await ouvrir(chemin)
+      expect(texte(wrapper)).toContain(INTROUVABLE_PM)
+      expect(texte(wrapper)).not.toContain(INTROUVABLE_ADMIN)
+      expect(nombres(wrapper.find('main'))).not.toContain('266')
+      // Après un 404 des statistiques, ni le tableau par annotateur ni celui par lot.
+      expect(routes(demandes).filter((r) => r.endsWith('/stats'))).toHaveLength(1)
+      expect(routes(demandes).filter((r) => !r.endsWith('/stats'))).toEqual([])
+    })
   }
 
   it("témoin : l'admin garde « Cette campagne n'existe pas ou n'existe plus. »", async () => {
@@ -354,41 +339,35 @@ describe("Statistiques d'une campagne, pour le project manager : les refus et le
   })
 
   for (const statut of [502, 503] as const) {
-    it.fails(
-      `un ${statut} d'IDAH : la phrase du serveur et « Réessayer », sans relance`,
-      async () => {
-        const { wrapper, demandes } = await ouvrir(CAMPAGNE_3, {
-          [STATS_3]: { status: statut, body: { detail: IDAH_INJOIGNABLE } },
-        })
-        const alerte = wrapper.find('main [role="alert"]')
-        expect(alerte.text()).toContain(IDAH_INJOIGNABLE)
-        expect(alerte.findAll('button').map((b) => b.text())).toContain('Réessayer')
-        await flushPromises()
-        expect(routes(demandes)).toEqual([STATS_3])
-      },
-    )
-  }
-
-  it.fails(
-    'un 429 du mandataire : son message fixe dans la zone, sans relance (précision 4)',
-    async () => {
+    it(`un ${statut} d'IDAH : la phrase du serveur et « Réessayer », sans relance`, async () => {
       const { wrapper, demandes } = await ouvrir(CAMPAGNE_3, {
-        [STATS_3]: { status: 429, rawBody: '<html>limite</html>', contentType: 'text/html' },
+        [STATS_3]: { status: statut, body: { detail: IDAH_INJOIGNABLE } },
       })
-      expect(wrapper.find('main [role="alert"]').text()).toContain(TROP_DE_TENTATIVES)
+      const alerte = wrapper.find('main [role="alert"]')
+      expect(alerte.text()).toContain(IDAH_INJOIGNABLE)
+      expect(alerte.findAll('button').map((b) => b.text())).toContain('Réessayer')
       await flushPromises()
       expect(routes(demandes)).toEqual([STATS_3])
-    },
-  )
+    })
+  }
 
-  it.fails('un 401 renvoie à la connexion', async () => {
+  it('un 429 du mandataire : son message fixe dans la zone, sans relance (précision 4)', async () => {
+    const { wrapper, demandes } = await ouvrir(CAMPAGNE_3, {
+      [STATS_3]: { status: 429, rawBody: '<html>limite</html>', contentType: 'text/html' },
+    })
+    expect(wrapper.find('main [role="alert"]').text()).toContain(TROP_DE_TENTATIVES)
+    await flushPromises()
+    expect(routes(demandes)).toEqual([STATS_3])
+  })
+
+  it('un 401 renvoie à la connexion', async () => {
     const { router } = await ouvrir(CAMPAGNE_3, {
       [STATS_3]: { status: 401, body: { detail: 'Jeton absent, invalide ou expiré' } },
     })
     expect(router.currentRoute.value.path).toBe('/connexion')
   })
 
-  it.fails('un 403 (aucun projet) : « accès refusé » sous le titre de l’écran', async () => {
+  it('un 403 (aucun projet) : « accès refusé » sous le titre de l’écran', async () => {
     const { wrapper } = await ouvrir(CAMPAGNE_3, { [STATS_3]: FORBIDDEN_REPLY })
     const titre = wrapper.find('main h1').text()
     expect(titre).toMatch(/^Statistiques/)
@@ -410,18 +389,15 @@ describe("Statistiques d'une campagne, pour le project manager : rien de la pré
     ['503', { status: 503, body: { detail: IDAH_INJOIGNABLE } }],
     ['403', FORBIDDEN_REPLY],
   ] as const) {
-    it.fails(
-      `de sa campagne à une autre en ${issue} : ni son nom, ni ses chiffres, ni ses e-mails`,
-      async () => {
-        const { wrapper, router } = await ouvrir(CAMPAGNE_3, reponse ? { [STATS_7]: reponse } : {})
-        expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
-        expect(nombres(zone(wrapper, 'Alertes au dernier contrôle'))).toContain('266')
-        await aller(router, CAMPAGNE_7)
-        expect(texte(wrapper)).not.toContain('Campagne démo')
-        expect(nombres(wrapper.find('main'))).not.toContain('266')
-        expect(texte(wrapper)).not.toContain('annotateur.un@exemple.test')
-        expect(texte(wrapper)).not.toContain('annotateur.deux@exemple.test')
-      },
-    )
+    it(`de sa campagne à une autre en ${issue} : ni son nom, ni ses chiffres, ni ses e-mails`, async () => {
+      const { wrapper, router } = await ouvrir(CAMPAGNE_3, reponse ? { [STATS_7]: reponse } : {})
+      expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
+      expect(nombres(zone(wrapper, 'Alertes au dernier contrôle'))).toContain('266')
+      await aller(router, CAMPAGNE_7)
+      expect(texte(wrapper)).not.toContain('Campagne démo')
+      expect(nombres(wrapper.find('main'))).not.toContain('266')
+      expect(texte(wrapper)).not.toContain('annotateur.un@exemple.test')
+      expect(texte(wrapper)).not.toContain('annotateur.deux@exemple.test')
+    })
   }
 })
