@@ -194,12 +194,15 @@ describe('Projets : la liste', () => {
     expect(router.currentRoute.value.path).toBe('/connexion')
   })
 
-  it.fails('un 403 (aucun projet) : « accès refusé » sous le titre', async () => {
+  // Sans lien d'arrivée : l'arrivée du project manager est cet écran même, et l'état du
+  // refus ne propose pas l'écran refusé (règle de la tâche du 403, comme pour l'admin sur
+  // un 403 de /lots). Corrigé à la validation, sur la remarque de frontend-dev.
+  it('un 403 (aucun projet) : « accès refusé » sous le titre', async () => {
     const { wrapper } = await ouvrir('/projets', { [PROJETS]: FORBIDDEN_REPLY })
     expectServerRefusal(wrapper, {
       title: 'Projets',
       access: 'Project manager',
-      landing: { href: '/projets', label: 'Voir les projets' },
+      landing: null,
     })
     expect(wrapper.find('main table').exists()).toBe(false)
   })
