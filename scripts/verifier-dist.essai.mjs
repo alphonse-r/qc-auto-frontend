@@ -12,6 +12,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import { EN_TETES, enTetesPour, origineApi } from '../securite/en-tetes.mjs'
 import { directivesNginx } from './en-tetes-nginx.mjs'
@@ -282,7 +283,7 @@ function lancerParUnLien(script, args, cwd) {
   const dossier = mkdtempSync(join(tmpdir(), 'lien-'))
   try {
     const lien = join(dossier, 'depot')
-    symlinkSync(new URL('..', import.meta.url).pathname, lien)
+    symlinkSync(fileURLToPath(new URL('..', import.meta.url)), lien)
     const r = spawnSync(process.execPath, [join(lien, 'scripts', script), ...args], {
       cwd: cwd ?? dossier,
       encoding: 'utf8',
@@ -302,7 +303,9 @@ test('lancé par un lien, verifier-dist échoue sur un build absent au lieu de n
 test('lancé par un lien, en-tetes-nginx échoue sans argument au lieu de ne rien écrire', () => {
   const r = lancerParUnLien('en-tetes-nginx.mjs', [])
   assert.equal(r.code, 1)
-  assert.notEqual(r.erreurs.trim(), '')
+  // Son propre message, et non celui de Node sur un module introuvable : un lien cassé
+  // échouerait aussi avec le code 1.
+  assert.match(r.erreurs, /^Usage : node scripts\/en-tetes-nginx\.mjs/)
 })
 
 test('verifier-dist écrit une ligne de réussite : son journal prouve qu’il a tourné', () => {
@@ -312,7 +315,7 @@ test('verifier-dist écrit une ligne de réussite : son journal prouve qu’il a
       mkdirSync(dirname(join(dossier, chemin)), { recursive: true })
       writeFileSync(join(dossier, chemin), contenu)
     }
-    const racine = new URL('..', import.meta.url).pathname
+    const racine = fileURLToPath(new URL('..', import.meta.url))
     const r = lancerParUnLien('verifier-dist.mjs', [dossier, 'securite/en-tetes.json'], racine)
     assert.equal(r.code, 0, r.erreurs)
     assert.match(r.sortie, /Vérification du build : rien à signaler\./)

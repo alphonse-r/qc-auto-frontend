@@ -12,6 +12,7 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import { DUREE_MAX_JOURS, juger } from './audit-npm.mjs'
 
@@ -263,7 +264,7 @@ test('lancé par un lien symbolique, le script échoue sur un dossier sans verro
   const dossier = mkdtempSync(join(tmpdir(), 'lien-'))
   try {
     const lien = join(dossier, 'depot')
-    symlinkSync(new URL('..', import.meta.url).pathname, lien)
+    symlinkSync(fileURLToPath(new URL('..', import.meta.url)), lien)
     const vide = mkdtempSync(join(dossier, 'vide-'))
     // npm audit sans package-lock.json répond une erreur, sans appel au registre.
     const r = spawnSync(process.execPath, [join(lien, 'scripts', 'audit-npm.mjs')], {
@@ -277,11 +278,38 @@ test('lancé par un lien symbolique, le script échoue sur un dossier sans verro
   }
 })
 
+/** Le jour où juger un fichier d'exceptions sans lire l'horloge : celui de sa décision la
+ *  plus récente, où chaque exception est déjà décidée. Une liste vide se juge à une date
+ *  fixe. L'expiration au vrai jour, c'est audit-npm.mjs qui la juge dans npm run check. */
+function jourDuFichier(contenu) {
+  const liste = Array.isArray(contenu?.exceptions) ? contenu.exceptions : []
+  const jours = liste
+    .map((e) => e?.acceptee_le)
+    .filter((j) => typeof j === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(j))
+    .sort()
+  return jours.at(-1) ?? '2026-11-18'
+}
+
+test('le jour du fichier vivant se lit dans le fichier, jamais sur l’horloge', () => {
+  const deux = {
+    exceptions: [
+      { acceptee_le: '2026-11-18' },
+      { acceptee_le: '2026-12-02' },
+      { acceptee_le: 'demain' },
+    ],
+  }
+  assert.equal(jourDuFichier(deux), '2026-12-02')
+  assert.equal(jourDuFichier({ exceptions: [] }), '2026-11-18')
+  assert.equal(jourDuFichier({ exceptions: 'aucune' }), '2026-11-18')
+})
+
 test('le fichier d’exceptions du dépôt est lisible et sans faute', async () => {
   // Les autres essais lisent leur propre exemple : celui-ci garde le fichier vivant, que
-  // le script lit en vrai. Une exception expirée y est aussi une faute, comme pour l'audit.
+  // le script lit en vrai. Il le juge au jour de sa dernière décision, pour ne pas
+  // dépendre de l'horloge : le jour où une exception expire, c'est l'audit lui-même qui
+  // s'arrête, avec son message, et non cet essai.
   const { lireExceptions } = await import('./audit-npm.mjs')
   const vivant = lire('../securite/audit-exceptions.json')
-  const { fautes } = lireExceptions(vivant, new Date().toISOString().slice(0, 10))
+  const { fautes } = lireExceptions(vivant, jourDuFichier(vivant))
   assert.deepEqual(fautes, [])
 })
