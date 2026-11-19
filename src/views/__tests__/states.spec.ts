@@ -7,11 +7,13 @@ import ConfigErrorView from '@/views/states/ConfigErrorView.vue'
 import { mountAs } from '../../../tests/support/mountAs'
 
 describe('Page introuvable', () => {
-  it("s'affiche à l'adresse tapée, avec un lien vers l'écran d'arrivée", async () => {
+  // Écrans « Projets » (tests d'abord de qa) : l'arrivée du project manager devient
+  // « Projets ». En `it.fails` jusqu'à l'écran.
+  it.fails("s'affiche à l'adresse tapée, avec un lien vers l'écran d'arrivée", async () => {
     const { wrapper, router } = await mountAs('projectManager', App, '/adresse/inconnue')
     expect(wrapper.find('main h1').text()).toBe('Page introuvable')
     expect(wrapper.text()).toContain("Cette page n'existe pas.")
-    expect(wrapper.find('main a').text()).toBe('Voir les lots')
+    expect(wrapper.find('main a').text()).toBe('Voir les projets')
     expect(router.currentRoute.value.fullPath).toBe('/adresse/inconnue')
   })
 })

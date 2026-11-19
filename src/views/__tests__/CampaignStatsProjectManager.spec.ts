@@ -142,9 +142,9 @@ describe("Statistiques d'une campagne, pour le project manager : l'accès et les
     expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
   })
 
-  // L'écran d'ensemble pour lui (tests d'abord de qa) : son menu gagne « Statistiques ». En
+  // Écrans « Projets » (tests d'abord de qa) : son menu commence par « Projets ». En
   // `it.fails` jusqu'à l'écran.
-  it('son titre, son fil d’Ariane vers ses campagnes, et son menu', async () => {
+  it.fails('son titre, son fil d’Ariane vers ses campagnes, et son menu', async () => {
     const { wrapper } = await ouvrir(CAMPAGNE_3)
     expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
     const fil = wrapper.find('nav[aria-label="Fil d\'Ariane"]')
@@ -158,6 +158,7 @@ describe("Statistiques d'une campagne, pour le project manager : l'accès et les
       '/campagnes/3',
     ])
     expect(wrapper.findAll('header nav a').map((a) => a.text())).toEqual([
+      'Projets',
       'Lots',
       'Campagnes',
       'Statistiques',
@@ -367,14 +368,16 @@ describe("Statistiques d'une campagne, pour le project manager : les refus et le
     expect(router.currentRoute.value.path).toBe('/connexion')
   })
 
-  it('un 403 (aucun projet) : « accès refusé » sous le titre de l’écran', async () => {
+  // Écrans « Projets » (tests d'abord de qa) : l'arrivée du project manager devient
+  // « Projets ». En `it.fails` jusqu'à l'écran.
+  it.fails('un 403 (aucun projet) : « accès refusé » sous le titre de l’écran', async () => {
     const { wrapper } = await ouvrir(CAMPAGNE_3, { [STATS_3]: FORBIDDEN_REPLY })
     const titre = wrapper.find('main h1').text()
     expect(titre).toMatch(/^Statistiques/)
     expectServerRefusal(wrapper, {
       title: titre,
       access: 'Project manager',
-      landing: { href: '/lots', label: 'Voir les lots' },
+      landing: { href: '/projets', label: 'Voir les projets' },
     })
   })
 })
