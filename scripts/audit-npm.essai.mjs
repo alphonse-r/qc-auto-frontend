@@ -1,0 +1,220 @@
+// Tests de scripts/audit-npm.mjs, avec le lanceur intégré à Node (aucune dépendance) :
+//
+//     node --test scripts/audit-npm.essai.mjs
+//
+// Sur des réponses de `npm audit --json` enregistrées le 2026-11-18 sur le verrou de main
+// (scripts/essais-audit/), et le fichier d'exceptions du dépôt. La date du jour est fixée
+// par chaque cas : aucun ne dépend de l'horloge.
+
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+
+import { DUREE_MAX_JOURS, juger } from './audit-npm.mjs'
+
+const lire = (chemin) => JSON.parse(readFileSync(new URL(chemin, import.meta.url), 'utf8'))
+const EXECUTION = lire('./essais-audit/execution-2026-11-18.json')
+const TOUT = lire('./essais-audit/tout-2026-11-18.json')
+const EXCEPTIONS = lire('../securite/audit-exceptions.json')
+const copie = (objet) => structuredClone(objet)
+
+/** Le jugement d'un cas : par défaut, les réponses du jour et les exceptions du dépôt. */
+function cas({
+  execution = EXECUTION,
+  tout = TOUT,
+  exceptions = EXCEPTIONS,
+  aujourdhui = '2026-11-18',
+} = {}) {
+  return juger({ execution, tout, exceptions, aujourdhui })
+}
+const avisPicomatch = (rapport) =>
+  rapport.vulnerabilities.picomatch.via.find((v) => typeof v === 'object')
+const surLesDeux = (modifier) => {
+  const execution = copie(EXECUTION)
+  const tout = copie(TOUT)
+  modifier(execution)
+  modifier(tout)
+  return { execution, tout }
+}
+const exceptionModifiee = (modifier) => {
+  const exceptions = copie(EXCEPTIONS)
+  modifier(exceptions.exceptions[0])
+  return exceptions
+}
+const fautesQui = (resultat, motif) => resultat.fautes.filter((f) => motif.test(f))
+
+test("le cas d'aujourd'hui passe : picomatch et ses huit paquets d'exécution sont excusés", () => {
+  const { lignes, fautes } = cas()
+  assert.deepEqual(fautes, [])
+  const execution = lignes["Dépendances d'exécution"]
+  assert.equal(execution.length, 8)
+  assert.ok(execution.every((l) => l.rang === -1))
+  const estree = lignes['Toutes les dépendances'].find(
+    (l) => l.nom === '@typescript-eslint/typescript-estree',
+  )
+  assert.equal(estree.annoncee, 'high')
+  assert.equal(estree.rang, 2) // il ne lui reste que minimatch, modérée : sous le seuil
+})
+
+test('sans exception, les mêmes réponses échouent aux deux niveaux', () => {
+  const { fautes } = cas({ exceptions: { exceptions: [] } })
+  assert.ok(fautesQui({ fautes }, /^Dépendances d'exécution : vue-router/).length)
+  assert.ok(fautesQui({ fautes }, /^Toutes les dépendances : vite/).length)
+})
+
+test('la date dépassée fait échouer, et le renouvellement est une décision', () => {
+  const { fautes } = cas({ aujourdhui: '2026-12-19' })
+  assert.ok(
+    fautesQui({ fautes }, /expirée le 2026-12-18 : la renouveler est une nouvelle décision/).length,
+  )
+})
+
+test('un correctif sans saut de version majeure fait échouer', () => {
+  const { execution, tout } = surLesDeux((r) => {
+    r.vulnerabilities.picomatch.fixAvailable = true
+  })
+  const resultat = cas({ execution, tout })
+  assert.ok(
+    fautesQui(resultat, /un correctif sans saut de version majeure existe pour picomatch/).length,
+  )
+})
+
+test('un correctif qui demande une version majeure ne lève pas l’exception', () => {
+  const { execution, tout } = surLesDeux((r) => {
+    r.vulnerabilities.picomatch.fixAvailable = {
+      name: 'vue-router',
+      version: '4.6.5',
+      isSemVerMajor: true,
+    }
+  })
+  assert.deepEqual(cas({ execution, tout }).fautes, [])
+})
+
+test("une plage d'avis changée fait échouer", () => {
+  const { execution, tout } = surLesDeux((r) => {
+    avisPicomatch(r).range = '<=4.0.9'
+  })
+  assert.ok(
+    fautesQui(cas({ execution, tout }), /la plage a changé \(<=4\.0\.7 → <=4\.0\.9\)/).length,
+  )
+})
+
+test('un autre avis sur le même paquet fait échouer', () => {
+  const { execution, tout } = surLesDeux((r) => {
+    r.vulnerabilities.picomatch.via.push({
+      source: 1,
+      name: 'picomatch',
+      url: 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc',
+      severity: 'high',
+      range: '<=4.0.7',
+    })
+  })
+  assert.ok(fautesQui(cas({ execution, tout }), /picomatch, gravité effective high/).length)
+})
+
+test("un paquet à deux causes, dont une seule excusée, échoue (même faible à l'exécution)", () => {
+  const execution = copie(EXECUTION)
+  execution.vulnerabilities.vite.via.push({
+    source: 2,
+    name: 'vite',
+    url: 'https://github.com/advisories/GHSA-dddd-eeee-ffff',
+    severity: 'low',
+    range: '<9',
+  })
+  const resultat = cas({ execution })
+  assert.ok(fautesQui(resultat, /^Dépendances d'exécution : vite, gravité effective low/).length)
+})
+
+test('un outil de développement touché par un avis excusé et un avis haut non excusé échoue', () => {
+  const tout = copie(TOUT)
+  tout.vulnerabilities.minimatch.via[0].severity = 'high'
+  const resultat = cas({ tout })
+  assert.ok(
+    fautesQui(
+      resultat,
+      /^Toutes les dépendances : @typescript-eslint\/typescript-estree, gravité effective high/,
+    ).length,
+  )
+})
+
+for (const [nom, rapport, motif] of [
+  ['un rapport vide', {}, /version de rapport inconnue/],
+  [
+    'une erreur de npm',
+    { error: { code: 'ENOAUDIT', summary: 'x' } },
+    /npm audit a répondu une erreur \(ENOAUDIT\)/,
+  ],
+  [
+    'une version de rapport inconnue',
+    { auditReportVersion: 3, vulnerabilities: {} },
+    /version de rapport inconnue \(3\)/,
+  ],
+  [
+    'une gravité inconnue',
+    { auditReportVersion: 2, vulnerabilities: { x: { severity: 'grave', via: [] } } },
+    /entrée x de forme inconnue/,
+  ],
+  [
+    'un paquet cité absent du rapport',
+    { auditReportVersion: 2, vulnerabilities: { x: { severity: 'low', via: ['y'] } } },
+    /x cite y, absent du rapport/,
+  ],
+  [
+    'un avis sans adresse',
+    {
+      auditReportVersion: 2,
+      vulnerabilities: {
+        x: { severity: 'low', via: [{ name: 'x', range: '*', severity: 'low' }] },
+      },
+    },
+    /avis de forme inconnue sous x/,
+  ],
+]) {
+  test(`un JSON abîmé fait échouer : ${nom}`, () => {
+    assert.ok(fautesQui(cas({ execution: rapport }), motif).length)
+  })
+}
+
+test('un avis disparu laisse une exception inutile, qui fait échouer', () => {
+  const vide = { auditReportVersion: 2, vulnerabilities: {}, metadata: {} }
+  const resultat = cas({ execution: vide, tout: vide })
+  assert.deepEqual(resultat.fautes, [
+    "exception GHSA-fc5q-39xc-vjpf inutile : l'avis n'apparaît plus, retirer la ligne",
+  ])
+})
+
+for (const [nom, modifier, motif] of [
+  ['sans la décision', (e) => delete e.acceptee_par, /incomplète : acceptee_par/],
+  ['sans preuve', (e) => delete e.preuve, /incomplète : preuve/],
+  [
+    'un identifiant qui n’est pas GHSA',
+    (e) => (e.avis = 'CVE-2026-1'),
+    /un identifiant GHSA est attendu/,
+  ],
+  ['une date mal écrite', (e) => (e.expire = '18/12/2026'), /dates attendues en AAAA-MM-JJ/],
+  ['une décision datée du futur', (e) => (e.acceptee_le = '2026-11-20'), /décision datée du futur/],
+  [
+    `une expiration à plus de ${DUREE_MAX_JOURS} jours de la décision`,
+    (e) => (e.expire = '2026-12-20'),
+    /expire plus de 31 jours après la décision/,
+  ],
+  [
+    'un autre paquet que celui de l’avis',
+    (e) => (e.paquet = 'micromatch'),
+    /listé pour micromatch, rencontré sur picomatch/,
+  ],
+]) {
+  test(`une exception mal formée fait échouer : ${nom}`, () => {
+    assert.ok(fautesQui(cas({ exceptions: exceptionModifiee(modifier) }), motif).length)
+  })
+}
+
+test('une exception écrite deux fois fait échouer', () => {
+  const exceptions = copie(EXCEPTIONS)
+  exceptions.exceptions.push(copie(exceptions.exceptions[0]))
+  assert.ok(fautesQui(cas({ exceptions }), /écrite deux fois/).length)
+})
+
+test('un fichier d’exceptions sans liste fait échouer', () => {
+  assert.ok(fautesQui(cas({ exceptions: {} }), /une liste « exceptions » est attendue/).length)
+})
