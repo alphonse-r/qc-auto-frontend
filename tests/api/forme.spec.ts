@@ -16,7 +16,9 @@
  * - POST /auth/idah/login n'est appelée qu'avec un mot de passe vide : la validation
  *   répond 422 avant d'exécuter la route. Aucun identifiant n'est relayé à IDAH, même si
  *   le serveur qui écoute sur ce port en avait un configuré (règle 4, revue d'architect) ;
- * - les contrôles lancés ne portent que sur le lot fictif, dans la base du frontend.
+ * - les contrôles lancés ne portent que sur le lot fictif, dans la base du frontend ;
+ * - les routes de statistiques, en lecture seule, sont demandées l'une après l'autre,
+ *   jamais ensemble : le serveur n'accepte que deux calculs à la fois (contrat 0.50).
  */
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
@@ -201,6 +203,40 @@ describe("la forme des réponses de l'API locale", () => {
       expect(summary.thresholds_count, 'thresholds_count').toBe(countThresholds(detail.thresholds))
     }
   })
+
+  it("GET /campaigns/{campaign_id}/stats, puis …/stats/annotators au jour qu'elle a rendu", async () => {
+    // La campagne fictive de la base, celle qui rattache le lot fictif.
+    const [campaign] = (await real.listCampaigns({ limit: 50, offset: 0 })).campaigns
+    expect(campaign, 'une campagne fictive en base').toBeDefined()
+    const stats = await real.getCampaignStats(campaign!.id, {})
+    expectSameShape('campaign/stats', stats, await fake.getCampaignStats(3, {}))
+    // Chaque répartition a pour somme le total de la photo (contrat 0.50).
+    const { total, by_rule, by_severity, by_recipient } = stats.open_alerts
+    // Le lot fictif, contrôlé plus haut, donne des alertes : les listes ne sont pas vides,
+    // et la forme de leurs lignes est bien comparée.
+    expect(total, 'des alertes dans la campagne fictive').toBeGreaterThan(0)
+    for (const [name, rows] of [
+      ['by_rule', by_rule],
+      ['by_severity', by_severity],
+      ['by_recipient', by_recipient],
+    ] as const) {
+      const counts: number[] = rows.map((row) => row.count)
+      expect(
+        counts.reduce((sum, count) => sum + count, 0),
+        `somme de ${name}`,
+      ).toBe(total)
+    }
+    // Le second appel, après le premier, reprend son jour (précision 3 d'architect).
+    const page = { limit: 50, offset: 0 }
+    const annotators = await real.listCampaignAnnotators(campaign!.id, stats.period.to, page)
+    expectSameShape(
+      'campaign/stats/annotators',
+      annotators,
+      await fake.listCampaignAnnotators(3, undefined, page),
+    )
+    expect(annotators.to).toBe(stats.period.to)
+    expect(annotators.annotators.length, 'des lignes par annotateur').toBeGreaterThan(0)
+  })
 })
 
 describe("les refus de l'API locale", () => {
@@ -260,6 +296,17 @@ describe("les refus de l'API locale", () => {
       kind: 'invalid',
       detail: null,
     })
+  })
+
+  it('statistiques : 404 pour une campagne inconnue, 422 pour une période inversée, comme le faux', async () => {
+    // L'une après l'autre ; un 422 répond avant le plafond des calculs (contrat 0.50).
+    const unknown = await kindOf(real.getCampaignStats(999_999_999, {}))
+    expect(unknown).toEqual(await kindOf(fake.getCampaignStats(999_999_999, {})))
+    expect(unknown.kind).toBe('notFound')
+    const inverted = { from: '2026-11-17', to: '2026-11-16' }
+    const refused = await kindOf(real.getCampaignStats(1, inverted))
+    expect(refused).toEqual(await kindOf(fake.getCampaignStats(3, inverted)))
+    expect(refused).toEqual({ kind: 'invalid', detail: null })
   })
 
   it("422 pour un filtre mal formé, sans jamais lire la liste d'erreurs (input)", async () => {
