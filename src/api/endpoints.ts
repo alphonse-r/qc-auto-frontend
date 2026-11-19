@@ -1,6 +1,7 @@
 import { apiPath, type ApiClient } from '@/api/client'
 import type {
   CampaignAnnotators,
+  CampaignDatasets,
   CampaignDetail,
   CampaignList,
   CampaignStats,
@@ -112,6 +113,21 @@ export function createApi(client: ApiClient) {
     getCampaignStats: (campaignId: number, period: StatsPeriodRequest, signal?: AbortSignal) =>
       client.request<CampaignStats>('GET', apiPath`/campaigns/${campaignId}/stats`, {
         query: { from: period.from, to: period.to },
+        signal,
+      }),
+
+    /**
+     * Le tableau par lot d'une campagne (contrat 0.63), sur la période rendue par
+     * `getCampaignStats` : un calcul de plus, demandé après elle, jamais en même temps.
+     */
+    listCampaignDatasets: (
+      campaignId: number,
+      period: StatsPeriodRequest,
+      page: PageRequest,
+      signal?: AbortSignal,
+    ) =>
+      client.request<CampaignDatasets>('GET', apiPath`/campaigns/${campaignId}/stats/datasets`, {
+        query: { from: period.from, to: period.to, ...page },
         signal,
       }),
 

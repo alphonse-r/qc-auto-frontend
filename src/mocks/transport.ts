@@ -12,7 +12,13 @@ import type { Transport } from '@/api/client'
 import type { CampaignDetail, RunResult, Violation } from '@/api/types'
 import type { AccessType } from '@/auth/access'
 import { CAMPAIGNS, campaignSummary } from '@/mocks/fixtures/campaigns'
-import { CAMPAIGN_ANNOTATORS, CAMPAIGN_STATS, globalStats } from '@/mocks/fixtures/stats'
+import {
+  CAMPAIGN_ANNOTATORS,
+  CAMPAIGN_DATASETS,
+  CAMPAIGN_STATS,
+  globalStats,
+  serverOrder,
+} from '@/mocks/fixtures/stats'
 import { HEALTH, RULES } from '@/mocks/fixtures/rules'
 import {
   DATASET_RUNS,
@@ -555,6 +561,34 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         total: campaigns.length,
         ...page,
         campaigns: campaigns.slice(page.offset, page.offset + page.limit),
+      })
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'GET',
+    '/campaigns/:campaignId/stats/datasets',
+    ({ params, query }) => {
+      // Comme le serveur : l'identifiant, la période, puis la page (422), avant la campagne (404).
+      const idError = campaignIdError(params.campaignId!)
+      if (idError) return idError
+      const period = periodOf(query)
+      if (isReply(period)) return period
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      const campaign = statsCampaign(params.campaignId!)
+      if (isReply(campaign)) return campaign
+      // Tri du serveur : alertes décroissantes, puis nom du lot, caractère par caractère.
+      const datasets = [...CAMPAIGN_DATASETS[campaign.id]!].sort((a, b) =>
+        serverOrder(a.open_alerts, a.dataset, b.open_alerts, b.dataset),
+      )
+      return json(200, {
+        campaign: { id: campaign.id, name: campaign.name },
+        period,
+        total: datasets.length,
+        ...page,
+        datasets: datasets.slice(page.offset, page.offset + page.limit),
       })
     },
     { allowed: ['admin'] },

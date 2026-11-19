@@ -12,6 +12,7 @@ import type {
   AnnotatorStats,
   CampaignStats,
   CampaignStatsRow,
+  DatasetStatsRow,
   OpenAlerts,
   RuleCount,
 } from '@/api/types'
@@ -82,6 +83,99 @@ export const CAMPAIGN_STATS: Record<number, StatsBody> = {
       by_recipient: [{ recipient: 'Annotateur', count: 15 }],
     },
   },
+}
+
+/**
+ * Le tableau par lot de chaque campagne (contrat 0.63), dans le désordre : la route le
+ * trie comme le serveur. La somme des lignes égale les chiffres de la campagne (contrôles,
+ * vidéos, alertes, vidéos au dernier contrôle) ; un test le vérifie.
+ * - Campagne 3 : les cinq lots de l'exemple du contrat, un par ontologie. La règle
+ *   principale des navires est prise dans les règles de la campagne (l'exemple cite une
+ *   règle que la campagne n'a pas).
+ * - Campagne 7 : un lot contrôlé dans la période, et deux lots contrôlés avant elle,
+ *   sans activité ni alerte. Leur dernier contrôle n'a trouvé aucune vidéo : les chiffres
+ *   de la campagne restent ceux d'avant. À alertes égales, seul l'ordre des caractères les
+ *   départage : la majuscule passe avant la minuscule.
+ * - Campagne 9 : aucun contrôle, aucun lot.
+ */
+export const CAMPAIGN_DATASETS: Record<number, DatasetStatsRow[]> = {
+  3: [
+    {
+      dataset: 'LOT_DEMO_PERSONNES',
+      runs: 9,
+      entries: 24,
+      last_run_at: '2026-11-13T15:20:00Z',
+      open_alerts: 90,
+      covered_entries: 24,
+      top_rule: { code: 'GEO_OUT_OF_BOUNDS', count: 50 },
+    },
+    {
+      dataset: 'LOT_DEMO_DRONES',
+      runs: 7,
+      entries: 23,
+      last_run_at: '2026-11-09T08:30:00Z',
+      open_alerts: 10,
+      covered_entries: 24,
+      top_rule: { code: 'CLS_UNDEFINED_RATE', count: 6 },
+    },
+    {
+      dataset: 'LOT_DEMO_VEHICULES',
+      runs: 10,
+      entries: 24,
+      last_run_at: '2026-11-14T10:00:00Z',
+      open_alerts: 120,
+      covered_entries: 24,
+      top_rule: { code: 'TRK_KEYFRAME_SPACING', count: 70 },
+    },
+    {
+      dataset: 'LOT_DEMO_NAVIRES',
+      runs: 8,
+      entries: 23,
+      last_run_at: '2026-11-10T11:45:00Z',
+      open_alerts: 40,
+      covered_entries: 24,
+      top_rule: { code: 'GRP_LABEL_CONFLICT', count: 25 },
+    },
+    {
+      dataset: 'LOT_DEMO_HELICOPTERES',
+      runs: 8,
+      entries: 24,
+      last_run_at: '2026-11-12T09:00:00Z',
+      open_alerts: 50,
+      covered_entries: 24,
+      top_rule: { code: 'TRK_KEYFRAME_SPACING', count: 30 },
+    },
+  ],
+  9: [],
+  7: [
+    {
+      dataset: 'lot_fictif_annexe',
+      runs: 0,
+      entries: 0,
+      last_run_at: '2026-09-20T08:00:00Z',
+      open_alerts: 0,
+      covered_entries: 0,
+      top_rule: null,
+    },
+    {
+      dataset: 'LOT_FICTIF_ZONE',
+      runs: 3,
+      entries: 10,
+      last_run_at: '2026-11-15T08:30:00Z',
+      open_alerts: 15,
+      covered_entries: 10,
+      top_rule: { code: 'GEO_OUT_OF_BOUNDS', count: 9 },
+    },
+    {
+      dataset: 'LOT_FICTIF_ARCHIVE',
+      runs: 0,
+      entries: 0,
+      last_run_at: '2026-08-05T14:00:00Z',
+      open_alerts: 0,
+      covered_entries: 0,
+      top_rule: null,
+    },
+  ],
 }
 
 /** Le tableau par annotateur de chaque campagne, dans l'ordre du serveur. */
