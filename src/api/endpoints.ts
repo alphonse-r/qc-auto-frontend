@@ -12,6 +12,7 @@ import type {
   LoginResponse,
   Me,
   MyViolations,
+  ProjectList,
   Rule,
   Run,
   RunEntries,
@@ -31,6 +32,14 @@ export interface PageRequest {
 export interface StatsPeriodRequest {
   from?: StatsDay
   to?: StatsDay
+}
+
+/**
+ * Un projet pour restreindre une lecture (contrat 0.70, ligne U) : son identifiant
+ * (`platform_project_id`). Le paramètre ne fait que restreindre.
+ */
+export interface ProjectFilter {
+  project?: string
 }
 
 /** Les tableaux qu'une campagne exporte en CSV (contrat 0.63). */
@@ -113,8 +122,12 @@ export function createApi(client: ApiClient) {
     listDatasets: (page: PageRequest, signal?: AbortSignal) =>
       client.request<DatasetList>('GET', '/datasets', { query: { ...page }, signal }),
 
-    listCampaigns: (page: PageRequest, signal?: AbortSignal) =>
+    listCampaigns: (page: PageRequest & ProjectFilter, signal?: AbortSignal) =>
       client.request<CampaignList>('GET', '/campaigns', { query: { ...page }, signal }),
+
+    /** Les projets de l'appelant (contrat 0.70, ligne U) : une question à IDAH par demande. */
+    listProjects: (page: PageRequest, signal?: AbortSignal) =>
+      client.request<ProjectList>('GET', '/projects', { query: { ...page }, signal }),
 
     getCampaign: (campaignId: number, signal?: AbortSignal) =>
       client.request<CampaignDetail>('GET', apiPath`/campaigns/${campaignId}`, { signal }),
@@ -161,9 +174,13 @@ export function createApi(client: ApiClient) {
      * Les statistiques de l'ensemble et le tableau par campagne (contrat 0.56, admin). Un
      * calcul comme les autres : jamais en même temps qu'une autre demande de statistiques.
      */
-    getStats: (period: StatsPeriodRequest, page: PageRequest, signal?: AbortSignal) =>
+    getStats: (
+      period: StatsPeriodRequest & ProjectFilter,
+      page: PageRequest,
+      signal?: AbortSignal,
+    ) =>
       client.request<GlobalStats>('GET', '/stats', {
-        query: { from: period.from, to: period.to, ...page },
+        query: { from: period.from, to: period.to, project: period.project, ...page },
         signal,
       }),
 
@@ -184,9 +201,13 @@ export function createApi(client: ApiClient) {
       }),
 
     /** Un tableau de l'ensemble en CSV, entier (contrat 0.57, admin). */
-    exportStats: (table: GlobalExportTable, period: StatsPeriodRequest, signal?: AbortSignal) =>
+    exportStats: (
+      table: GlobalExportTable,
+      period: StatsPeriodRequest & ProjectFilter,
+      signal?: AbortSignal,
+    ) =>
       client.requestBlob('GET', '/stats/export', {
-        query: { table, from: period.from, to: period.to },
+        query: { table, from: period.from, to: period.to, project: period.project },
         signal,
       }),
 

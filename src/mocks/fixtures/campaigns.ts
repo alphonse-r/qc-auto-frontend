@@ -9,15 +9,74 @@
  * project manager fictif, la « Campagne mal remplie » à un autre projet, la « Campagne
  * essai » à aucun. Les identifiants de projet sont inventés.
  */
-import type { CampaignDetail, CampaignSummary } from '@/api/types'
+import type { CampaignDetail, CampaignSummary, ProjectSummary } from '@/api/types'
 import type { AccessType } from '@/auth/access'
 
 /** Une campagne telle que la base la porte : le droit de l'appelant se calcule à la lecture. */
 export type CampaignRecord = Omit<CampaignDetail, 'right'>
 
-/** La plateforme des projets liés, et les projets dont le project manager fictif est responsable. */
+/**
+ * La plateforme des projets liés, et les projets dont le project manager fictif est
+ * responsable : `101`, celui de la « Campagne démo », et `102`, sans campagne et sans nom
+ * dans IDAH (contrat 0.70, ligne U).
+ */
 export const PM_PLATFORM = 'idah'
-export const PM_PROJECTS: readonly string[] = ['101']
+export const PM_PROJECTS: readonly string[] = ['101', '102']
+
+/** Le nom de ses projets dans IDAH, inventé ; un projet absent d'ici n'a pas de nom. */
+const IDAH_PROJECT_NAMES = new Map<string, string>([['101', 'Projet démo A']])
+
+/** Comme le serveur : l'identifiant d'un projet, 1 à 64 lettres sans accent, chiffres, `-` ou `_`. */
+export const PROJECT_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
+
+/** Une campagne liée au projet donné, ou à n'importe lequel sans paramètre. */
+export function inProject(campaign: CampaignRecord, project: string | null): boolean {
+  return (
+    project === null ||
+    (campaign.platform === PM_PLATFORM && campaign.platform_project_id === project)
+  )
+}
+
+/**
+ * L'ordre du serveur pour GET /projects (contrat 0.70) : par nom, caractère par
+ * caractère (une majuscule avant une minuscule), les projets sans nom en dernier ; puis
+ * par identifiant, comparé comme un texte (`"101"` avant `"20"`).
+ */
+export function projectOrder(a: ProjectSummary, b: ProjectSummary): number {
+  if (a.name !== b.name) {
+    if (a.name === null) return 1
+    if (b.name === null) return -1
+    return a.name < b.name ? -1 : 1
+  }
+  if (a.platform_project_id === b.platform_project_id) return 0
+  return a.platform_project_id < b.platform_project_id ? -1 : 1
+}
+
+/**
+ * Les projets de l'appelant (contrat 0.70, GET /projects). Le project manager : les siens,
+ * avec leur nom d'IDAH, même sans campagne. L'admin : ceux d'au moins une campagne, lus en
+ * base, toujours sans nom. `campaigns_count` est le nombre de campagnes que l'appelant
+ * lirait avec `project`.
+ */
+export function projectsFor(access: AccessType | null): ProjectSummary[] {
+  const ids =
+    access === 'admin'
+      ? [
+          ...new Set(
+            CAMPAIGNS.flatMap((c) => (c.platform_project_id ? [c.platform_project_id] : [])),
+          ),
+        ]
+      : [...PM_PROJECTS]
+  return ids
+    .map((id) => ({
+      platform: PM_PLATFORM,
+      platform_project_id: id,
+      name: access === 'admin' ? null : (IDAH_PROJECT_NAMES.get(id) ?? null),
+      campaigns_count: CAMPAIGNS.filter((c) => inProject(c, id) && campaignFor(access, c) !== null)
+        .length,
+    }))
+    .sort(projectOrder)
+}
 
 export const CAMPAIGNS: CampaignRecord[] = [
   {
@@ -118,5 +177,7 @@ export function campaignSummary(campaign: CampaignRecord): CampaignSummary {
     created_at: campaign.created_at,
     disabled_rules_count: campaign.disabled_rules.length,
     thresholds_count: countThresholds(campaign.thresholds),
+    platform: campaign.platform,
+    platform_project_id: campaign.platform_project_id,
   }
 }

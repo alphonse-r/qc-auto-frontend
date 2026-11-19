@@ -407,7 +407,13 @@ export function globalStats(
   campaigns: CampaignStatsRow[]
 } {
   const bodies: [CampaignStatsRow['campaign'], StatsBody][] = records.map((campaign) => [
-    { id: campaign.id, name: campaign.name },
+    {
+      id: campaign.id,
+      name: campaign.name,
+      // Le projet lié, dans l'objet `campaign` de chaque ligne (contrat 0.70, ligne U).
+      platform: campaign.platform,
+      platform_project_id: campaign.platform_project_id,
+    },
     view.stats[campaign.id] ?? NO_RUN,
   ])
   if (withoutCampaign) {

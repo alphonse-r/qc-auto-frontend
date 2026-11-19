@@ -27,7 +27,8 @@ const CONTRACT_GLOBAL_STATS = {
   offset: 0,
   campaigns: [
     {
-      campaign: { id: 3, name: 'Campagne démo' },
+      // Contrat 0.70 (ligne U) : le projet lié dans l'objet `campaign`.
+      campaign: { id: 3, name: 'Campagne démo', platform: 'idah', platform_project_id: '101' },
       runs: 42,
       datasets: 5,
       entries: 118,

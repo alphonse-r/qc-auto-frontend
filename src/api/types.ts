@@ -340,6 +340,9 @@ export interface CampaignSummary {
   created_at: IsoDate
   disabled_rules_count: number
   thresholds_count: number
+  /** Le projet lié, comme dans le détail (contrat 0.70, ligne U) ; null sans projet. */
+  platform: string | null
+  platform_project_id: string | null
 }
 
 /** GET /campaigns, paginée. */
@@ -479,7 +482,17 @@ export interface CampaignDatasets extends Page {
 /** Une ligne du tableau par campagne de GET /stats : l'activité, puis la photo. */
 export interface CampaignStatsRow {
   /** `null` : les contrôles sans campagne (la ligne de commande, par exemple). */
-  campaign: { id: number; name: string } | null
+  campaign: {
+    id: number
+    name: string
+    /**
+     * Le projet lié (contrat 0.70, ligne U) ; null pour une campagne sans projet. Facultatifs
+     * dans le type tant que U n'est pas dans `main` du backend : aucun écran ne les lit
+     * encore, et les réponses écrites avant U dans les tests ne les portent pas.
+     */
+    platform?: string | null
+    platform_project_id?: string | null
+  } | null
   runs: number
   datasets: number
   entries: number
@@ -499,4 +512,23 @@ export interface GlobalStats extends Page {
   activity: StatsActivity
   open_alerts: OpenAlerts
   campaigns: CampaignStatsRow[]
+}
+
+/**
+ * Un projet de l'appelant (contrat 0.70, ligne U, `GET /projects`). `name` vient d'IDAH à
+ * chaque demande, ou vaut null (toujours pour l'admin) : l'écran montre alors
+ * l'identifiant. C'est un texte d'IDAH, affiché comme du texte.
+ */
+export interface ProjectSummary {
+  platform: string
+  /** L'identifiant du projet : 1 à 64 lettres sans accent, chiffres, `-` ou `_`. */
+  platform_project_id: string
+  name: string | null
+  /** Le `total` de GET /campaigns?project=… pour le même appelant. */
+  campaigns_count: number
+}
+
+/** GET /projects, paginée. */
+export interface ProjectList extends Page {
+  projects: ProjectSummary[]
 }

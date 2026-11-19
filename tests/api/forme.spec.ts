@@ -66,11 +66,17 @@ const FICTIONAL_LOT = requiredPath('QC_API_LOT_FICTIF')
 /**
  * Écarts connus du contrat : des champs « à faire évoluer » que le backend n'envoie pas
  * encore. Chacun renvoie à son repère ; un écart qui n'est pas ici fait échouer le test.
- * Aucun aujourd'hui : les champs de GET /rules (MANQUE-9, MANQUE-14) sont livrés depuis le
- * contrat 0.18, et launched_by depuis le 0.20. Contre une API plus ancienne, le test
- * échoue, et il a raison.
+ * Les champs de GET /rules (MANQUE-9, MANQUE-14) sont livrés depuis le contrat 0.18, et
+ * launched_by depuis le 0.20. Contre une API plus ancienne, le test échoue, et il a raison.
+ *
+ * Ligne U (contrat 0.70, à créer) : le projet sur chaque ligne de GET /campaigns et dans
+ * l'objet `campaign` de GET /stats. Le faux serveur les porte déjà ; ces écarts se retirent
+ * quand U est dans l'API locale. Le rapport final dit quand ils ne sont plus constatés.
  */
-const KNOWN_GAPS: Record<string, string[]> = {}
+const KNOWN_GAPS: Record<string, string[]> = {
+  campaigns: ['$.campaigns[].platform', '$.campaigns[].platform_project_id'],
+  stats: ['$.campaigns[].campaign.platform', '$.campaigns[].campaign.platform_project_id'],
+}
 
 /** Ce que le rapport final liste : les champs reçus que les données fictives n'ont pas. */
 const extras: Record<string, string[]> = {}
