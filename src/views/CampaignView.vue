@@ -14,14 +14,14 @@ import { campaignName, linkedProjectText, referentialLabel, thresholdRows } from
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
- * E9 Campagne, en lecture seule, pour l'admin et le project manager de ses projets (contrat
- * 0.33, 0.34 et 0.65). La campagne est
- * montrée telle qu'enregistrée : la table est remplie à la main, et le serveur ne corrige
- * rien. Un code de règle ou un seuil absent du catalogue, ou une valeur qui n'est pas un
- * nombre, s'affiche comme du texte et est signalé comme non reconnu.
+ * E9 Campagne, en lecture seule, pour l'admin et pour le project manager de ses projets
+ * (contrat 0.33, 0.34 et 0.65). La campagne est montrée telle qu'enregistrée : la table est
+ * remplie à la main, et le serveur ne corrige rien. Un code de règle ou un seuil absent du
+ * catalogue, ou une valeur qui n'est pas un nombre, s'affiche comme du texte et est signalé
+ * comme non reconnu.
  *
- * Aucun champ, aucun bouton, aucun état : la modification et le démarrage attendent D1 et
- * D2. Le motif de lots est du texte, jamais interprété.
+ * Aucun champ, aucun bouton, aucun état : la modification et le démarrage attendent les
+ * routes d'écriture. Le motif de lots est du texte, jamais interprété.
  */
 const api = useApi()
 const session = useSessionStore()
