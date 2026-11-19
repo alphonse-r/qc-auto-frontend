@@ -16,6 +16,16 @@ import { pathToFileURL } from 'node:url'
  *  les données fictives sont embarquées dans le build, elle s'y trouve. */
 export const TEMOIN = 'QC_AUTO_DONNEES_FICTIVES'
 
+/** Des outils de build qui ne partent jamais au navigateur, cherchés dans tous les
+ *  fichiers du build. picomatch sert d'appui à l'exception d'audit de
+ *  securite/audit-exceptions.json : s'il arrivait dans le build, cette exception
+ *  tomberait. « extglob » survit à la minification, qui peut effacer le nom du paquet
+ *  mais pas ses noms de propriété (.extglob, .noextglob). */
+const OUTILS_DE_BUILD = [
+  [/picomatch/i, 'picomatch'],
+  [/extglob/i, 'extglob (code de picomatch)'],
+]
+
 /** Ce qu'un fichier HTML du build ne contient jamais : la CSP stricte les bloquerait,
  *  ou ce serait du code injecté. Les .js ne sont pas fouillés pour ces motifs : le code
  *  des bibliothèques en contient légitimement ; le lint et les tests y veillent.
@@ -101,6 +111,14 @@ export function verifierDist(dossier) {
     const contenu = readFileSync(chemin)
     if (contenu.includes(TEMOIN)) {
       fautes.push(`${nom} : contient ${TEMOIN}, donc les données fictives`)
+    }
+    const texte = contenu.toString('utf8')
+    for (const [motif, description] of OUTILS_DE_BUILD) {
+      if (motif.test(texte)) {
+        fautes.push(
+          `${nom} : contient ${description}, un outil de build qui ne part jamais au navigateur`,
+        )
+      }
     }
     if (extname(chemin) === '.html') {
       const html = contenu.toString('utf8')
