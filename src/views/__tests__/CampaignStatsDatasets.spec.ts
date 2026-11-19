@@ -515,6 +515,50 @@ describe("Statistiques d'une campagne : deux tableaux paginés", () => {
     await flushPromises()
     expect(wrapper.find('main').text()).toContain('LOT_DEMO_VEHICULES')
   })
+
+  it("une demande encore en file quand la période change ne part pas pour l'ancienne période", async () => {
+    // Trouvé à la validation de 11157e7 : un mutant qui ne vidait plus la file au
+    // changement de période survivait. « Réessayer » des annotateurs attend derrière une
+    // page des lots ; la période change avant son tour : il ne doit jamais partir avec
+    // l'ancien jour, et les trois demandes de la nouvelle période partent dans l'ordre.
+    const page2 = tenue()
+    const { wrapper, router, demandes } = await ouvrir(CAMPAGNE_3 + PERIODE, {
+      'GET /campaigns/3/stats/datasets': (request) =>
+        request.query.get('offset') === String(PAGE_SIZE) ? page2.handler() : lots(request, 120),
+      'GET /campaigns/3/stats/annotators': (request) =>
+        request.query.get('to') === '2026-11-16'
+          ? { status: 503, body: { detail: TROP_DE_CALCULS } }
+          : annotateurs(request, 3),
+    })
+    const reessayer = bouton(zone(wrapper, ANNOTATEURS).find('[role="alert"]'), 'Réessayer')
+    await suivant(wrapper, LOTS)
+    expect(derniere(demandes)).toMatchObject({
+      route: 'datasets',
+      query: { offset: String(PAGE_SIZE) },
+    })
+    await reessayer.trigger('click')
+    await flushPromises()
+    const avant = demandes.length
+    await router.push(`${CAMPAGNE_3}?du=2026-09-01&au=2026-09-30`)
+    await flushPromises()
+    page2.liberer(
+      lots({ query: new URLSearchParams(demandes[avant - 1]!.query) } as FakeRequest, 120),
+    )
+    await flushPromises()
+    expect(demandes.slice(avant)).toEqual([
+      { route: 'stats', campagne: 3, query: { from: '2026-09-01', to: '2026-09-30' } },
+      {
+        route: 'datasets',
+        campagne: 3,
+        query: { from: '2026-09-01', to: '2026-09-30', limit: String(PAGE_SIZE), offset: '0' },
+      },
+      {
+        route: 'annotators',
+        campagne: 3,
+        query: { to: '2026-09-30', limit: String(PAGE_SIZE), offset: '0' },
+      },
+    ])
+  })
 })
 
 // --------------------------------------------------------------------------
