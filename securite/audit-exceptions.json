@@ -1,15 +1,4 @@
 {
   "explication": "Avis npm acceptés pour un temps par scripts/audit-npm.mjs (docs/plans/frontend-ci.md du dossier de travail, section 12). Chacun porte sa raison, sa preuve, la décision qui l'accepte et une expiration à 31 jours au plus de cette décision. Le renouveler est une nouvelle décision du propriétaire.",
-  "exceptions": [
-    {
-      "avis": "GHSA-fc5q-39xc-vjpf",
-      "paquet": "picomatch",
-      "plage": "<=4.0.7",
-      "raison": "Déni de service par expression régulière, sans version corrigée publiée. picomatch ne sert qu'au build et au développement (vite, unplugin et tinyglobby, tirés par vue-router 5), sur nos propres motifs de fichiers : aucune donnée d'un utilisateur ne l'atteint.",
-      "preuve": "Absent du build de production : scripts/verifier-dist.mjs y refuse « picomatch » et « extglob ».",
-      "acceptee_par": "le propriétaire",
-      "acceptee_le": "2026-11-18",
-      "expire": "2026-12-18"
-    }
-  ]
+  "exceptions": []
 }
