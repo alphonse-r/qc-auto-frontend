@@ -6,9 +6,13 @@
 /** La forme d'un identifiant de projet au contrat : 1 à 64 lettres sans accent, chiffres, `-` ou `_`. */
 const PROJECT_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 
-/** Vrai si la valeur a la forme d'un identifiant de projet ; un vide n'en est pas un. */
-export function isProjectId(value: string): boolean {
-  return PROJECT_ID_PATTERN.test(value)
+/**
+ * Vrai si la valeur a la forme d'un identifiant de projet ; un vide n'en est pas un. Une
+ * valeur qui n'est pas un texte non plus : `RegExp.test(null)` lirait « null », qui a la
+ * forme d'un identifiant (sonde d'architect), et `?projet` sans valeur donne null.
+ */
+export function isProjectId(value: unknown): value is string {
+  return typeof value === 'string' && PROJECT_ID_PATTERN.test(value)
 }
 
 /**

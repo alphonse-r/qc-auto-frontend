@@ -38,8 +38,8 @@ describe('le paramètre project des trois lectures', () => {
     // Sonde d'architect sur cc4cd9c : une valeur qui n'est pas un texte passait encore.
     // `RegExp.test(null)` lit « null », qui a la forme d'un identifiant, puis le client
     // retire null de l'adresse : la demande partait sans filtre. `?projet` sans valeur
-    // donne null dans `route.query`. En échec attendu jusqu'au correctif.
-    it.fails(`${route} : null, false ou 0, la demande ne part pas non plus`, async () => {
+    // donne null dans `route.query`.
+    it(`${route} : null, false ou 0, la demande ne part pas non plus`, async () => {
       for (const project of [null, false, 0]) {
         const { api, urls } = recordingApi()
         await expect(
