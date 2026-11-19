@@ -82,12 +82,21 @@ const catalogue = useResource((signal) => api.listRules(signal))
  * l'ancienne réponse : une adresse refusée, ou une autre période en chargement, ne laisse
  * aucun chiffre de la précédente, et aucun fichier n'en arrive.
  */
+let catalogueRequested = false
+
 function load(): Promise<void> {
   queue.clear()
   stats.reset()
   exporter.reset()
   if (!period.addressValid.value || project.value.invalid) {
     return Promise.resolve()
+  }
+  // Le catalogue n'est pas une route de statistiques : il part en même temps, une fois, dès
+  // la première adresse valable. Arrivé par un projet refusé, l'écran le lit en passant à
+  // une adresse valable (validation de qa sur b06a2df).
+  if (!catalogueRequested) {
+    catalogueRequested = true
+    void catalogue.reload()
   }
   const id = project.value.id
   if (id !== null && !names.knows(id) && !projectList.data.value && !projectList.loading.value) {
@@ -96,13 +105,7 @@ function load(): Promise<void> {
   return queue.enqueue(() => stats.reload())
 }
 
-onMounted(() => {
-  // Le catalogue n'est pas une route de statistiques : il part en même temps.
-  if (!project.value.invalid) {
-    void catalogue.reload()
-  }
-  void load()
-})
+onMounted(() => void load())
 // Une autre période ramène à la première page dans la même navigation : un seul appel. Un
 // autre projet, dans la même adresse, recharge aussi : l'écran n'est pas recréé.
 watch([period.queryFrom, period.queryTo, offset, () => route.query.projet], () => void load())
