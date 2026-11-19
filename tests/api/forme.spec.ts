@@ -204,7 +204,7 @@ describe("la forme des réponses de l'API locale", () => {
     }
   })
 
-  it("GET /campaigns/{campaign_id}/stats, puis …/stats/annotators au jour qu'elle a rendu", async () => {
+  it("GET /campaigns/{campaign_id}/stats, puis …/stats/datasets et …/stats/annotators sur ce qu'elle a rendu", async () => {
     // La campagne fictive de la base, celle qui rattache le lot fictif.
     const [campaign] = (await real.listCampaigns({ limit: 50, offset: 0 })).campaigns
     expect(campaign, 'une campagne fictive en base').toBeDefined()
@@ -226,8 +226,34 @@ describe("la forme des réponses de l'API locale", () => {
         `somme de ${name}`,
       ).toBe(total)
     }
-    // Le second appel, après le premier, reprend son jour (précision 3 d'architect).
+    // Le tableau par lot, après les statistiques, sur la période qu'elles ont rendue,
+    // comme l'écran (plan frontend-statistiques-par-lot.md).
     const page = { limit: 50, offset: 0 }
+    const datasets = await real.listCampaignDatasets(campaign!.id, stats.period, page)
+    expectSameShape(
+      'campaign/stats/datasets',
+      datasets,
+      await fake.listCampaignDatasets(3, {}, page),
+    )
+    expect(datasets.period).toEqual(stats.period)
+    expect(datasets.datasets.length, 'des lignes par lot').toBeGreaterThan(0)
+    // La somme des lots égale les chiffres de la campagne (contrat 0.63) : toutes les
+    // lignes doivent tenir dans la page pour l'additionner.
+    expect(datasets.total, 'tous les lots dans une page').toBeLessThanOrEqual(page.limit)
+    const sumOf = (pick: (row: (typeof datasets.datasets)[number]) => number) =>
+      datasets.datasets.reduce((acc, row) => acc + pick(row), 0)
+    expect({
+      runs: sumOf((row) => row.runs),
+      entries: sumOf((row) => row.entries),
+      open_alerts: sumOf((row) => row.open_alerts),
+      covered_entries: sumOf((row) => row.covered_entries),
+    }).toEqual({
+      runs: stats.activity.runs,
+      entries: stats.activity.entries,
+      open_alerts: stats.open_alerts.total,
+      covered_entries: stats.open_alerts.covered_entries,
+    })
+    // Le troisième appel reprend le jour du premier (précision 3 d'architect).
     const annotators = await real.listCampaignAnnotators(campaign!.id, stats.period.to, page)
     expectSameShape(
       'campaign/stats/annotators',
@@ -345,8 +371,15 @@ describe("les refus de l'API locale", () => {
     const refused = await kindOf(real.getCampaignStats(1, inverted))
     expect(refused).toEqual(await kindOf(fake.getCampaignStats(3, inverted)))
     expect(refused).toEqual({ kind: 'invalid', detail: null })
-    // GET /stats refuse la même période, de la même façon.
     const page = { limit: 50, offset: 0 }
+    // Le tableau par lot : même 404, même 422, comme le faux.
+    const unknownDatasets = await kindOf(real.listCampaignDatasets(999_999_999, {}, page))
+    expect(unknownDatasets).toEqual(await kindOf(fake.listCampaignDatasets(999_999_999, {}, page)))
+    expect(unknownDatasets.kind).toBe('notFound')
+    const refusedDatasets = await kindOf(real.listCampaignDatasets(1, inverted, page))
+    expect(refusedDatasets).toEqual(await kindOf(fake.listCampaignDatasets(3, inverted, page)))
+    expect(refusedDatasets).toEqual({ kind: 'invalid', detail: null })
+    // GET /stats refuse la même période, de la même façon.
     const refusedAll = await kindOf(real.getStats(inverted, page))
     expect(refusedAll).toEqual(await kindOf(fake.getStats(inverted, page)))
     expect(refusedAll).toEqual({ kind: 'invalid', detail: null })
