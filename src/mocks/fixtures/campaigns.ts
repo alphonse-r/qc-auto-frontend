@@ -4,10 +4,22 @@
  * peut vraiment porter : un motif à null, des seuils vides, un code inconnu du catalogue,
  * un seuil inconnu, une valeur qui n'est pas un nombre, une règle dont la valeur n'est pas
  * un objet, un référentiel illisible.
+ *
+ * Le lien à un projet (contrat 0.65, ligne F) : la « Campagne démo » est liée au projet du
+ * project manager fictif, la « Campagne mal remplie » à un autre projet, la « Campagne
+ * essai » à aucun. Les identifiants de projet sont inventés.
  */
 import type { CampaignDetail, CampaignSummary } from '@/api/types'
+import type { AccessType } from '@/auth/access'
 
-export const CAMPAIGNS: CampaignDetail[] = [
+/** Une campagne telle que la base la porte : le droit de l'appelant se calcule à la lecture. */
+export type CampaignRecord = Omit<CampaignDetail, 'right'>
+
+/** La plateforme des projets liés, et les projets dont le project manager fictif est responsable. */
+export const PM_PLATFORM = 'idah'
+export const PM_PROJECTS: readonly string[] = ['101']
+
+export const CAMPAIGNS: CampaignRecord[] = [
   {
     id: 3,
     name: 'Campagne démo',
@@ -16,6 +28,8 @@ export const CAMPAIGNS: CampaignDetail[] = [
     referential_status: 'declared',
     disabled_rules: ['GEO_OUT_OF_BOUNDS'],
     thresholds: { TRK_KEYFRAME_SPACING: { spacing: 5, factor: 2 } },
+    platform: 'idah',
+    platform_project_id: '101',
   },
   {
     // Un id plus grand que celui de la « Campagne mal remplie » (7), alors que son nom
@@ -27,6 +41,9 @@ export const CAMPAIGNS: CampaignDetail[] = [
     referential_status: 'none',
     disabled_rules: [],
     thresholds: {},
+    // Sans projet : seul l'admin la lit.
+    platform: null,
+    platform_project_id: null,
   },
   {
     id: 7,
@@ -44,8 +61,31 @@ export const CAMPAIGNS: CampaignDetail[] = [
       // Une règle dont la valeur n'est pas un objet.
       GEO_OUT_OF_BOUNDS: 7,
     },
+    // Le projet d'un autre project manager : pour le nôtre, une campagne inconnue.
+    platform: 'idah',
+    platform_project_id: '202',
   },
 ]
+
+/**
+ * Ce que l'appelant voit d'une campagne (contrat 0.65) : l'admin, toutes ; le project
+ * manager, celles des projets dont il est responsable, et null pour les autres, que le
+ * serveur dit inconnues. Le détail porte le droit de l'appelant.
+ */
+export function campaignFor(
+  access: AccessType | null,
+  campaign: CampaignRecord,
+): CampaignDetail | null {
+  if (access === 'admin') {
+    return { ...campaign, right: 'admin' }
+  }
+  // Seul le project manager arrive ici : les deux routes refusent les autres en 403.
+  const own =
+    campaign.platform === PM_PLATFORM &&
+    campaign.platform_project_id !== null &&
+    PM_PROJECTS.includes(campaign.platform_project_id)
+  return own ? { ...campaign, right: 'gestionnaire' } : null
+}
 
 /**
  * Le nombre de seuils, comme le serveur le compte (contrat 0.34) : chaque seuil d'un objet
@@ -67,7 +107,7 @@ export function countThresholds(thresholds: unknown): number {
 }
 
 /** La ligne de GET /campaigns d'une campagne. */
-export function campaignSummary(campaign: CampaignDetail): CampaignSummary {
+export function campaignSummary(campaign: CampaignRecord): CampaignSummary {
   return {
     id: campaign.id,
     name: campaign.name,
