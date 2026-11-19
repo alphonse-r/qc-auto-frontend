@@ -22,7 +22,7 @@ describe('E2 Lots', () => {
   it("liste les derniers contrôles, avec la portée, l'origine et les notes fermées sans correction", async () => {
     const { wrapper } = await openLots()
     const rows = wrapper.findAll('tbody tr')
-    expect(rows).toHaveLength(5)
+    expect(rows).toHaveLength(7)
     // Une ligne par contrôle : la colonne dit la date de ce contrôle, pas « le dernier ».
     expect(wrapper.findAll('thead th').map((th) => th.text())).toContain('Date du contrôle')
     const first = rows[0]!.findAll('td').map((cell) => cell.text())
@@ -79,6 +79,8 @@ describe('E2 Lots', () => {
       'Inconnu',
       'Identité non gardée, émetteur : QC-auto',
       'admin-local, jeton admin',
+      'idah-42, session IDAH',
+      'idah-42, session IDAH',
     ])
     // Le nom de la zone ne reprend pas le titre de la section, « Derniers contrôles » : sinon
     // deux régions imbriquées porteraient le même nom (regles.md, section 8).

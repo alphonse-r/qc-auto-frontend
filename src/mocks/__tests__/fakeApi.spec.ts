@@ -31,7 +31,7 @@ describe('le faux serveur, à travers le vrai client', () => {
         (r) => r.run_id,
       ),
     ).toEqual([43, 42, 37])
-    expect((await api.listRuns(PAGE)).runs).toHaveLength(5)
+    expect((await api.listRuns(PAGE)).runs).toHaveLength(7)
     expect((await api.listDatasets(PAGE)).datasets).toHaveLength(2)
     expect((await api.getMe()).right).toBe('admin')
   })
@@ -115,7 +115,9 @@ describe("ce que voit chaque type d'accès (simulé par le faux serveur, jamais 
     expect(admin.rules.some((rule) => rule.code === 'STR_EXPORT_INCOHERENT')).toBe(true)
     expect(pm.rules.some((rule) => rule.code === 'STR_EXPORT_INCOHERENT')).toBe(false)
     expect(pm.violations).toBe(admin.violations! - 1)
-    const old = await createTestApi('projectManager').api.getRun(37)
+    // 37, un ancien contrôle sans projet, n'est plus ouvert au project manager (contrat
+    // 0.75) : son total absent reste absent pour l'admin.
+    const old = await createTestApi('admin').api.getRun(37)
     expect(old.violations).toBeUndefined()
   })
 
@@ -223,12 +225,16 @@ describe('la connexion fictive par IDAH (contrat 0.46)', () => {
     }
   })
 
-  it("ouvre GET /rules au jeton d'IDAH, et lui refuse toute autre route en 403", async () => {
+  it("ouvre au jeton d'IDAH les règles et ses contrôles, et lui refuse les autres routes en 403", async () => {
     const { api } = createTestApi(null, {}, { getToken: () => FAKE_IDAH_TOKENS.project_manager })
     expect((await api.listRules()).length).toBeGreaterThan(0)
-    await expect(api.listRuns({ limit: 50, offset: 0 })).rejects.toMatchObject({
-      kind: 'forbidden',
-    })
+    // Les contrôles de ses projets (contrat 0.75, ligne G).
+    expect((await api.listRuns({ limit: 50, offset: 0 })).runs.map((run) => run.run_id)).toEqual([
+      43, 42, 44,
+    ])
+    await expect(
+      api.listDatasetRuns('LOT_DEMO_01', { limit: 50, offset: 0 }),
+    ).rejects.toMatchObject({ kind: 'forbidden' })
     await expect(api.listMyViolations('todo', { limit: 50, offset: 0 })).rejects.toMatchObject({
       kind: 'forbidden',
     })
@@ -302,7 +308,9 @@ describe('les refus de validation du faux serveur', () => {
 
   it("filtrent les contrôles par lot, et respectent l'annulation", async () => {
     const { api } = createTestApi('projectManager', { delayMs: 50 })
-    expect((await api.listRuns({ limit: 50, offset: 0 }, 'LOT_DEMO_02')).total).toBe(2)
+    // LOT_DEMO_02 n'a que des contrôles de fichier, sans projet : il ne les voit pas.
+    expect((await api.listRuns({ limit: 50, offset: 0 }, 'LOT_DEMO_01')).total).toBe(2)
+    expect((await api.listRuns({ limit: 50, offset: 0 }, 'LOT_DEMO_02')).total).toBe(0)
     const controller = new AbortController()
     const pending = api.listRules(controller.signal)
     controller.abort()

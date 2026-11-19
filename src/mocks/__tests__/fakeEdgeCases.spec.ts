@@ -93,6 +93,9 @@ describe('le faux serveur, qui a lancé un contrôle', () => {
       37: null,
       50: { identity: null, issuer: 'qc-auto', name: null },
       51: { identity: 'admin-local', issuer: 'qc-auto', name: null },
+      // Les contrôles des projets (ligne G), lancés depuis IDAH comme 43.
+      44: { identity: 'idah-42', issuer: 'idah', name: null },
+      45: { identity: 'idah-42', issuer: 'idah', name: null },
     })
     expect((await api.getRun(42)).launched_by?.name).toBe('Admin Démo')
     const history = await api.listDatasetRuns('LOT_DEMO_01', page)
