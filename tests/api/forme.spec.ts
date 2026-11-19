@@ -26,7 +26,14 @@ import { basename } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { ApiClient } from '@/api/client'
-import { createApi, type Api } from '@/api/endpoints'
+import {
+  CAMPAIGN_EXPORT_TABLES,
+  createApi,
+  GLOBAL_EXPORT_TABLES,
+  type Api,
+  type CampaignExportTable,
+  type GlobalExportTable,
+} from '@/api/endpoints'
 import { isApiError } from '@/api/errors'
 import { countThresholds } from '@/mocks/fixtures/campaigns'
 import { FAKE_ADMIN_EMAIL, FAKE_IDAH_EMAIL } from '@/mocks/session'
@@ -88,6 +95,19 @@ function expectSameShape(route: string, real: unknown, example: unknown): void {
 }
 
 const fake = createTestApi('admin').api
+
+/**
+ * Les lignes d'un fichier CSV, après avoir vérifié sa marque d'ordre des octets et ses fins
+ * de ligne. Lu en octets : un décodage en texte ordinaire enlèverait la marque.
+ */
+async function csvLines(blob: Blob, route: string): Promise<string[]> {
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  expect([...bytes.slice(0, 3)], `${route} : marque d'ordre des octets`).toEqual([0xef, 0xbb, 0xbf])
+  const text = new TextDecoder('utf-8').decode(bytes)
+  expect(text.endsWith('\r\n'), `${route} : fins de ligne \\r\\n`).toBe(true)
+  return text.slice(0, -2).split('\r\n')
+}
+
 let token: string | null = null
 let real: Api
 let fileRunId = 0
@@ -301,6 +321,44 @@ describe("la forme des réponses de l'API locale", () => {
       covered_entries: stats.open_alerts.covered_entries,
     })
   })
+
+  it("les exports CSV, l'un après l'autre : en-têtes du faux, ligne Total aux chiffres des routes JSON", async () => {
+    // Des fichiers et non du JSON : le type `text/csv` est vérifié par le client.
+    const [campaign] = (await real.listCampaigns({ limit: 50, offset: 0 })).campaigns
+    const stats = await real.getCampaignStats(campaign!.id, {})
+    for (const table of CAMPAIGN_EXPORT_TABLES) {
+      const route = `campaign/stats/export?table=${table}`
+      const lines = await csvLines(await real.exportCampaignStats(campaign!.id, table, {}), route)
+      const expected = await csvLines(await fake.exportCampaignStats(3, table, {}), route)
+      // Les colonnes de règles du tableau par annotateur dépendent des données : seules les
+      // deux premières se comparent.
+      const header = table === 'annotators' ? lines[0]!.split(',').slice(0, 2) : lines[0]
+      const expectedHeader =
+        table === 'annotators' ? expected[0]!.split(',').slice(0, 2) : expected[0]
+      expect(header, route).toEqual(expectedHeader)
+      expect(lines.at(-1)!.split(',')[0], route).toBe('Total')
+    }
+    // La ligne Total d'une répartition égale le total de la photo (contrat 0.57).
+    const bySeverity = await csvLines(
+      await real.exportCampaignStats(campaign!.id, 'by_severity', {}),
+      'by_severity',
+    )
+    expect(bySeverity.at(-1)).toBe(`Total,${stats.open_alerts.total}`)
+
+    const all = await real.getStats({}, { limit: 50, offset: 0 })
+    for (const table of GLOBAL_EXPORT_TABLES) {
+      const route = `stats/export?table=${table}`
+      const lines = await csvLines(await real.exportStats(table, {}), route)
+      const expected = await csvLines(await fake.exportStats(table, {}), route)
+      expect(lines[0], route).toBe(expected[0])
+      expect(lines.at(-1)!.split(',')[0], route).toBe('Total')
+    }
+    // Le Total du tableau par campagne porte les chiffres d'ensemble.
+    const campaigns = await csvLines(await real.exportStats('campaigns', {}), 'campaigns')
+    expect(campaigns.at(-1)).toBe(
+      `Total,,${all.activity.runs},${all.activity.datasets},${all.activity.entries},${all.open_alerts.total},${all.open_alerts.covered_entries},`,
+    )
+  })
 })
 
 describe("les refus de l'API locale", () => {
@@ -383,6 +441,21 @@ describe("les refus de l'API locale", () => {
     const refusedAll = await kindOf(real.getStats(inverted, page))
     expect(refusedAll).toEqual(await kindOf(fake.getStats(inverted, page)))
     expect(refusedAll).toEqual({ kind: 'invalid', detail: null })
+  })
+
+  it("exports : 422 pour le tableau de l'autre route, et 404 pour une campagne inconnue, comme le faux", async () => {
+    // Précision 2 d'architect : chaque route refuse le tableau de l'autre.
+    const datasetsOnAll = 'datasets' as GlobalExportTable
+    const refusedAll = await kindOf(real.exportStats(datasetsOnAll, {}))
+    expect(refusedAll).toEqual(await kindOf(fake.exportStats(datasetsOnAll, {})))
+    expect(refusedAll).toEqual({ kind: 'invalid', detail: null })
+    const campaignsOnOne = 'campaigns' as CampaignExportTable
+    const refusedOne = await kindOf(real.exportCampaignStats(1, campaignsOnOne, {}))
+    expect(refusedOne).toEqual(await kindOf(fake.exportCampaignStats(3, campaignsOnOne, {})))
+    expect(refusedOne).toEqual({ kind: 'invalid', detail: null })
+    const unknown = await kindOf(real.exportCampaignStats(999_999_999, 'by_rule', {}))
+    expect(unknown).toEqual(await kindOf(fake.exportCampaignStats(999_999_999, 'by_rule', {})))
+    expect(unknown.kind).toBe('notFound')
   })
 
   it("422 pour un filtre mal formé, sans jamais lire la liste d'erreurs (input)", async () => {
