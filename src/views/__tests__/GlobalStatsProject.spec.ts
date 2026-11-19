@@ -49,6 +49,8 @@ const ENSEMBLE = '/statistiques'
 const STATS = 'GET /stats'
 const EXPORT = 'GET /stats/export'
 const PROJETS = 'GET /projects'
+// Le catalogue des règles : noté aussi, pour qu'« aucune demande » le compte.
+const REGLES = 'GET /rules'
 const NOM_101 = 'Projet démo A'
 const VIDE_PROJET = "Aucune campagne n'est liée à ce projet."
 const INTROUVABLE = 'Projet introuvable.'
@@ -56,7 +58,7 @@ const IDAH_INJOIGNABLE = 'IDAH ne répond pas pour le moment'
 const PERIODE = { from: '2026-10-18', to: '2026-11-16' }
 
 async function ouvrir(chemin: string, imposees: Record<string, Reponse> = {}, acces = PM) {
-  const { demandes, fake } = journalDesDemandes([STATS, EXPORT, PROJETS], imposees)
+  const { demandes, fake } = journalDesDemandes([STATS, EXPORT, PROJETS, REGLES], imposees)
   const monte = await mountAs(acces, App, chemin, { fake })
   await flushPromises()
   return { ...monte, demandes }
