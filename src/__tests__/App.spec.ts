@@ -42,8 +42,8 @@ const MENUS: Record<AccessType, string[]> = {
  * par une condition.
  */
 const A_LIVRER = {
-  menus: new Set<AccessType>(['projectManager']),
-  ecrans: new Set<string>(['projectManager /statistiques']),
+  menus: new Set<AccessType>([]),
+  ecrans: new Set<string>([]),
 }
 
 describe.each<AccessType>(['operator', 'projectManager', 'admin'])('accès %s', (access) => {

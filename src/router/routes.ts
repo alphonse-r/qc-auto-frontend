@@ -97,12 +97,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Statistiques de la campagne', access: PM_AND_ADMIN, section: 'campaigns' },
   },
   {
-    // Les statistiques de l'ensemble, admin seulement (contrat 0.56) : ce que GET /stats
-    // rendra au project manager s'instruit avec la ligne R du backend.
+    // Les statistiques de l'ensemble, pour l'admin et le project manager, qui ne reçoit
+    // que les campagnes de ses projets (contrat 0.69, ligne R, seconde branche).
     path: '/statistiques',
     name: 'stats',
     component: GlobalStatsView,
-    meta: { title: 'Statistiques', access: ['admin'], section: 'stats' },
+    meta: { title: 'Statistiques', access: PM_AND_ADMIN, section: 'stats' },
   },
   {
     // Repli seulement : un écran refusé affiche « Accès refusé » à sa propre adresse.

@@ -125,7 +125,7 @@ const vide = {
 // --------------------------------------------------------------------------
 
 describe("Statistiques de l'ensemble, pour le project manager : l'accès et les liens", () => {
-  it.fails('« Statistiques » dans son menu, après « Campagnes », mène à l’écran', async () => {
+  it('« Statistiques » dans son menu, après « Campagnes », mène à l’écran', async () => {
     const { wrapper, router } = await ouvrir('/lots')
     expect(menu(wrapper).map((a) => a.text())).toEqual(['Lots', 'Campagnes', 'Statistiques'])
     const lien = menu(wrapper).find((a) => a.text() === 'Statistiques')
@@ -137,7 +137,7 @@ describe("Statistiques de l'ensemble, pour le project manager : l'accès et les 
     expect(wrapper.find('main h1').text()).not.toBe('Accès refusé')
   })
 
-  it.fails('de sa ligne vers les statistiques de sa campagne, sans « Accès refusé »', async () => {
+  it('de sa ligne vers les statistiques de sa campagne, sans « Accès refusé »', async () => {
     const { wrapper, router } = await ouvrir(ENSEMBLE)
     const lien = lignes(zone(wrapper, 'Alertes par campagne'))[0]!.find('th a, td a')
     expect((lien.attributes('href') ?? '').split('?')[0]).toBe('/campagnes/3/statistiques')
@@ -147,20 +147,17 @@ describe("Statistiques de l'ensemble, pour le project manager : l'accès et les 
     expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
   })
 
-  it.fails(
-    'des statistiques de sa campagne vers l’ensemble, par son menu, sans « Accès refusé »',
-    async () => {
-      const { wrapper, router } = await ouvrir('/campagnes/3/statistiques')
-      expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
-      await menu(wrapper)
-        .find((a) => a.text() === 'Statistiques')!
-        .trigger('click')
-      await flushPromises()
-      expect(router.currentRoute.value.path).toBe(ENSEMBLE)
-      expect(wrapper.find('main h1').text()).toMatch(/^Statistiques/)
-      expect(wrapper.find('main h1').text()).not.toBe('Accès refusé')
-    },
-  )
+  it('des statistiques de sa campagne vers l’ensemble, par son menu, sans « Accès refusé »', async () => {
+    const { wrapper, router } = await ouvrir('/campagnes/3/statistiques')
+    expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
+    await menu(wrapper)
+      .find((a) => a.text() === 'Statistiques')!
+      .trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(ENSEMBLE)
+    expect(wrapper.find('main h1').text()).toMatch(/^Statistiques/)
+    expect(wrapper.find('main h1').text()).not.toBe('Accès refusé')
+  })
 })
 
 // --------------------------------------------------------------------------
@@ -168,14 +165,14 @@ describe("Statistiques de l'ensemble, pour le project manager : l'accès et les 
 // --------------------------------------------------------------------------
 
 describe("Statistiques de l'ensemble, pour le project manager : ses chiffres", () => {
-  it.fails('une seule ligne, sa campagne, jamais la ligne sans campagne', async () => {
+  it('une seule ligne, sa campagne, jamais la ligne sans campagne', async () => {
     const { wrapper } = await ouvrir(ENSEMBLE)
     const rangees = lignes(zone(wrapper, 'Alertes par campagne'))
     expect(rangees.map(premiere)).toEqual(['Campagne démo'])
     expect(texte(wrapper)).not.toContain('Sans campagne')
   })
 
-  it.fails('l’ensemble est sa campagne : 266 alertes, et non les chiffres de l’admin', async () => {
+  it('l’ensemble est sa campagne : 266 alertes, et non les chiffres de l’admin', async () => {
     const { wrapper } = await ouvrir(ENSEMBLE)
     const photo = nombres(zone(wrapper, 'Alertes au dernier contrôle de chaque vidéo, au '))
     expect(SIENNES.open_alerts.total).toBe(266)
@@ -186,14 +183,11 @@ describe("Statistiques de l'ensemble, pour le project manager : ses chiffres", (
     expect(activite).toContain(String(SIENNES.activity.entries))
   })
 
-  it.fails(
-    'le tableau vide dit « Aucune campagne n’est liée à vos projets. », pas la phrase de l’admin',
-    async () => {
-      const { wrapper } = await ouvrir(ENSEMBLE, { [STATS]: vide })
-      expect(texte(wrapper)).toContain(VIDE_PM)
-      expect(texte(wrapper)).not.toContain(VIDE_ADMIN)
-    },
-  )
+  it('le tableau vide dit « Aucune campagne n’est liée à vos projets. », pas la phrase de l’admin', async () => {
+    const { wrapper } = await ouvrir(ENSEMBLE, { [STATS]: vide })
+    expect(texte(wrapper)).toContain(VIDE_PM)
+    expect(texte(wrapper)).not.toContain(VIDE_ADMIN)
+  })
 
   it('témoin : l’admin garde « Aucune campagne. »', async () => {
     const { wrapper } = await ouvrir(ENSEMBLE, { [STATS]: vide }, 'admin')
@@ -248,7 +242,7 @@ describe("Statistiques de l'ensemble, pour le project manager : ses chiffres", (
     })
 
     for (const [titre, table] of TABLEAUX) {
-      it.fails(`« ${titre} » : le fichier de ses chiffres, octet pour octet`, async () => {
+      it(`« ${titre} » : le fichier de ses chiffres, octet pour octet`, async () => {
         const { wrapper, demandes } = await ouvrir(ENSEMBLE)
         const boutons = zone(wrapper, titre)
           .findAll('button')
@@ -275,22 +269,19 @@ describe("Statistiques de l'ensemble, pour le project manager : ses chiffres", (
 
 describe("Statistiques de l'ensemble, pour le project manager : les refus et les pannes", () => {
   for (const statut of [502, 503] as const) {
-    it.fails(
-      `un ${statut} d'IDAH : la phrase du serveur et « Réessayer », sans relance`,
-      async () => {
-        const { wrapper, demandes } = await ouvrir(ENSEMBLE, {
-          [STATS]: { status: statut, body: { detail: IDAH_INJOIGNABLE } },
-        })
-        const alerte = wrapper.find('main [role="alert"]')
-        expect(alerte.text()).toContain(IDAH_INJOIGNABLE)
-        expect(alerte.findAll('button').map((b) => b.text())).toContain('Réessayer')
-        await flushPromises()
-        expect(demandes.map((d) => d.route)).toEqual([STATS])
-      },
-    )
+    it(`un ${statut} d'IDAH : la phrase du serveur et « Réessayer », sans relance`, async () => {
+      const { wrapper, demandes } = await ouvrir(ENSEMBLE, {
+        [STATS]: { status: statut, body: { detail: IDAH_INJOIGNABLE } },
+      })
+      const alerte = wrapper.find('main [role="alert"]')
+      expect(alerte.text()).toContain(IDAH_INJOIGNABLE)
+      expect(alerte.findAll('button').map((b) => b.text())).toContain('Réessayer')
+      await flushPromises()
+      expect(demandes.map((d) => d.route)).toEqual([STATS])
+    })
   }
 
-  it.fails('un 429 du mandataire : son message fixe dans la zone, sans relance', async () => {
+  it('un 429 du mandataire : son message fixe dans la zone, sans relance', async () => {
     const { wrapper, demandes } = await ouvrir(ENSEMBLE, {
       [STATS]: { status: 429, rawBody: '<html>limite</html>', contentType: 'text/html' },
     })
@@ -299,14 +290,14 @@ describe("Statistiques de l'ensemble, pour le project manager : les refus et les
     expect(demandes.map((d) => d.route)).toEqual([STATS])
   })
 
-  it.fails('un 401 renvoie à la connexion', async () => {
+  it('un 401 renvoie à la connexion', async () => {
     const { router } = await ouvrir(ENSEMBLE, {
       [STATS]: { status: 401, body: { detail: 'Jeton absent, invalide ou expiré' } },
     })
     expect(router.currentRoute.value.path).toBe('/connexion')
   })
 
-  it.fails('un 403 (aucun projet) : « accès refusé » sous le titre de l’écran', async () => {
+  it('un 403 (aucun projet) : « accès refusé » sous le titre de l’écran', async () => {
     const { wrapper } = await ouvrir(ENSEMBLE, { [STATS]: FORBIDDEN_REPLY })
     const titre = wrapper.find('main h1').text()
     expect(titre).toMatch(/^Statistiques/)

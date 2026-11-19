@@ -144,7 +144,7 @@ describe("Statistiques d'une campagne, pour le project manager : l'accès et les
 
   // L'écran d'ensemble pour lui (tests d'abord de qa) : son menu gagne « Statistiques ». En
   // `it.fails` jusqu'à l'écran.
-  it.fails('son titre, son fil d’Ariane vers ses campagnes, et son menu', async () => {
+  it('son titre, son fil d’Ariane vers ses campagnes, et son menu', async () => {
     const { wrapper } = await ouvrir(CAMPAGNE_3)
     expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
     const fil = wrapper.find('nav[aria-label="Fil d\'Ariane"]')
