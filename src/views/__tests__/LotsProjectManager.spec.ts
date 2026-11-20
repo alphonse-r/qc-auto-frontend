@@ -48,7 +48,12 @@ const PLUSIEURS = 'Ce nom de lot existe dans plusieurs de vos projets. Choisisse
 const NOM_101 = 'Projet démo A'
 
 async function ouvrir(chemin: string, imposees: Record<string, Reponse> = {}, acces = PM) {
-  const { demandes, fake } = journalDesDemandes([RUNS, HISTORIQUE_PAR_NOM, PROJETS], imposees)
+  // Les campagnes aussi : sans elles dans la liste, la réponse imposée à 'GET /campaigns'
+  // (le témoin du 403 de l'écran d'un projet) ne partirait pas.
+  const { demandes, fake } = journalDesDemandes(
+    [RUNS, HISTORIQUE_PAR_NOM, PROJETS, 'GET /campaigns'],
+    imposees,
+  )
   const monte = await mountAs(acces, App, chemin, { fake })
   await flushPromises()
   return { ...monte, demandes }
