@@ -294,8 +294,8 @@ function wellFormedPattern(pattern: string): boolean {
 
 /**
  * Le corps de POST /campaigns, vérifié comme le serveur : les trois champs, et eux seuls ;
- * le nom gardé sous sa forme NFC, sans blanc en tête ni en fin ; sinon 422, sans recopier
- * la valeur reçue.
+ * le nom gardé sous sa forme NFC, sans blanc en tête ni en fin ; un projet null ou un
+ * texte ; sinon 422, sans recopier la valeur reçue.
  */
 function campaignCreateOf(
   value: unknown,
@@ -308,7 +308,8 @@ function campaignCreateOf(
   if (!boundedText(pattern, 256) || !wellFormedPattern(pattern)) {
     return validationError('dataset_pattern', 'body')
   }
-  if (project !== null && (typeof project !== 'string' || !PROJECT_ID_PATTERN.test(project))) {
+  // Un texte mal formé n'est pas refusé ici : il est un projet inconnu (404, contrat 0.80).
+  if (project !== null && typeof project !== 'string') {
     return validationError('platform_project_id', 'body')
   }
   return { name: name.normalize('NFC'), dataset_pattern: pattern, platform_project_id: project }
@@ -778,9 +779,12 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (refused) return refused
       const { access, campaigns } = request
       const project = body.platform_project_id
-      // Le project manager : l'un de ses projets, jamais sans projet ; la même réponse pour
-      // un projet inconnu, d'un autre, ou absent. L'admin nomme le projet qu'il veut.
-      if (access !== 'admin' && (project === null || !PM_PROJECTS.includes(project))) {
+      // Un identifiant vide, trop long ou mal formé : un projet inconnu, pour tous (contrat
+      // 0.80). Le project manager : l'un de ses projets, jamais sans projet ; la même réponse
+      // pour un projet inconnu, d'un autre, ou absent. L'admin nomme le projet qu'il veut.
+      const malformed = project !== null && !PROJECT_ID_PATTERN.test(project)
+      const notHis = access !== 'admin' && (project === null || !PM_PROJECTS.includes(project))
+      if (malformed || notHis) {
         return detail(404, 'Projet inconnu')
       }
       // Unique dans son projet ; les campagnes sans projet forment un groupe à elles.

@@ -119,6 +119,32 @@ describe('le faux serveur, créer une campagne', () => {
     })
   })
 
+  it("404 pour un identifiant vide, trop long ou mal formé, pour l'admin aussi (contrat 0.80)", async () => {
+    for (const start of ['admin', 'projectManager'] as const) {
+      const { client } = sharedApi(start)
+      for (const project of ['', 'a b', 'x'.repeat(65), 'projet/101']) {
+        await expect(
+          post(client, { ...BODY, platform_project_id: project }),
+          `${start} ${project}`,
+        ).rejects.toMatchObject({ kind: 'notFound', status: 404, message: 'Projet inconnu' })
+      }
+    }
+  })
+
+  it("l'état : les campagnes d'avant ont démarré à leur création, la 11 est en préparation", async () => {
+    const { api } = sharedApi('admin')
+    const list = await api.listCampaigns(PAGE)
+    for (const campaign of list.campaigns) {
+      const expected = campaign.id === 11 ? ['preparation', null] : ['started', campaign.created_at]
+      expect([campaign.state, campaign.started_at], String(campaign.id)).toEqual(expected)
+    }
+    // 64 caractères : la borne de l'identifiant de projet, encore admise.
+    const longest = 'x'.repeat(64)
+    expect(
+      (await api.createCampaign({ ...BODY, platform_project_id: longest })).platform_project_id,
+    ).toBe(longest)
+  })
+
   it('409 pour un nom déjà pris dans le projet ; le même nom ailleurs passe', async () => {
     const { api, client } = sharedApi('admin')
     const taken = { kind: 'conflict', status: 409 }
@@ -186,7 +212,6 @@ describe('le faux serveur, les refus de POST /campaigns', () => {
       ['trois barres en fin', { ...BODY, dataset_pattern: 'LOT\\\\\\' }],
       ['barre en fin', { ...BODY, dataset_pattern: 'LOT\\' }],
       ['barre puis lettre', { ...BODY, dataset_pattern: 'LOT\\A%' }],
-      ['projet mal formé', { ...BODY, platform_project_id: 'a b' }],
       ['projet qui n’est pas un texte', { ...BODY, platform_project_id: 101 }],
     ]
     for (const [label, json] of refused) {

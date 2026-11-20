@@ -87,14 +87,14 @@ export function projectsFor(
 }
 
 /**
- * Les campagnes d'avant la création à l'écran : démarrées par la migration du serveur, à
- * la date de son passage, et sans auteur connu (contrat 0.78).
+ * Une campagne d'avant la création à l'écran : démarrée par la migration du serveur, qui
+ * écrit sa date de création comme date de démarrage (contrat 0.80), sans auteur connu.
  */
-const STARTED_BEFORE = {
-  state: 'started',
-  started_at: '2026-11-20T08:00:00Z',
-  created_by: null,
-} satisfies Pick<CampaignRecord, 'state' | 'started_at' | 'created_by'>
+function startedBefore(
+  campaign: Omit<CampaignRecord, 'state' | 'started_at' | 'created_by'>,
+): CampaignRecord {
+  return { ...campaign, state: 'started', started_at: campaign.created_at, created_by: null }
+}
 
 /** Une campagne démarrée : la seule qui règle des contrôles, et qui entre dans GET /stats. */
 export function isStarted(campaign: CampaignRecord): boolean {
@@ -102,7 +102,7 @@ export function isStarted(campaign: CampaignRecord): boolean {
 }
 
 export const CAMPAIGNS: CampaignRecord[] = [
-  {
+  startedBefore({
     id: 3,
     name: 'Campagne démo',
     dataset_pattern: 'LOT\\_DEMO\\_%',
@@ -112,9 +112,8 @@ export const CAMPAIGNS: CampaignRecord[] = [
     thresholds: { TRK_KEYFRAME_SPACING: { spacing: 5, factor: 2 } },
     platform: 'idah',
     platform_project_id: '101',
-    ...STARTED_BEFORE,
-  },
-  {
+  }),
+  startedBefore({
     // Un id plus grand que celui de la « Campagne mal remplie » (7), alors que son nom
     // vient avant : l'ordre par nom diffère de l'ordre par id, et le tri se voit.
     id: 9,
@@ -127,9 +126,8 @@ export const CAMPAIGNS: CampaignRecord[] = [
     // Sans projet : seul l'admin la lit.
     platform: null,
     platform_project_id: null,
-    ...STARTED_BEFORE,
-  },
-  {
+  }),
+  startedBefore({
     id: 7,
     name: 'Campagne mal remplie',
     dataset_pattern: 'LOT\\_ESSAI\\_%',
@@ -148,8 +146,7 @@ export const CAMPAIGNS: CampaignRecord[] = [
     // Le projet d'un autre project manager : pour le nôtre, une campagne inconnue.
     platform: 'idah',
     platform_project_id: '202',
-    ...STARTED_BEFORE,
-  },
+  }),
   {
     // Créée par le project manager fictif, par une session d'IDAH : en préparation.
     id: 11,

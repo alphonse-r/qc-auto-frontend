@@ -24,8 +24,9 @@ const CONTRACT_CAMPAIGN = {
   platform_project_id: '101',
   right: 'admin',
   // Contrat 0.78 : l'état, la date du démarrage, et qui l'a créée (null pour celle d'avant).
+  // Contrat 0.80 : une campagne d'avant a démarré à sa date de création.
   state: 'started',
-  started_at: '2026-11-20T08:00:00Z',
+  started_at: '2026-11-01T08:00:00Z',
   created_by: null,
 }
 
