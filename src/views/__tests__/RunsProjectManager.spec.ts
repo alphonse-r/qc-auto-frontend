@@ -220,9 +220,15 @@ describe('E4 et E5 pour le project manager', () => {
   // (point tranché 1 d'architect, `comparisonWithheld`) ; il prouve désormais qu'il lit la
   // comparaison comme l'admin. Le faux la calcule avec l'écran (frontend-dev).
   it('sa comparaison se lit comme celle de l’admin : le bloc, ou « Premier contrôle »', async () => {
-    // 43 : son précédent, 42, lui est ouvert.
+    // 43 : son précédent, 42, lui est ouvert. Ses chiffres ne sont pas ceux de l'admin
+    // (3 corrigées sur 4) : l'alerte du développeur du 42 n'y compte pas.
     const avecPrecedent = await ouvrir('/controles/43')
-    expect(avecPrecedent.wrapper.find('main .comparison').exists()).toBe(true)
+    expect(chiffresDeLaComparaison(avecPrecedent.wrapper)).toEqual({
+      corrigees: '2',
+      persistantes: '1',
+      nouvelles: '0',
+      precedent: '/controles/42',
+    })
     avecPrecedent.wrapper.unmount()
     // 42 : son précédent, 37, n'a pas de projet.
     const lot = await ouvrir('/controles/42')
@@ -231,6 +237,16 @@ describe('E4 et E5 pour le project manager', () => {
     // 44 : le même nom de lot dans son autre projet (46) n'est jamais pris.
     const video = await ouvrir('/controles/44')
     expect(texte(video.wrapper)).toContain('Premier contrôle de cette vidéo : pas de comparaison.')
+  })
+
+  it('témoin : l’admin, lui, compte l’alerte du développeur du 42 sur 43', async () => {
+    const { wrapper } = await ouvrir('/controles/43', {}, 'admin')
+    expect(chiffresDeLaComparaison(wrapper)).toEqual({
+      corrigees: '3',
+      persistantes: '1',
+      nouvelles: '0',
+      precedent: '/controles/42',
+    })
   })
 
   it('témoin : l’admin garde « Premier contrôle de ce lot » quand comparison vaut null', async () => {
@@ -251,6 +267,19 @@ describe('E4 et E5 pour le project manager', () => {
     })
   }
 })
+
+/** Les trois chiffres du bloc de comparaison, et le lien vers le contrôle précédent. */
+function chiffresDeLaComparaison(wrapper: VueWrapper) {
+  const bloc = wrapper.find('main .comparison')
+  expect(bloc.exists(), 'un bloc de comparaison').toBe(true)
+  const valeur = (selecteur: string) => bloc.find(`${selecteur} .value`).text().replace(/\D/g, '')
+  return {
+    corrigees: valeur('.figure.fixed'),
+    persistantes: valeur('.figure:not(.fixed):not(.new)'),
+    nouvelles: valeur('.figure.new'),
+    precedent: bloc.find('.figure.fixed a').attributes('href'),
+  }
+}
 
 /** Le journal de l'admin pour `runId`, sans comparaison. */
 async function sansComparaison(runId: number): Promise<FakeReply> {
