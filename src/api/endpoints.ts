@@ -4,6 +4,8 @@ import { isProjectId } from '@/labels/project'
 import type {
   CampaignAnnotators,
   CampaignCreate,
+  CampaignHistory,
+  CampaignUpdate,
   CampaignDatasets,
   CampaignDetail,
   CampaignList,
@@ -142,6 +144,16 @@ export function createApi(client: ApiClient) {
     /** Contrat 0.78 : jamais renvoyée d'elle-même ; un second envoi répondrait 409. */
     createCampaign: (body: CampaignCreate) =>
       client.request<CampaignDetail>('POST', '/campaigns', { json: body }),
+
+    /** Contrat 0.79 : une campagne en préparation ; jamais renvoyée d'elle-même. */
+    updateCampaign: (campaignId: number, body: CampaignUpdate) =>
+      client.request<CampaignDetail>('PATCH', apiPath`/campaigns/${campaignId}`, { json: body }),
+
+    listCampaignHistory: (campaignId: number, page: PageRequest, signal?: AbortSignal) =>
+      client.request<CampaignHistory>('GET', apiPath`/campaigns/${campaignId}/history`, {
+        query: { ...page },
+        signal,
+      }),
 
     listCampaigns: (page: PageRequest & ProjectFilter, signal?: AbortSignal) =>
       withProject(page.project, () =>

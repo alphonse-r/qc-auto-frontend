@@ -12,6 +12,12 @@ import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import { useResource } from '@/composables/useResource'
+import {
+  CAMPAIGN_FORM_MESSAGES,
+  nameProblem,
+  PATTERN_HELP,
+  patternProblem,
+} from '@/labels/campaignForm'
 import { isProjectId, projectLabel } from '@/labels/project'
 import { useProjectNamesStore } from '@/stores/projectNames'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
@@ -88,24 +94,7 @@ watch(name, () => (nameError.value = ''))
 watch(pattern, () => (patternError.value = ''))
 watch([projectId, withoutProject], () => (projectError.value = ''))
 
-/** Une barre oblique inverse est suivie de `%`, de `_` ou d'une autre barre (contrat 0.78). */
-function wellFormedPattern(value: string): boolean {
-  return /^(?:[^\\]|\\[%_\\])*$/u.test(value)
-}
-
 const MESSAGES = {
-  name: {
-    empty: 'Indiquez un nom.',
-    long: 'Le nom compte 120 caractères au plus.',
-    blank: 'Le nom ne commence ni ne finit par un blanc.',
-    taken: 'Une campagne de ce nom existe déjà dans ce projet.',
-  },
-  pattern: {
-    empty: 'Indiquez un motif.',
-    long: 'Le motif compte 256 caractères au plus.',
-    escape:
-      "Une barre oblique inverse doit être suivie de %, de _ ou d'une autre barre oblique inverse.",
-  },
   project: {
     choose: 'Choisissez un projet.',
     adminChoose: 'Indiquez un identifiant de projet, ou cochez « Sans projet ».',
@@ -119,24 +108,8 @@ const MESSAGES = {
 
 /** Ce que l'écran vérifie avant l'envoi ; vrai si tout passe. */
 function validate(): boolean {
-  const nameLength = [...name.value].length
-  nameError.value =
-    nameLength === 0
-      ? MESSAGES.name.empty
-      : nameLength > 120
-        ? MESSAGES.name.long
-        : name.value.trim() !== name.value
-          ? MESSAGES.name.blank
-          : ''
-  const patternLength = [...pattern.value].length
-  patternError.value =
-    patternLength === 0
-      ? MESSAGES.pattern.empty
-      : patternLength > 256
-        ? MESSAGES.pattern.long
-        : !wellFormedPattern(pattern.value)
-          ? MESSAGES.pattern.escape
-          : ''
+  nameError.value = nameProblem(name.value)
+  patternError.value = patternProblem(pattern.value)
   if (!isAdmin.value) {
     projectError.value = projectId.value === '' ? MESSAGES.project.choose : ''
   } else if (!withoutProject.value) {
@@ -164,10 +137,14 @@ function focusFirstError(): void {
 /**
  * Le 404 du serveur : le projet est inconnu, ou n'est plus l'un des siens. La liste est
  * relue ; si elle ne le contient plus, le choix revient à vide, pour que l'écran n'envoie
- * que ce qu'il montre. La phrase est posée après, puisque changer le choix l'efface.
+ * que ce qu'il montre. La phrase est posée après, puisque changer le choix l'efface. Elle
+ * ne vaut que pour le projet envoyé : choisi pendant la relecture, un autre projet ne
+ * reçoit ni la phrase ni le focus (plan frontend-campagnes-configuration.md, section 4).
  */
 async function refuseProject(): Promise<void> {
+  const sent = projectId.value
   await projects.reload()
+  if (projectId.value !== sent) return
   const list = projects.data.value
   if (!isAdmin.value && !list!.some((p) => p.platform_project_id === projectId.value)) {
     projectId.value = ''
@@ -200,7 +177,7 @@ async function submit(): Promise<void> {
     } else if (error.kind === 'notFound') {
       await refuseProject()
     } else if (error.kind === 'conflict') {
-      nameError.value = MESSAGES.name.taken
+      nameError.value = CAMPAIGN_FORM_MESSAGES.name.taken
       // Le texte sous le champ n'est annoncé qu'avec le focus, comme avant l'envoi.
       nameField.value?.focus()
     } else if (error.kind === 'forbidden') {
@@ -289,7 +266,7 @@ const projectDescribedBy = computed(
       v-model="pattern"
       label="Motif des noms de lots"
       :error="patternError"
-      help="« % » vaut n'importe quelle suite de caractères, « _ » un seul caractère. Précédés d'une barre oblique inverse, ils valent eux-mêmes : LOT\_DEMO\_%. « % » seul : tous les lots du projet."
+      :help="PATTERN_HELP"
     />
 
     <div class="field">

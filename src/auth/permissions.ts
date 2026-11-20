@@ -7,8 +7,10 @@ import type { AccessType } from '@/auth/access'
  * rien : c'est le backend qui vérifie le droit et répond 403. Quand une décision du
  * propriétaire change, une ligne change ici, et aucun composant ne compare un rôle en dur.
  *
- * Sources : ADR 0003 (D1 à D6), décisions du 2026-11-14 (démarrage d'une campagne par
- * l'admin seul).
+ * Sources : ADR 0003 (D1 à D6), ADR 0006 (le project manager crée et configure les
+ * campagnes de ses projets, sans admin). Pour une campagne donnée, ce qui se règle se décide
+ * sur le `right` que le serveur rend avec le détail (auth/campaignRights.ts) : cette table
+ * dit seulement à qui l'écran est ouvert.
  */
 export const PERMISSIONS = {
   /** E7 : lancer un contrôle depuis le frontend. */
@@ -24,16 +26,15 @@ export const PERMISSIONS = {
    * (décision du propriétaire du 2026-11-16, ADR 0006 ; contrat 0.80).
    */
   'campaign.create': ['projectManager', 'admin'],
-  /** E9 : nom, motif de noms de lots, référentiel de secours. */
-  'campaign.editSettings': ['admin'],
   /**
-   * E9 : seuils et règles désactivées. Le project manager seulement pour une campagne en
-   * préparation et hors des règles destinées au développeur : ces conditions sont
-   * vérifiées par le serveur, et l'écran les reflète.
-   *
-   * D1, à confirmer par le propriétaire : le droit « gestionnaire » du project manager,
-   * pris par délégation, modifie une décision de la passation. S'il est renversé, cette
-   * ligne redevient ['admin'].
+   * La configuration d'une campagne en préparation : son nom et son motif (contrat 0.79).
+   * Le référentiel de secours, chemin de fichier du serveur, ne se règle pas à l'écran.
+   */
+  'campaign.editSettings': ['projectManager', 'admin'],
+  /**
+   * La configuration : seuils et règles écartées. Le project manager hors des règles
+   * destinées au développeur (canSetRule, sur le `right` du détail) ; le serveur le vérifie
+   * aussi, et répond 403.
    */
   'campaign.editThresholds': ['projectManager', 'admin'],
   /** E9 : les règles destinées au développeur, en lecture seule pour le project manager. */

@@ -33,6 +33,7 @@ export const RULES = [
     description: "Repère une boîte qui sort du cadre de l'image.",
     recommendation: "Ramener la boîte dans le cadre de l'image.",
     requires: ['MEDIA_DIMENSIONS'],
+    params: [{ name: 'tolerance_px', default: 4 }],
     note_title: "Boîte hors de l'image",
     note_action: "Ramener la boîte dans le cadre de l'image.",
   },
@@ -81,6 +82,8 @@ export const RULES = [
     description: "Repère une incohérence de structure dans l'export du lot.",
     recommendation: "Signaler le lot à l'équipe QC-auto.",
     requires: [],
+    // Un seuil sur une règle du développeur : réglable par l'admin seul (contrat 0.79).
+    params: [{ name: 'frame_gap', default: 2 }],
     note_title: null,
     note_action: null,
   },

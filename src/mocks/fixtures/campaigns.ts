@@ -14,7 +14,13 @@
  * fictif dans son projet 101, est en préparation : elle ne s'applique à aucun lot et
  * n'entre pas dans GET /stats.
  */
-import type { CampaignDetail, CampaignSummary, ProjectSummary } from '@/api/types'
+import type {
+  CampaignChange,
+  CampaignDetail,
+  CampaignSummary,
+  LaunchedBy,
+  ProjectSummary,
+} from '@/api/types'
 import type { AccessType } from '@/auth/access'
 
 /** Une campagne telle que la base la porte : le droit de l'appelant se calcule à la lecture. */
@@ -154,8 +160,9 @@ export const CAMPAIGNS: CampaignRecord[] = [
     dataset_pattern: 'LOT\\_DEMO\\_B\\_%',
     created_at: '2026-11-20T09:30:00Z',
     referential_status: 'none',
-    disabled_rules: [],
-    thresholds: {},
+    // Réglée deux fois depuis sa création : voir CAMPAIGN_HISTORY.
+    disabled_rules: ['GEO_OUT_OF_BOUNDS'],
+    thresholds: { TRK_KEYFRAME_SPACING: { spacing: 6 } },
     platform: 'idah',
     platform_project_id: '101',
     state: 'preparation',
@@ -163,6 +170,47 @@ export const CAMPAIGNS: CampaignRecord[] = [
     created_by: { identity: 'idah-42', issuer: 'idah', name: null },
   },
 ]
+
+/**
+ * Une ligne d'historique telle que la base la garde (contrat 0.79) : l'auteur se rend à
+ * la lecture, `by_caller` pour tous, `changed_by` pour l'admin seulement.
+ */
+export type CampaignChangeRecord = Omit<CampaignChange, 'by_caller' | 'changed_by'> & {
+  author: LaunchedBy
+}
+
+/** Un autre project manager du projet 101, inventé : pour le nôtre, « un autre responsable ». */
+export const OTHER_MANAGER: LaunchedBy = { identity: 'idah-77', issuer: 'idah', name: null }
+
+/**
+ * L'historique des campagnes fictives, du plus ancien au plus récent : la « Campagne démo
+ * B » a été réglée par un autre responsable (une règle écartée), puis par le project
+ * manager fictif (un seuil, avec sa raison). Les campagnes d'avant n'ont aucune ligne.
+ */
+export const CAMPAIGN_HISTORY: Record<number, CampaignChangeRecord[]> = {
+  11: [
+    {
+      changed_at: '2026-11-20T09:35:00Z',
+      field: 'disabled_rule',
+      rule_code: 'GEO_OUT_OF_BOUNDS',
+      param: null,
+      old_value: false,
+      new_value: true,
+      reason: null,
+      author: OTHER_MANAGER,
+    },
+    {
+      changed_at: '2026-11-20T09:40:00Z',
+      field: 'threshold',
+      rule_code: 'TRK_KEYFRAME_SPACING',
+      param: 'spacing',
+      old_value: null,
+      new_value: 6,
+      reason: 'Demande du client',
+      author: { identity: 'idah-42', issuer: 'idah', name: null },
+    },
+  ],
+}
 
 /**
  * Ce que l'appelant voit d'une campagne (contrat 0.65) : l'admin, toutes ; le project
