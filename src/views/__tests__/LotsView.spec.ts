@@ -145,10 +145,14 @@ describe('E2 Lots', () => {
     expect(router.currentRoute.value.fullPath).toBe('/lots/LOT_DEMO_02')
   })
 
+  // Ligne G (précision 1 d'architect) : le repli ne vaut plus que pour l'admin. Le project
+  // manager reçoit « accès refusé » sur un 403, et aucun repli sur un 404 : ses tests sont
+  // dans RunsProjectManager.spec.ts. Ces deux-ci prouvaient le repli avec le jeton fictif du
+  // project manager ; ils le prouvent désormais avec celui de l'admin.
   it("se replie sur les derniers lots consultés quand GET /runs n'existe pas encore", async () => {
     sessionStorage.setItem(RECENT_LOTS_STORAGE_KEY, JSON.stringify(['LOT_DEMO_02', 'LOT_DEMO_01']))
     const { wrapper } = await openLots(
-      'projectManager',
+      'admin',
       '/lots',
       runsReply({ status: 404, body: { detail: 'Not Found' } }),
     )
@@ -161,7 +165,7 @@ describe('E2 Lots', () => {
   })
 
   it('se replie aussi quand GET /runs est encore fermé à ce profil, et invite à chercher', async () => {
-    const { wrapper } = await openLots('projectManager', '/lots', runsReply({ status: 403 }))
+    const { wrapper } = await openLots('admin', '/lots', runsReply({ status: 403 }))
     expect(wrapper.text()).toContain("Saisissez le nom d'un lot pour voir ses contrôles.")
   })
 
