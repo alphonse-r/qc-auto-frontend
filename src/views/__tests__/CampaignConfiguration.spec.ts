@@ -400,6 +400,29 @@ describe('Configurer une campagne : ce qui part', () => {
     expect(reglages(demandes).map(trie)).toEqual([{ disabled_rules: [GEO, TRK] }])
   })
 
+  // Validation de 096eb31 (qa) : un mutant qui ne remettait pas les seuils à la case
+  // cochée survivait, l'envoi les écartant de toute façon. Décochée, la règle rend les
+  // seuils lus, pas ceux qui avaient été tapés.
+  it('témoin : décocher « Écarter » rend les seuils lus, pas ceux tapés avant', async () => {
+    const { wrapper } = await ouvrir(CONFIGURER)
+    await seuil(wrapper, TRK, 'spacing').setValue('9')
+    await caseEcarter(wrapper, TRK).setValue(true)
+    await caseEcarter(wrapper, TRK).setValue(false)
+    expect(seuil(wrapper, TRK, 'spacing').element.value).toBe('6')
+  })
+
+  // Validation de 096eb31 (qa) : un mutant qui vérifiait aussi un nom inchangé survivait.
+  // Une campagne d'avant peut porter un nom hors des règles d'aujourd'hui : il ne doit pas
+  // bloquer le réglage d'un seuil.
+  it('témoin : un nom d’avant hors des règles ne bloque pas un autre réglage', async () => {
+    const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER }, PM, (detail) => {
+      detail.name = 'Campagne démo B '
+    })
+    await seuil(wrapper, TRK, 'spacing').setValue('8')
+    await enregistrer(wrapper)
+    expect(reglages(demandes)).toEqual([{ thresholds: { [TRK]: { spacing: 8 } } }])
+  })
+
   it('décocher la seule règle écartée part en liste vide', async () => {
     const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER })
     await caseEcarter(wrapper, GEO).setValue(false)
