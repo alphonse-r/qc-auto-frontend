@@ -83,7 +83,11 @@ describe('le faux serveur, régler une campagne en préparation', () => {
 
     it(`${who} : 403 pour une règle du développeur nommée, même sans rien changer`, async () => {
       const { client } = sharedApi(start)
-      const forbidden = { kind: 'forbidden', status: 403 }
+      // Le refus ordinaire, sans nommer la raison (code livré) : celui de toute route refusée.
+      const ordinary = await createTestApi('operator')
+        .api.listCampaigns(PAGE)
+        .catch((error: { detail: string | null }) => error.detail)
+      const forbidden = { kind: 'forbidden', status: 403, detail: ordinary }
       for (const json of [
         { disabled_rules: ['STR_EXPORT_INCOHERENT'] },
         { thresholds: { STR_EXPORT_INCOHERENT: { frame_gap: 3 } } },
@@ -119,9 +123,14 @@ describe('le faux serveur, régler une campagne en préparation', () => {
       dataset_pattern: 'LOT_%',
       platform_project_id: '101',
     })
-    await api.updateCampaign(created.id, {
-      disabled_rules: ['STR_EXPORT_INCOHERENT', 'GEO_OUT_OF_BOUNDS'],
-    })
+    // Rendues triées, comme le serveur les enregistre.
+    expect(
+      (
+        await api.updateCampaign(created.id, {
+          disabled_rules: ['STR_EXPORT_INCOHERENT', 'GEO_OUT_OF_BOUNDS'],
+        })
+      ).disabled_rules,
+    ).toEqual(['GEO_OUT_OF_BOUNDS', 'STR_EXPORT_INCOHERENT'])
     as('projectManager')
     // Sa liste ne porte que ce qu'il règle ; la règle du développeur reste écartée.
     expect((await api.updateCampaign(created.id, { disabled_rules: [] })).disabled_rules).toEqual([
@@ -202,6 +211,7 @@ describe('le faux serveur, les refus de PATCH /campaigns/{campaign_id}', () => {
       ["liste qui n'en est pas une", { disabled_rules: 'TRK_ABANDONED' }],
       ["seuil d'un code hors catalogue", { thresholds: { REGLE_INCONNUE: { x: 1 } } }],
       ['paramètre inconnu', { thresholds: { TRK_KEYFRAME_SPACING: { inconnu: 1 } } }],
+      ['code inconnu sans paramètre', { thresholds: { CODE_INCONNU: {} } }],
       ['seuil nul', { thresholds: { TRK_KEYFRAME_SPACING: { spacing: 0 } } }],
       ['seuil négatif', { thresholds: { TRK_KEYFRAME_SPACING: { spacing: -1 } } }],
       ['seuil trop grand', { thresholds: { TRK_KEYFRAME_SPACING: { spacing: 1_000_001 } } }],

@@ -382,7 +382,9 @@ function campaignUpdateOf(value: unknown): CampaignUpdateBody | FakeReply {
       isPlainObject(thresholds) &&
       Object.entries(thresholds).every(([code, params]) => {
         const names = (catalogue.get(code)?.params ?? []).map((param) => param.name)
+        // Le code se juge seul : un code inconnu sans paramètre est refusé aussi.
         return (
+          catalogue.has(code) &&
           isPlainObject(params) &&
           Object.entries(params).every(([param, v]) => names.includes(param) && isThresholdValue(v))
         )
@@ -446,7 +448,8 @@ function applyUpdate(
         : record.disabled_rules.filter(
             (code) => isDeveloperRule(code) || !RULES.some((rule) => rule.code === code),
           )
-    disabled = [...kept, ...body.disabled_rules.filter((code) => !kept.includes(code))]
+    // Le serveur les enregistre triées.
+    disabled = [...new Set([...kept, ...body.disabled_rules])].sort()
     for (const code of new Set([...record.disabled_rules, ...disabled])) {
       const before = record.disabled_rules.includes(code)
       const after = disabled.includes(code)
@@ -1039,9 +1042,8 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       }
       if (record.state !== 'preparation') return detail(409, 'Campagne déjà démarrée')
       const named = [...(body.disabled_rules ?? []), ...Object.keys(body.thresholds ?? {})]
-      if (access !== 'admin' && named.some(isDeveloperRule)) {
-        return detail(403, "Cette règle est réglée par l'équipe QC-auto")
-      }
+      // Le refus ordinaire, sans en nommer la raison, comme le serveur : aucun écran ne le lit.
+      if (access !== 'admin' && named.some(isDeveloperRule)) return FORBIDDEN
       const { next, changes } = applyUpdate(record, body, access)
       const taken = campaigns.some(
         (c) =>
