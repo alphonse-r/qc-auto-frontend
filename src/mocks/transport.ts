@@ -13,6 +13,7 @@ import { CAMPAIGN_EXPORT_TABLES, GLOBAL_EXPORT_TABLES } from '@/api/endpoints'
 import type { Run, RunResult, Violation } from '@/api/types'
 import type { AccessType } from '@/auth/access'
 import {
+  CAMPAIGN_HISTORY,
   CAMPAIGNS,
   campaignFor,
   campaignSummary,
@@ -22,6 +23,7 @@ import {
   PM_PROJECTS,
   PROJECT_ID_PATTERN,
   projectsFor,
+  type CampaignChangeRecord,
   type CampaignRecord,
 } from '@/mocks/fixtures/campaigns'
 import {
@@ -84,6 +86,8 @@ export interface FakeRequest {
    * que chaque instance, et chaque test, reparte des mêmes campagnes.
    */
   campaigns: CampaignRecord[]
+  /** L'historique des campagnes de cette instance, du plus ancien au plus récent (0.79). */
+  history: Map<number, CampaignChangeRecord[]>
   /**
    * Une session d'IDAH dont IDAH est en panne : seules les routes qui vérifient leurs
    * paramètres avant d'interroger IDAH (les statistiques d'une campagne) le reçoivent.
@@ -147,6 +151,8 @@ export function idahAccountToken(email: string): string | undefined {
  */
 const IDAH_ASKING_ROUTES = [
   'POST /campaigns',
+  'PATCH /campaigns/:campaignId',
+  'GET /campaigns/:campaignId/history',
   'GET /runs',
   'GET /runs/:runId',
   'GET /runs/:runId/entries',
@@ -313,6 +319,178 @@ function campaignCreateOf(
     return validationError('platform_project_id', 'body')
   }
   return { name: name.normalize('NFC'), dataset_pattern: pattern, platform_project_id: project }
+}
+
+/** Le corps de PATCH /campaigns/{campaign_id}, vérifié (contrat 0.79). */
+interface CampaignUpdateBody {
+  name?: string
+  dataset_pattern?: string
+  disabled_rules?: string[]
+  thresholds?: Record<string, Record<string, number | null>>
+  reason: string | null
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Un seuil : un nombre fini, strictement positif, d'un million au plus ; ou null. */
+function isThresholdValue(value: unknown): value is number | null {
+  return (
+    value === null ||
+    (typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1_000_000)
+  )
+}
+
+/**
+ * Le corps de PATCH, vérifié comme le serveur, sans rien recopier : au moins un des
+ * quatre premiers champs, aucun autre que la raison ; le nom et le motif comme à la
+ * création ; des codes et des paramètres du catalogue, pour tous (un code inconnu est un
+ * corps refusé, admin compris) ; une raison d'une ligne, vide enregistrée null.
+ */
+function campaignUpdateOf(value: unknown): CampaignUpdateBody | FakeReply {
+  if (!isPlainObject(value)) return validationError('body', 'body')
+  const allowed = ['name', 'dataset_pattern', 'disabled_rules', 'thresholds', 'reason']
+  const keys = Object.keys(value)
+  if (keys.some((key) => !allowed.includes(key)) || keys.every((key) => key === 'reason')) {
+    return validationError('body', 'body')
+  }
+  const { name, dataset_pattern: pattern, disabled_rules: rules, thresholds, reason } = value
+  const body: CampaignUpdateBody = { reason: null }
+  if (name !== undefined) {
+    if (!boundedText(name, 120) || name.trim() !== name) return validationError('name', 'body')
+    body.name = name.normalize('NFC')
+  }
+  if (pattern !== undefined) {
+    if (!boundedText(pattern, 256) || !wellFormedPattern(pattern)) {
+      return validationError('dataset_pattern', 'body')
+    }
+    body.dataset_pattern = pattern
+  }
+  const catalogue = new Map(RULES.map((rule) => [rule.code, rule]))
+  if (rules !== undefined) {
+    const valid =
+      Array.isArray(rules) &&
+      rules.length <= 64 &&
+      new Set(rules).size === rules.length &&
+      rules.every((code) => typeof code === 'string' && catalogue.has(code))
+    if (!valid) return validationError('disabled_rules', 'body')
+    body.disabled_rules = rules as string[]
+  }
+  if (thresholds !== undefined) {
+    const valid =
+      isPlainObject(thresholds) &&
+      Object.entries(thresholds).every(([code, params]) => {
+        const names = (catalogue.get(code)?.params ?? []).map((param) => param.name)
+        return (
+          isPlainObject(params) &&
+          Object.entries(params).every(([param, v]) => names.includes(param) && isThresholdValue(v))
+        )
+      })
+    if (!valid) return validationError('thresholds', 'body')
+    body.thresholds = thresholds as Record<string, Record<string, number | null>>
+  }
+  if (reason !== undefined) {
+    const valid =
+      typeof reason === 'string' && [...reason].length <= 500 && !REFUSED_CHARACTERS.test(reason)
+    if (!valid) return validationError('reason', 'body')
+    body.reason = reason === '' ? null : reason
+  }
+  return body
+}
+
+/** Une règle destinée au développeur : le project manager ne la règle jamais (D1). */
+function isDeveloperRule(code: string): boolean {
+  return RULES.some((rule) => rule.code === code && rule.recipient === 'Développeur')
+}
+
+/** Qui appelle, pour l'historique : l'admin par son compte, le project manager par IDAH. */
+function callerOf(access: AccessType | null) {
+  return access === 'admin' ? CREATED_BY.admin : CREATED_BY.projectManager
+}
+
+/**
+ * Régler une campagne en préparation : la nouvelle campagne et les lignes d'historique,
+ * une par paramètre changé. `disabled_rules` remplace ce que l'appelant peut régler : pour
+ * le project manager, ses règles cachées et les codes sortis du catalogue déjà écartés le
+ * restent ; pour l'admin, la liste entière. `thresholds` fusionne.
+ */
+function applyUpdate(
+  record: CampaignRecord,
+  body: CampaignUpdateBody,
+  access: AccessType | null,
+): {
+  next: CampaignRecord
+  changes: Omit<CampaignChangeRecord, 'changed_at' | 'reason' | 'author'>[]
+} {
+  const changes: Omit<CampaignChangeRecord, 'changed_at' | 'reason' | 'author'>[] = []
+  for (const field of ['name', 'dataset_pattern'] as const) {
+    const next = body[field]
+    if (next !== undefined && next !== record[field]) {
+      changes.push({
+        field,
+        rule_code: null,
+        param: null,
+        old_value: record[field],
+        new_value: next,
+      })
+    }
+  }
+  const name = body.name ?? record.name
+  const pattern = body.dataset_pattern ?? record.dataset_pattern
+  let disabled = record.disabled_rules
+  if (body.disabled_rules) {
+    const kept =
+      access === 'admin'
+        ? []
+        : record.disabled_rules.filter(
+            (code) => isDeveloperRule(code) || !RULES.some((rule) => rule.code === code),
+          )
+    disabled = [...kept, ...body.disabled_rules.filter((code) => !kept.includes(code))]
+    for (const code of new Set([...record.disabled_rules, ...disabled])) {
+      const before = record.disabled_rules.includes(code)
+      const after = disabled.includes(code)
+      if (before !== after) {
+        changes.push({
+          field: 'disabled_rule',
+          rule_code: code,
+          param: null,
+          old_value: before,
+          new_value: after,
+        })
+      }
+    }
+  }
+  const thresholds = isPlainObject(record.thresholds)
+    ? Object.fromEntries(
+        Object.entries(record.thresholds).map(([code, params]) => [
+          code,
+          isPlainObject(params) ? { ...params } : params,
+        ]),
+      )
+    : {}
+  for (const [code, params] of Object.entries(body.thresholds ?? {})) {
+    for (const [param, value] of Object.entries(params)) {
+      const own = isPlainObject(thresholds[code]) ? thresholds[code] : {}
+      const old = (own[param] as number | undefined) ?? null
+      if (old === value) continue
+      changes.push({ field: 'threshold', rule_code: code, param, old_value: old, new_value: value })
+      if (value === null) {
+        delete own[param]
+      } else {
+        own[param] = value
+      }
+      if (Object.keys(own).length === 0) {
+        delete thresholds[code]
+      } else {
+        thresholds[code] = own
+      }
+    }
+  }
+  return {
+    next: { ...record, name, dataset_pattern: pattern, disabled_rules: disabled, thresholds },
+    changes,
+  }
 }
 
 /**
@@ -841,6 +1019,93 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   ],
 
   [
+    'PATCH',
+    '/campaigns/:campaignId',
+    // Contrat 0.79 (ligne I, deuxième branche) : régler une campagne en préparation. 422
+    // pour le corps, puis IDAH (502) et le profil (403), puis 404 comme à la lecture, 409
+    // si elle a démarré, 403 si le project manager nomme une règle du développeur, 409 si
+    // le nom est pris dans le projet. Une demande qui ne change rien n'écrit rien.
+    (request) => {
+      const { params, access, campaigns } = request
+      if (!/^-?\d+$/.test(params.campaignId!)) return validationError('campaign_id')
+      const body = campaignUpdateOf(request.json)
+      if (isReply(body)) return body
+      const refused = statsGate(request)
+      if (refused) return refused
+      const index = campaigns.findIndex((c) => c.id === Number(params.campaignId))
+      const record = campaigns[index]
+      if (!record || !campaignFor(access, record)) {
+        return detail(404, `Campagne ${params.campaignId} inconnue`)
+      }
+      if (record.state !== 'preparation') return detail(409, 'Campagne déjà démarrée')
+      const named = [...(body.disabled_rules ?? []), ...Object.keys(body.thresholds ?? {})]
+      if (access !== 'admin' && named.some(isDeveloperRule)) {
+        return detail(403, "Cette règle est réglée par l'équipe QC-auto")
+      }
+      const { next, changes } = applyUpdate(record, body, access)
+      const taken = campaigns.some(
+        (c) =>
+          c.id !== record.id &&
+          c.platform_project_id === record.platform_project_id &&
+          c.name === next.name,
+      )
+      if (next.name !== record.name && taken) {
+        return detail(409, 'Une campagne de ce nom existe déjà dans ce projet')
+      }
+      if (changes.length > 0) {
+        campaigns[index] = next
+        const changedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+        const lines = request.history.get(record.id) ?? []
+        request.history.set(record.id, [
+          ...lines,
+          ...changes.map((change) => ({
+            ...change,
+            changed_at: changedAt,
+            reason: body.reason,
+            author: callerOf(access),
+          })),
+        ])
+      }
+      return json(200, campaignFor(access, campaigns[index]!))
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/campaigns/:campaignId/history',
+    // Contrat 0.79 : une ligne par changement, du plus récent au plus ancien, paginée ;
+    // mêmes accès et refus que le détail. « Vous » ou « un autre responsable » ; l'auteur,
+    // pour l'admin seulement.
+    (request) => {
+      const { params, query, access } = request
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      if (!/^-?\d+$/.test(params.campaignId!)) return validationError('campaign_id')
+      const refused = statsGate(request)
+      if (refused) return refused
+      const record = request.campaigns.find((c) => c.id === Number(params.campaignId))
+      if (!record || !campaignFor(access, record)) {
+        return detail(404, `Campagne ${params.campaignId} inconnue`)
+      }
+      const caller = callerOf(access)
+      const changes = [...(request.history.get(record.id) ?? [])]
+        .reverse()
+        .map(({ author, ...change }) => ({
+          ...change,
+          by_caller: author.identity === caller.identity && author.issuer === caller.issuer,
+          changed_by: access === 'admin' ? author : null,
+        }))
+      return json(200, {
+        total: changes.length,
+        ...page,
+        changes: changes.slice(page.offset, page.offset + page.limit),
+      })
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
     'GET',
     '/campaigns/:campaignId',
     (request) => {
@@ -1190,8 +1455,13 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
     /\/+$/,
     '',
   )
-  // Les campagnes de cette instance : les données fictives, puis celles qu'elle crée.
+  // Les campagnes de cette instance : les données fictives, puis celles qu'elle crée ou
+  // règle. Une campagne réglée est remplacée, jamais modifiée : les données du module ne
+  // changent pas.
   const campaigns: CampaignRecord[] = [...CAMPAIGNS]
+  const history = new Map(
+    Object.entries(CAMPAIGN_HISTORY).map(([id, changes]) => [Number(id), [...changes]]),
+  )
   return async (url, init) => {
     await wait(options.delayMs ?? 0, init.signal)
     const parsed = new URL(url, 'http://api.invalid')
@@ -1213,6 +1483,7 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
       json: typeof body === 'string' ? JSON.parse(body) : null,
       form: body instanceof FormData ? body : null,
       campaigns,
+      history,
     }
 
     const override = options.overrides?.[`${method} ${path}`]

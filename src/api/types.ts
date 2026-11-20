@@ -370,6 +370,40 @@ export interface CampaignCreate {
   platform_project_id: string | null
 }
 
+/**
+ * PATCH /campaigns/{campaign_id} (contrat 0.79) : au moins un des quatre premiers champs.
+ * `disabled_rules` est la liste entière des règles écartées que l'appelant peut régler ;
+ * `thresholds` fusionne, un `null` rend le paramètre à sa valeur par défaut.
+ */
+export interface CampaignUpdate {
+  name?: string
+  dataset_pattern?: string
+  disabled_rules?: string[]
+  thresholds?: Record<string, Record<string, number | null>>
+  reason?: string
+}
+
+/** Une ligne de l'historique d'une campagne (contrat 0.79). */
+export interface CampaignChange {
+  changed_at: IsoDate
+  field: OpenString<'name' | 'dataset_pattern' | 'disabled_rule' | 'threshold'>
+  rule_code: string | null
+  param: string | null
+  /** Un texte (nom, motif), un booléen (règle écartée), un nombre ou null (seuil). */
+  old_value: unknown
+  new_value: unknown
+  reason: string | null
+  /** Vrai si l'appelant a fait le changement : « Vous », sinon « un autre responsable ». */
+  by_caller: boolean
+  /** Qui a fait le changement, pour l'admin de QC-auto seulement ; null sinon. */
+  changed_by: LaunchedBy | null
+}
+
+/** GET /campaigns/{campaign_id}/history, paginée, du plus récent au plus ancien. */
+export interface CampaignHistory extends Page {
+  changes: CampaignChange[]
+}
+
 /** GET /campaigns, paginée. */
 export interface CampaignList extends Page {
   campaigns: CampaignSummary[]
