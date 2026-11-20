@@ -352,6 +352,22 @@ describe('Créer une campagne : l’envoi et les refus', () => {
     expect(demandes.filter((d) => d.route === PROJETS).length).toBe(lectures + 1)
   })
 
+  it('un 404 à l’admin : l’identifiant tapé reste, même absent des suggestions relues', async () => {
+    // Validation de 4afd9e5 (qa) : seul le choix du project manager revient à vide ; un
+    // mutant qui vidait aussi l'identifiant tapé par l'admin survivait.
+    const { wrapper } = await ouvrir(
+      NOUVELLE,
+      { [CREER]: { status: 404, body: { detail: 'Projet inconnu' } } },
+      'admin',
+    )
+    await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
+    await champ(wrapper, 'Projet').setValue('projet-inconnu-9')
+    await envoyer(wrapper)
+    expect(texte(wrapper)).toContain(MESSAGE_404)
+    expect(champ(wrapper, 'Projet').element.value).toBe('projet-inconnu-9')
+    expect(document.activeElement).toBe(champ(wrapper, 'Projet').element)
+  })
+
   it('un 409 : sous « Nom », qui disparaît quand le nom change', async () => {
     const { wrapper } = await ouvrir(`${NOUVELLE}?projet=101`)
     await remplir(wrapper, 'Campagne démo B', 'LOT_Q_%')
