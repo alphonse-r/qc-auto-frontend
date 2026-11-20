@@ -589,6 +589,24 @@ describe('Configurer une campagne : les refus', () => {
     expect(wrapper.find('main [role="alert"]').exists()).toBe(true)
   })
 
+  // Validation de c3c2221 (qa) : le test précédent n'envoie qu'un seuil. Un mutant qui
+  // concluait au nom pris quand la demande portait un nom, malgré la relecture en échec,
+  // survivait.
+  it('témoin : un nom envoyé, un 409, une relecture en échec : pas le nom pris', async () => {
+    let lectures = 0
+    const { wrapper } = await ouvrir(CONFIGURER, {
+      [REGLER]: { status: 409, body: { detail: 'Conflit fictif' } },
+      [DETAIL]: async () =>
+        lectures++ === 0 ? detailDuFaux() : { status: 503, body: { detail: 'Indisponible' } },
+    })
+    await champ(wrapper, 'Nom').setValue('Campagne démo C')
+    await enregistrer(wrapper)
+    expect(lectures, 'la campagne est relue').toBe(2)
+    expect(texte(wrapper)).not.toContain(MESSAGE_409)
+    expect(champ(wrapper, 'Nom').attributes('aria-invalid')).not.toBe('true')
+    expect(wrapper.find('main [role="alert"]').exists()).toBe(true)
+  })
+
   it('un 409, nom pris : sous « Nom », avec le focus', async () => {
     const { wrapper } = await ouvrir(CONFIGURER)
     await champ(wrapper, 'Nom').setValue('Campagne démo')
