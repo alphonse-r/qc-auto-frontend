@@ -189,6 +189,7 @@ describe('le faux serveur, les refus de POST /campaigns', () => {
     const { client } = sharedApi('admin')
     const refused: [string, unknown][] = [
       ['corps vide', {}],
+      ["corps qui n'est pas un objet", 'Campagne X'],
       ['nom absent', { dataset_pattern: 'LOT_%', platform_project_id: '101' }],
       ['projet absent', { name: 'Campagne X', dataset_pattern: 'LOT_%' }],
       ['champ en trop', { ...BODY, state: 'started' }],
@@ -199,12 +200,12 @@ describe('le faux serveur, les refus de POST /campaigns', () => {
       ['tabulation', { ...BODY, name: `Campagne${String.fromCodePoint(9)}X` }],
       ['saut de ligne', { ...BODY, name: `Campagne${String.fromCodePoint(10)}X` }],
       ['largeur nulle', { ...BODY, name: `Campagne${String.fromCodePoint(0x200b)}X` }],
-      ['sens d’écriture', { ...BODY, name: `Campagne${String.fromCodePoint(0x202e)}X` }],
+      ["sens d'écriture", { ...BODY, name: `Campagne${String.fromCodePoint(0x202e)}X` }],
       ['séparateur de ligne', { ...BODY, name: `Campagne${String.fromCodePoint(0x2028)}X` }],
       ['octet nul', { ...BODY, name: `Campagne${String.fromCodePoint(0)}X` }],
       ['demi-paire', { ...BODY, name: `Campagne${String.fromCharCode(0xd800)}X` }],
       ['121 caractères', { ...BODY, name: 'x'.repeat(121) }],
-      ['nom qui n’est pas un texte', { ...BODY, name: 7 }],
+      ["nom qui n'est pas un texte", { ...BODY, name: 7 }],
       ['motif vide', { ...BODY, dataset_pattern: '' }],
       ['motif de 257 caractères', { ...BODY, dataset_pattern: '%'.repeat(257) }],
       ['motif invisible', { ...BODY, dataset_pattern: `LOT${String.fromCodePoint(0x200b)}%` }],
@@ -212,7 +213,7 @@ describe('le faux serveur, les refus de POST /campaigns', () => {
       ['trois barres en fin', { ...BODY, dataset_pattern: 'LOT\\\\\\' }],
       ['barre en fin', { ...BODY, dataset_pattern: 'LOT\\' }],
       ['barre puis lettre', { ...BODY, dataset_pattern: 'LOT\\A%' }],
-      ['projet qui n’est pas un texte', { ...BODY, platform_project_id: 101 }],
+      ["projet qui n'est pas un texte", { ...BODY, platform_project_id: 101 }],
     ]
     for (const [label, json] of refused) {
       await expect(post(client, json), label).rejects.toMatchObject({

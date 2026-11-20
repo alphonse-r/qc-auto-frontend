@@ -5,7 +5,9 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useApi } from '@/api'
 import { useSessionStore } from '@/auth/session'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
+import CampaignState from '@/components/campaigns/CampaignState.vue'
 import DateTime from '@/components/common/DateTime.vue'
+import LaunchedBy from '@/components/common/LaunchedBy.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
@@ -95,12 +97,23 @@ const thresholds = computed(() =>
 
   <template v-else-if="campaign.data.value">
     <ul class="context">
+      <li>
+        <CampaignState
+          :state="campaign.data.value.state"
+          :started-at="campaign.data.value.started_at"
+          variant="sentence"
+        />
+      </li>
       <li v-if="campaign.data.value.dataset_pattern !== null">
         Lots dont le nom correspond au motif
         <code class="pattern">{{ campaign.data.value.dataset_pattern }}</code>
       </li>
       <li v-else>Aucun motif : la campagne n'est jamais déduite d'un nom de lot</li>
       <li>créée le <DateTime :value="campaign.data.value.created_at" /></li>
+      <!-- Le serveur ne rend l'auteur qu'à l'admin, et rien pour une campagne d'avant. -->
+      <li v-if="campaign.data.value.created_by">
+        Créée par <LaunchedBy :value="campaign.data.value.created_by" />
+      </li>
       <li class="api-text">
         Projet lié :
         {{

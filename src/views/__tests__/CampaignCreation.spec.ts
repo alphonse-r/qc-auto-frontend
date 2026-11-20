@@ -126,7 +126,7 @@ async function envoyer(wrapper: VueWrapper) {
 // --------------------------------------------------------------------------
 
 describe('Créer une campagne : qui, et par où', () => {
-  it.fails('le droit de créer : project manager et admin, jamais l’opérateur', () => {
+  it('le droit de créer : project manager et admin, jamais l’opérateur', () => {
     expect(can('projectManager', 'campaign.create')).toBe(true)
     expect(can('admin', 'campaign.create')).toBe(true)
     expect(can('operator', 'campaign.create')).toBe(false)
@@ -137,7 +137,7 @@ describe('Créer une campagne : qui, et par où', () => {
   })
 
   for (const acces of ['projectManager', 'admin'] as const) {
-    it.fails(`${acces} : « Nouvelle campagne » sur la liste mène au formulaire`, async () => {
+    it(`${acces} : « Nouvelle campagne » sur la liste mène au formulaire`, async () => {
       const { wrapper, router } = await ouvrir('/campagnes', {}, acces)
       const lien = wrapper.findAll('main a').find((a) => a.text() === 'Nouvelle campagne')
       expect(lien?.attributes('href')).toBe(NOUVELLE)
@@ -149,7 +149,7 @@ describe('Créer une campagne : qui, et par où', () => {
     })
   }
 
-  it.fails('l’écran d’un projet mène au formulaire avec ce projet', async () => {
+  it('l’écran d’un projet mène au formulaire avec ce projet', async () => {
     const { wrapper } = await ouvrir('/projets/101')
     const lien = wrapper
       .findAll('main a')
@@ -169,7 +169,7 @@ describe('Créer une campagne : qui, et par où', () => {
 // --------------------------------------------------------------------------
 
 describe('Créer une campagne : les champs', () => {
-  it.fails('le project manager choisit parmi ses projets, sans « Sans projet »', async () => {
+  it('le project manager choisit parmi ses projets, sans « Sans projet »', async () => {
     const { wrapper } = await ouvrir(NOUVELLE)
     const projet = champ(wrapper, 'Projet')
     expect(projet.element.tagName).toBe('SELECT')
@@ -187,27 +187,21 @@ describe('Créer une campagne : les champs', () => {
     ['?projet=a%20b', ''],
     ['?projet=', ''],
   ] as const) {
-    it.fails(
-      `${requete} : le projet choisi d’avance est « ${attendu} », sans message`,
-      async () => {
-        const { wrapper } = await ouvrir(`${NOUVELLE}${requete}`)
-        expect(champ(wrapper, 'Projet').element.value).toBe(attendu)
-        expect(texte(wrapper)).not.toContain(MESSAGE_404)
-      },
-    )
+    it(`${requete} : le projet choisi d’avance est « ${attendu} », sans message`, async () => {
+      const { wrapper } = await ouvrir(`${NOUVELLE}${requete}`)
+      expect(champ(wrapper, 'Projet').element.value).toBe(attendu)
+      expect(texte(wrapper)).not.toContain(MESSAGE_404)
+    })
   }
 
-  it.fails(
-    'l’admin tape un identifiant ou coche « Sans projet », averti que le lien ne change plus',
-    async () => {
-      const { wrapper } = await ouvrir(NOUVELLE, {}, 'admin')
-      expect(champ(wrapper, 'Projet').element.tagName).toBe('INPUT')
-      expect(champ(wrapper, 'Sans projet').attributes('type')).toBe('checkbox')
-      expect(texte(wrapper)).toContain(AIDE_PROJET)
-    },
-  )
+  it('l’admin tape un identifiant ou coche « Sans projet », averti que le lien ne change plus', async () => {
+    const { wrapper } = await ouvrir(NOUVELLE, {}, 'admin')
+    expect(champ(wrapper, 'Projet').element.tagName).toBe('INPUT')
+    expect(champ(wrapper, 'Sans projet').attributes('type')).toBe('checkbox')
+    expect(texte(wrapper)).toContain(AIDE_PROJET)
+  })
 
-  it.fails('l’admin qui tape un projet inconnu est prévenu, sans être bloqué', async () => {
+  it('l’admin qui tape un projet inconnu est prévenu, sans être bloqué', async () => {
     const { wrapper, demandes } = await ouvrir(NOUVELLE, { [CREER]: NOTER }, 'admin')
     await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
     await champ(wrapper, 'Projet').setValue('projet-inconnu-9')
@@ -219,22 +213,19 @@ describe('Créer une campagne : les champs', () => {
     ])
   })
 
-  it.fails(
-    'l’admin sans projet ni case cochée doit choisir ; « Sans projet » envoie null',
-    async () => {
-      const { wrapper, demandes } = await ouvrir(NOUVELLE, { [CREER]: NOTER }, 'admin')
-      await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
-      await envoyer(wrapper)
-      expect(creations(demandes)).toEqual([])
-      await champ(wrapper, 'Sans projet').setValue(true)
-      await envoyer(wrapper)
-      expect(creations(demandes).map((d) => d.json)).toEqual([
-        { name: 'Campagne Q', dataset_pattern: 'LOT_Q_%', platform_project_id: null },
-      ])
-    },
-  )
+  it('l’admin sans projet ni case cochée doit choisir ; « Sans projet » envoie null', async () => {
+    const { wrapper, demandes } = await ouvrir(NOUVELLE, { [CREER]: NOTER }, 'admin')
+    await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
+    await envoyer(wrapper)
+    expect(creations(demandes)).toEqual([])
+    await champ(wrapper, 'Sans projet').setValue(true)
+    await envoyer(wrapper)
+    expect(creations(demandes).map((d) => d.json)).toEqual([
+      { name: 'Campagne Q', dataset_pattern: 'LOT_Q_%', platform_project_id: null },
+    ])
+  })
 
-  it.fails('le project manager envoie toujours son projet, jamais null', async () => {
+  it('le project manager envoie toujours son projet, jamais null', async () => {
     const { wrapper, demandes } = await ouvrir(`${NOUVELLE}?projet=101`, { [CREER]: NOTER })
     await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
     await envoyer(wrapper)
@@ -260,7 +251,7 @@ describe('Créer une campagne : avant l’envoi', () => {
     ['Campagne Q', `LOT${BS}${BS}${BS}`, 'trois barres en fin'],
     ['Campagne Q', `a${BS}b`, 'une barre devant une lettre'],
   ] as const) {
-    it.fails(`${cas} : refusé avant l’envoi, rien ne part`, async () => {
+    it(`${cas} : refusé avant l’envoi, rien ne part`, async () => {
       const { wrapper, demandes } = await ouvrir(`${NOUVELLE}?projet=101`, { [CREER]: NOTER })
       await remplir(wrapper, nom, motif)
       await envoyer(wrapper)
@@ -277,7 +268,7 @@ describe('Créer une campagne : avant l’envoi', () => {
     ['Campagne Q', `${BS}${BS}%`, 'deux barres puis pourcent'],
     ['Campagne Q', `${BS}${BS}${BS}%`, 'trois barres puis pourcent'],
   ] as const) {
-    it.fails(`${cas} : admis, la demande part telle quelle`, async () => {
+    it(`${cas} : admis, la demande part telle quelle`, async () => {
       const { wrapper, demandes } = await ouvrir(`${NOUVELLE}?projet=101`, { [CREER]: NOTER })
       await remplir(wrapper, nom, motif)
       await envoyer(wrapper)
@@ -287,7 +278,7 @@ describe('Créer une campagne : avant l’envoi', () => {
     })
   }
 
-  it.fails('l’admin : un identifiant hors de la forme est refusé avant l’envoi', async () => {
+  it('l’admin : un identifiant hors de la forme est refusé avant l’envoi', async () => {
     const { wrapper, demandes } = await ouvrir(NOUVELLE, { [CREER]: NOTER }, 'admin')
     await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
     await champ(wrapper, 'Projet').setValue('a b')
@@ -310,7 +301,7 @@ describe('Créer une campagne : l’envoi et les refus', () => {
     expect(texte(wrapper)).toContain(EN_PREPARATION)
   })
 
-  it.fails('le bouton est occupé pendant l’envoi, un second clic ne renvoie rien', async () => {
+  it('le bouton est occupé pendant l’envoi, un second clic ne renvoie rien', async () => {
     const reponse = tenue()
     const { wrapper, demandes } = await ouvrir(`${NOUVELLE}?projet=101`, {
       [CREER]: reponse.handler,
@@ -327,24 +318,21 @@ describe('Créer une campagne : l’envoi et les refus', () => {
     await flushPromises()
   })
 
-  it.fails(
-    'un 422 : la phrase générale, sans rien du serveur, ce qui a été tapé gardé',
-    async () => {
-      const { wrapper } = await ouvrir(`${NOUVELLE}?projet=101`, {
-        [CREER]: {
-          status: 422,
-          body: { detail: [{ type: 'x', loc: ['body'], msg: 'Secret-QA' }] },
-        },
-      })
-      await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
-      await envoyer(wrapper)
-      expect(texte(wrapper)).toContain(MESSAGE_422)
-      expect(texte(wrapper)).not.toContain('Secret-QA')
-      expect(champ(wrapper, 'Nom').element.value).toBe('Campagne Q')
-    },
-  )
+  it('un 422 : la phrase générale, sans rien du serveur, ce qui a été tapé gardé', async () => {
+    const { wrapper } = await ouvrir(`${NOUVELLE}?projet=101`, {
+      [CREER]: {
+        status: 422,
+        body: { detail: [{ type: 'x', loc: ['body'], msg: 'Secret-QA' }] },
+      },
+    })
+    await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
+    await envoyer(wrapper)
+    expect(texte(wrapper)).toContain(MESSAGE_422)
+    expect(texte(wrapper)).not.toContain('Secret-QA')
+    expect(champ(wrapper, 'Nom').element.value).toBe('Campagne Q')
+  })
 
-  it.fails('un 404 : sous « Projet », et la liste des projets est relue', async () => {
+  it('un 404 : sous « Projet », et la liste des projets est relue', async () => {
     const { wrapper, demandes } = await ouvrir(`${NOUVELLE}?projet=101`, {
       [CREER]: { status: 404, body: { detail: 'Projet inconnu' } },
     })
@@ -355,7 +343,7 @@ describe('Créer une campagne : l’envoi et les refus', () => {
     expect(demandes.filter((d) => d.route === PROJETS).length).toBe(lectures + 1)
   })
 
-  it.fails('un 409 : sous « Nom », qui disparaît quand le nom change', async () => {
+  it('un 409 : sous « Nom », qui disparaît quand le nom change', async () => {
     const { wrapper } = await ouvrir(`${NOUVELLE}?projet=101`)
     await remplir(wrapper, 'Campagne démo B', 'LOT_Q_%')
     await envoyer(wrapper)
@@ -366,7 +354,7 @@ describe('Créer une campagne : l’envoi et les refus', () => {
     expect(texte(wrapper)).not.toContain(MESSAGE_409)
   })
 
-  it.fails('un 403 : « accès refusé » à la place du formulaire', async () => {
+  it('un 403 : « accès refusé » à la place du formulaire', async () => {
     const { wrapper } = await ouvrir(`${NOUVELLE}?projet=101`, { [CREER]: FORBIDDEN_REPLY })
     await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
     await envoyer(wrapper)
@@ -379,7 +367,7 @@ describe('Créer une campagne : l’envoi et les refus', () => {
   })
 
   for (const statut of [429, 502, 503]) {
-    it.fails(`un ${statut} : l’état d’erreur en tête, sans nouvel envoi automatique`, async () => {
+    it(`un ${statut} : l’état d’erreur en tête, sans nouvel envoi automatique`, async () => {
       const { wrapper, demandes } = await ouvrir(`${NOUVELLE}?projet=101`, {
         [CREER]: { status: statut, body: { detail: 'Indisponible' } },
       })
@@ -391,7 +379,7 @@ describe('Créer une campagne : l’envoi et les refus', () => {
     })
   }
 
-  it.fails('une réponse perdue : la campagne a peut-être été créée, voir la liste', async () => {
+  it('une réponse perdue : la campagne a peut-être été créée, voir la liste', async () => {
     const { wrapper } = await ouvrir(`${NOUVELLE}?projet=101`, {
       [CREER]: () => {
         throw new TypeError('Failed to fetch')
@@ -403,7 +391,7 @@ describe('Créer une campagne : l’envoi et les refus', () => {
     expect(wrapper.findAll('main a').map((a) => a.attributes('href'))).toContain('/campagnes')
   })
 
-  it.fails('chaque envoi efface le refus précédent ; un 409 corrigé mène au détail', async () => {
+  it('chaque envoi efface le refus précédent ; un 409 corrigé mène au détail', async () => {
     let appels = 0
     const { wrapper, router } = await ouvrir(`${NOUVELLE}?projet=101`, {
       [CREER]: () => {
@@ -428,7 +416,7 @@ describe('Créer une campagne : l’envoi et les refus', () => {
 // --------------------------------------------------------------------------
 
 describe('Créer une campagne : la liste des projets du project manager', () => {
-  it.fails('aucun projet : une phrase au lieu du formulaire', async () => {
+  it('aucun projet : une phrase au lieu du formulaire', async () => {
     const { wrapper } = await ouvrir(NOUVELLE, {
       [PROJETS]: { status: 200, body: { total: 0, limit: 1000, offset: 0, projects: [] } },
     })
@@ -436,26 +424,23 @@ describe('Créer une campagne : la liste des projets du project manager', () => 
     expect(wrapper.find('main form').exists()).toBe(false)
   })
 
-  it.fails('la liste refusée (403) : « accès refusé »', async () => {
+  it('la liste refusée (403) : « accès refusé »', async () => {
     const { wrapper } = await ouvrir(NOUVELLE, { [PROJETS]: FORBIDDEN_REPLY })
     expect(wrapper.find('main form').exists()).toBe(false)
     expect(texte(wrapper)).toContain('Cette page ne vous est pas ouverte.')
   })
 
-  it.fails(
-    'la liste en panne : l’état d’erreur avec « Réessayer » à la place du formulaire',
-    async () => {
-      const { wrapper } = await ouvrir(NOUVELLE, {
-        [PROJETS]: { status: 502, body: { detail: 'IDAH ne répond pas pour le moment' } },
-      })
-      expect(wrapper.find('main form').exists()).toBe(false)
-      expect(wrapper.findAll('main [role="alert"] button').map((b) => b.text())).toEqual([
-        'Réessayer',
-      ])
-    },
-  )
+  it('la liste en panne : l’état d’erreur avec « Réessayer » à la place du formulaire', async () => {
+    const { wrapper } = await ouvrir(NOUVELLE, {
+      [PROJETS]: { status: 502, body: { detail: 'IDAH ne répond pas pour le moment' } },
+    })
+    expect(wrapper.find('main form').exists()).toBe(false)
+    expect(wrapper.findAll('main [role="alert"] button').map((b) => b.text())).toEqual([
+      'Réessayer',
+    ])
+  })
 
-  it.fails('l’admin garde un formulaire utilisable si les suggestions n’arrivent pas', async () => {
+  it('l’admin garde un formulaire utilisable si les suggestions n’arrivent pas', async () => {
     const { wrapper } = await ouvrir(NOUVELLE, { [PROJETS]: { status: 503, body: {} } }, 'admin')
     expect(wrapper.find('main form').exists()).toBe(true)
   })
@@ -476,14 +461,14 @@ function cellule(wrapper: VueWrapper, nom: string, entete: string): string {
 }
 
 describe('L’état d’une campagne', () => {
-  it.fails('E8 : « En préparation », ou « Démarrée le » et sa date de création', async () => {
+  it('E8 : « En préparation », ou « Démarrée le » et sa date de création', async () => {
     const { wrapper } = await ouvrir('/campagnes', {}, 'admin')
     expect(cellule(wrapper, 'Campagne démo B', 'État')).toBe('En préparation')
     const etat = cellule(wrapper, 'Campagne démo', 'État')
     expect(etat).toBe(`Démarrée le ${cellule(wrapper, 'Campagne démo', 'Créée le')}`)
   })
 
-  it.fails('l’écran d’un projet porte la même colonne', async () => {
+  it('l’écran d’un projet porte la même colonne', async () => {
     const { wrapper } = await ouvrir('/projets/101')
     expect(cellule(wrapper, 'Campagne démo B', 'État')).toBe('En préparation')
   })
@@ -498,7 +483,7 @@ describe('L’état d’une campagne', () => {
     expect(texte(pm.wrapper)).not.toContain('Créée par')
   })
 
-  it.fails('E9 démarrée : « Démarrée le », et pas de « Créée par » sans auteur', async () => {
+  it('E9 démarrée : « Démarrée le », et pas de « Créée par » sans auteur', async () => {
     const { wrapper } = await ouvrir('/campagnes/3', {}, 'admin')
     expect(texte(wrapper)).toMatch(/Démarrée le/)
     expect(texte(wrapper)).not.toContain(EN_PREPARATION)
@@ -511,7 +496,7 @@ describe('L’état d’une campagne', () => {
 // --------------------------------------------------------------------------
 
 describe('Créer une campagne : rien de tapé ne sort de l’écran', () => {
-  it.fails('ni l’adresse ni le stockage ne portent le nom ou le motif tapés', async () => {
+  it('ni l’adresse ni le stockage ne portent le nom ou le motif tapés', async () => {
     const { wrapper, router } = await ouvrir(`${NOUVELLE}?projet=101`)
     await remplir(wrapper, 'Nom secret QA', 'LOT_SECRET_QA_%')
     await flushPromises()

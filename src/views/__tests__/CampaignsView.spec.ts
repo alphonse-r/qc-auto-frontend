@@ -40,6 +40,7 @@ describe("E8 Campagnes, en lecture seule pour l'admin", () => {
       'Règles désactivées',
       'Seuils enregistrés',
       'Créée le',
+      'État',
     ])
     const rows = wrapper.findAll('tbody tr').map((row) => row.findAll('td').map((td) => td.text()))
     expect(rows.map((cells) => cells.slice(0, 4))).toEqual([
