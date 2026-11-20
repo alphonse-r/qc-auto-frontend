@@ -56,6 +56,80 @@ describe('Créer une campagne : compléments', () => {
   })
 })
 
+const PROJECT_404 = "Ce projet ne vous est pas ouvert, ou n'existe plus. Choisissez-en un autre."
+
+/** Une page de GET /projects du project manager fictif, avec les projets `ids`. */
+function projectsPage(ids: string[]) {
+  const projects = ids.map((id) => ({
+    platform: 'idah',
+    platform_project_id: id,
+    name: null,
+    campaigns_count: 0,
+  }))
+  return { status: 200, body: { total: projects.length, limit: 1000, offset: 0, projects } }
+}
+
+/** Le formulaire du project manager, arrivé avec ?projet=101, et un POST qui répond `reply`. */
+async function openWith(reply: { status: number; body: unknown }, lists: string[][]) {
+  const posted: unknown[] = []
+  let reads = 0
+  const mounted = await mountAs('projectManager', App, '/campagnes/nouvelle?projet=101', {
+    fake: {
+      overrides: {
+        'GET /projects': () => projectsPage(lists[Math.min(reads++, lists.length - 1)]!),
+        'POST /campaigns': (request) => {
+          posted.push(request.json)
+          return reply
+        },
+      },
+    },
+  })
+  await flushPromises()
+  await field(mounted.wrapper, 'Nom').setValue('Campagne Q')
+  await field(mounted.wrapper, 'Motif des noms de lots').setValue('LOT_Q_%')
+  return { ...mounted, posted }
+}
+
+describe("Créer une campagne : les refus du serveur (revue d'architect, section 10)", () => {
+  it("un 404 dont la liste relue n'a plus le projet : le choix revient à vide, rien ne repart", async () => {
+    const { wrapper, posted } = await openWith(
+      { status: 404, body: { detail: 'Projet inconnu' } },
+      [['101', '102'], ['102']],
+    )
+    await wrapper.find('main form').trigger('submit')
+    await flushPromises()
+    const select = field(wrapper, 'Projet')
+    expect(select.element.value).toBe('')
+    expect(wrapper.find('main').text()).toContain(PROJECT_404)
+    expect(document.activeElement).toBe(select.element)
+    // Un second clic ne renvoie pas le projet que l'écran ne montre plus.
+    await wrapper.find('main form').trigger('submit')
+    await flushPromises()
+    expect(posted).toHaveLength(1)
+  })
+
+  it('un 404 dont la liste relue garde le projet : le choix reste, la phrase et le focus aussi', async () => {
+    const { wrapper } = await openWith({ status: 404, body: { detail: 'Projet inconnu' } }, [
+      ['101', '102'],
+    ])
+    await wrapper.find('main form').trigger('submit')
+    await flushPromises()
+    expect(field(wrapper, 'Projet').element.value).toBe('101')
+    expect(wrapper.find('main').text()).toContain(PROJECT_404)
+    expect(document.activeElement).toBe(field(wrapper, 'Projet').element)
+  })
+
+  it('un 409 : le focus va au champ « Nom »', async () => {
+    const { wrapper } = await openWith(
+      { status: 409, body: { detail: 'Une campagne de ce nom existe déjà dans ce projet' } },
+      [['101', '102']],
+    )
+    await wrapper.find('main form').trigger('submit')
+    await flushPromises()
+    expect(document.activeElement).toBe(field(wrapper, 'Nom').element)
+  })
+})
+
 describe("L'état d'une campagne : compléments", () => {
   it("un état inconnu s'affiche tel quel, comme du texte ; aucun état, rien", () => {
     const unknown = mount(CampaignState, { props: { state: 'archivée', startedAt: null } })

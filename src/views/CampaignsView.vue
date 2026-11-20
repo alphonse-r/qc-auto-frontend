@@ -50,7 +50,6 @@ function countLine(page: { total: number; limit: number; offset: number; count: 
       <h1 tabindex="-1">Campagnes</h1>
       <p class="subtitle">
         Les consignes enregistrées pour chaque groupe de lots : règles désactivées et seuils.
-        Lecture seule.
       </p>
     </div>
     <!-- Refusé par le serveur, l'écran ne propose rien que le refus ne prévoit. -->

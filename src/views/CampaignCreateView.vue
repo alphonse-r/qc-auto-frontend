@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useApi } from '@/api'
@@ -161,6 +161,22 @@ function focusFirstError(): void {
   else projectControl.value?.focus()
 }
 
+/**
+ * Le 404 du serveur : le projet est inconnu, ou n'est plus l'un des siens. La liste est
+ * relue ; si elle ne le contient plus, le choix revient à vide, pour que l'écran n'envoie
+ * que ce qu'il montre. La phrase est posée après, puisque changer le choix l'efface.
+ */
+async function refuseProject(): Promise<void> {
+  await projects.reload()
+  const list = projects.data.value
+  if (!isAdmin.value && !list!.some((p) => p.platform_project_id === projectId.value)) {
+    projectId.value = ''
+    await nextTick()
+  }
+  projectError.value = MESSAGES.project.unknown
+  projectControl.value?.focus()
+}
+
 async function submit(): Promise<void> {
   if (sending.value) return
   // Chaque envoi efface le refus précédent (précision 6).
@@ -182,10 +198,11 @@ async function submit(): Promise<void> {
     if (error.kind === 'invalid') {
       formError.value = { message: MESSAGES.invalid, lost: false }
     } else if (error.kind === 'notFound') {
-      projectError.value = MESSAGES.project.unknown
-      void projects.reload()
+      await refuseProject()
     } else if (error.kind === 'conflict') {
       nameError.value = MESSAGES.name.taken
+      // Le texte sous le champ n'est annoncé qu'avec le focus, comme avant l'envoi.
+      nameField.value?.focus()
     } else if (error.kind === 'forbidden') {
       refused.value = true
     } else if (error.kind === 'network' || error.kind === 'timeout') {
