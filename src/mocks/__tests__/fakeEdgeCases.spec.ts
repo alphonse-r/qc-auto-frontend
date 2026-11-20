@@ -116,18 +116,15 @@ describe('le faux serveur, qui a lancé un contrôle', () => {
     expect((await api.listRuns(page)).runs.every((run) => run.launched_by === null)).toBe(true)
   })
 
-  it.fails(
-    "ferme l'historique par nom au project manager, jeton fictif comme session d'IDAH",
-    async () => {
-      const refus = { kind: 'forbidden', status: 403 }
-      const fictif = createTestApi('projectManager').api
-      await expect(fictif.listDatasetRuns('LOT_DEMO_01', page)).rejects.toMatchObject(refus)
-      const session = createTestApi(null, {}, { getToken: () => FAKE_IDAH_TOKENS.project_manager })
-      await expect(session.api.listDatasetRuns('LOT_DEMO_01', page)).rejects.toMatchObject(refus)
-      // Témoin dans le même test : l'admin le lit toujours.
-      expect((await createTestApi('admin').api.listDatasetRuns('LOT_DEMO_01', page)).total).toBe(3)
-    },
-  )
+  it("ferme l'historique par nom au project manager, jeton fictif comme session d'IDAH", async () => {
+    const refus = { kind: 'forbidden', status: 403 }
+    const fictif = createTestApi('projectManager').api
+    await expect(fictif.listDatasetRuns('LOT_DEMO_01', page)).rejects.toMatchObject(refus)
+    const session = createTestApi(null, {}, { getToken: () => FAKE_IDAH_TOKENS.project_manager })
+    await expect(session.api.listDatasetRuns('LOT_DEMO_01', page)).rejects.toMatchObject(refus)
+    // Témoin dans le même test : l'admin le lit toujours.
+    expect((await createTestApi('admin').api.listDatasetRuns('LOT_DEMO_01', page)).total).toBe(3)
+  })
 
   it("n'y met jamais d'e-mail", async () => {
     const { api } = createTestApi('admin')

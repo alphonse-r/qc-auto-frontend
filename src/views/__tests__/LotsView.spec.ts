@@ -250,4 +250,29 @@ describe('E2 Lots', () => {
     await flushPromises()
     expect(router.currentRoute.value.query.page).toBe('2')
   })
+
+  it('montre au project manager « – » pour un contrôle sans projet, et un lien sans projet', async () => {
+    // Le serveur ne lui en rend pas (contrat 0.75) : l'écran ne casse pas pour autant.
+    const run = {
+      run_id: 42,
+      platform: null,
+      platform_project_id: null,
+      dataset: 'LOT_DEMO_01',
+      campaign: null,
+      started_at: '2026-11-14T10:00:00+00:00',
+      origin: 'idah',
+      violations: 7,
+      entry_id: null,
+      media: null,
+      launched_by: null,
+    }
+    const { wrapper } = await openLots(
+      'projectManager',
+      '/lots',
+      runsReply({ status: 200, body: { total: 1, limit: 50, offset: 0, runs: [run] } }),
+    )
+    const cells = wrapper.findAll('tbody tr')[0]!.findAll('td')
+    expect(cells[1]!.text()).toBe('–')
+    expect(cells[0]!.find('a').attributes('href')).toBe('/lots/LOT_DEMO_01')
+  })
 })

@@ -18,17 +18,26 @@ import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { originLabel } from '@/labels'
 import { formatNumber } from '@/labels/format'
+import { projectLabel } from '@/labels/project'
+import { lotRoute } from '@/router/lotLink'
+import { useProjectNamesStore } from '@/stores/projectNames'
 import { readRecentLots } from '@/stores/recentLots'
+import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
  * E2 Lots (maquette e2-lots.html) : écran d'arrivée du project manager et de l'admin.
  * Les derniers contrôles (GET /runs), la recherche d'un lot par son nom, l'état du service.
  *
- * Repli : tant que GET /runs n'existe pas (404) ou n'est pas encore ouverte à ce profil
+ * Repli, pour l'admin : tant que GET /runs n'existe pas (404) ou ne lui est pas ouverte
  * (403), seuls la recherche et les derniers lots consultés dans l'onglet sont affichés.
+ *
+ * Le project manager lit ses contrôles depuis la ligne G (contrat 0.75), avec leur projet :
+ * pas de repli pour lui, il mènerait à un historique sans projet. Un 403 (aucun projet)
+ * affiche « accès refusé » sous le titre (précision 1 d'architect).
  */
 const api = useApi()
 const session = useSessionStore()
+const names = useProjectNamesStore()
 const router = useRouter()
 const { offset, goTo } = usePageOffset()
 
@@ -46,9 +55,25 @@ watch(offset, () => void runs.reload())
 /** « Lancé par » : l'admin seulement, décidé sur le type d'accès (maquette lance-par.html). */
 const showLauncher = computed(() => session.allows('run.launchedBy'))
 
+const isAdmin = computed(() => session.access === 'admin')
 const fallback = computed(
-  () => runs.error.value !== null && ['notFound', 'forbidden'].includes(runs.error.value.kind),
+  () =>
+    isAdmin.value &&
+    runs.error.value !== null &&
+    ['notFound', 'forbidden'].includes(runs.error.value.kind),
 )
+const refused = computed(() => !isAdmin.value && runs.error.value?.kind === 'forbidden')
+
+/** « Projet » : le project manager, dont les contrôles viennent de plusieurs projets. */
+const showProject = computed(() => session.access === 'projectManager')
+
+/** Le projet d'un contrôle : son nom s'il est connu de la session, sinon son identifiant. */
+function projectOf(run: RunSummary): string {
+  return run.platform_project_id === null
+    ? '–'
+    : projectLabel(names.nameOf(run.platform_project_id), run.platform_project_id)
+}
+
 const recentLots = readRecentLots()
 
 const healthText = computed(() => {
@@ -95,7 +120,10 @@ function scopeOf(run: RunSummary): string {
     </RouterLink>
   </div>
 
-  <form class="search" novalidate @submit.prevent="openLot">
+  <!-- 403 du serveur pour le project manager : « accès refusé » à la place du contenu. -->
+  <AccessDeniedView v-if="refused" :heading="false" />
+
+  <form v-if="!refused" class="search" novalidate @submit.prevent="openLot">
     <BaseField
       ref="lotField"
       v-model="lotName"
@@ -105,11 +133,11 @@ function scopeOf(run: RunSummary): string {
     <BaseButton type="submit">Ouvrir</BaseButton>
   </form>
 
-  <p v-if="healthText" class="health" :class="{ 'health--down': !healthText.ok }">
+  <p v-if="healthText && !refused" class="health" :class="{ 'health--down': !healthText.ok }">
     Service : <span aria-hidden="true">{{ healthText.ok ? '✓ ' : '✕ ' }}</span>{{ healthText.text }}
   </p>
 
-  <section aria-labelledby="runs-title">
+  <section v-if="!refused" aria-labelledby="runs-title">
     <h2 id="runs-title" class="visually-hidden">Derniers contrôles</h2>
 
     <template v-if="fallback">
@@ -148,6 +176,7 @@ function scopeOf(run: RunSummary): string {
             <thead>
               <tr>
                 <th scope="col">Lot</th>
+                <th v-if="showProject" scope="col">Projet</th>
                 <th scope="col">Date du contrôle</th>
                 <th scope="col">Portée</th>
                 <th scope="col">Origine</th>
@@ -159,10 +188,12 @@ function scopeOf(run: RunSummary): string {
             <tbody>
               <tr v-for="run in runs.data.value.runs" :key="run.run_id">
                 <td>
-                  <RouterLink :to="{ name: 'lot', params: { dataset: run.dataset } }">{{
-                    run.dataset
-                  }}</RouterLink>
+                  <RouterLink
+                    :to="lotRoute(session.access, run.dataset, run.platform_project_id)"
+                    >{{ run.dataset }}</RouterLink
+                  >
                 </td>
+                <td v-if="showProject">{{ projectOf(run) }}</td>
                 <td>
                   <RouterLink :to="{ name: 'run', params: { runId: run.run_id } }">
                     <span class="visually-hidden">Contrôle n° {{ run.run_id }}, </span>

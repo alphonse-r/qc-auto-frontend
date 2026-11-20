@@ -88,7 +88,7 @@ describe('le lot retenu après le parcours', () => {
     expect(sessionStorage.getItem(RECENT_LOTS_KEY)).toBe(retenu)
   })
 
-  it.fails("projectManager : aucun, l'historique par nom lui est fermé", async () => {
+  it("projectManager : aucun, l'historique par nom lui est fermé", async () => {
     await parcourir('projectManager')
     expect(sessionStorage.getItem(RECENT_LOTS_KEY)).toBeNull()
   })

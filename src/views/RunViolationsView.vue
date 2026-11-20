@@ -21,6 +21,7 @@ import { closeDetails } from '@/composables/closeDetails'
 import { useResource } from '@/composables/useResource'
 import { replyAuthorLabel } from '@/labels'
 import { formatNumber, formatRange, plural } from '@/labels/format'
+import { lotRoute } from '@/router/lotLink'
 
 /**
  * E5 Alertes d'un contrôle (maquette e5-alertes.html), pour le project manager et l'admin.
@@ -247,7 +248,7 @@ function detailSummary(violation: Violation): string {
       { label: 'Lots', to: { name: 'lots' } },
       {
         label: run.data.value.dataset,
-        to: { name: 'lot', params: { dataset: run.data.value.dataset } },
+        to: lotRoute(session.access, run.data.value.dataset, run.data.value.platform_project_id),
       },
       { label: `Contrôle n° ${runId}`, to: { name: 'run', params: { runId } } },
       { label: 'Alertes' },
@@ -256,7 +257,10 @@ function detailSummary(violation: Violation): string {
   <h1 tabindex="-1">Alertes du contrôle n° {{ runId }}</h1>
 
   <template v-if="runMissing">
-    <p>Ce contrôle n'existe pas ou n'existe plus.</p>
+    <!-- Pour le project manager, un contrôle qui n'est pas de ses projets répond comme un
+         inconnu : l'écran n'affirme pas qu'il n'existe pas (ADR 0005, S4). -->
+    <p v-if="session.access === 'admin'">Ce contrôle n'existe pas ou n'existe plus.</p>
+    <p v-else>Ce contrôle est introuvable, ou ne vous est pas ouvert.</p>
     <p><RouterLink :to="{ name: 'lots' }">Retour aux lots</RouterLink></p>
   </template>
 

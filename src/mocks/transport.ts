@@ -618,6 +618,8 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/datasets/:dataset/runs',
+    // Fermé au project manager, jeton fictif comme session d'IDAH (contrat 0.75) : un lot y
+    // est désigné par son nom, et deux projets peuvent avoir un lot de même nom.
     // Écart connu du contrat : un nom inconnu répond 200 avec une liste vide. Paginée
     // depuis le contrat 0.16, chaque run portant le nom de son lot.
     ({ params, query, access }) => {
@@ -635,7 +637,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         runs: runs.slice(page.offset, page.offset + page.limit),
       })
     },
-    { allowed: ['projectManager', 'admin'] },
+    { allowed: ['admin'] },
   ],
 
   [

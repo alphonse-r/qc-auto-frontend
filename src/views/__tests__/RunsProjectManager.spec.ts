@@ -105,7 +105,7 @@ describe('E2 Lots pour le project manager', () => {
     expect(colonne(wrapper, 'Alertes')).toEqual(['1', '6', '1'])
   })
 
-  it.fails('la colonne « Projet » : ses contrôles viennent de plusieurs projets', async () => {
+  it('la colonne « Projet » : ses contrôles viennent de plusieurs projets', async () => {
     const { wrapper } = await ouvrir('/lots')
     const projets = colonne(wrapper, 'Projet')
     // Le nom du projet s'il est connu de la session, sinon son identifiant (projectLabel).
@@ -119,7 +119,7 @@ describe('E2 Lots pour le project manager', () => {
     expect(enTetes(wrapper)).not.toContain('Projet')
   })
 
-  it.fails('le lien vers l’historique porte le projet du contrôle', async () => {
+  it('le lien vers l’historique porte le projet du contrôle', async () => {
     const { wrapper } = await ouvrir('/lots')
     const lots = wrapper
       .findAll('tbody tr')
@@ -138,21 +138,18 @@ describe('E2 Lots pour le project manager', () => {
     expect(lien.attributes('href')).toBe('/lots/LOT_DEMO_01')
   })
 
-  it.fails(
-    'un 403 (aucun projet) : « accès refusé » sous le titre, sans repli par nom de lot',
-    async () => {
-      const { wrapper } = await ouvrir('/lots', { 'GET /runs': FORBIDDEN_REPLY })
-      expect(texte(wrapper)).not.toContain('Derniers lots consultés')
-      expect(texte(wrapper)).not.toContain("Saisissez le nom d'un lot")
-      expectServerRefusal(wrapper, {
-        title: 'Lots',
-        access: 'Project manager',
-        landing: { href: '/projets', label: 'Voir les projets' },
-      })
-    },
-  )
+  it('un 403 (aucun projet) : « accès refusé » sous le titre, sans repli par nom de lot', async () => {
+    const { wrapper } = await ouvrir('/lots', { 'GET /runs': FORBIDDEN_REPLY })
+    expect(texte(wrapper)).not.toContain('Derniers lots consultés')
+    expect(texte(wrapper)).not.toContain("Saisissez le nom d'un lot")
+    expectServerRefusal(wrapper, {
+      title: 'Lots',
+      access: 'Project manager',
+      landing: { href: '/projets', label: 'Voir les projets' },
+    })
+  })
 
-  it.fails('un 404 : pas de repli par nom de lot pour lui non plus', async () => {
+  it('un 404 : pas de repli par nom de lot pour lui non plus', async () => {
     const { wrapper } = await ouvrir('/lots', {
       'GET /runs': { status: 404, body: { detail: 'Not Found' } },
     })
@@ -177,14 +174,11 @@ describe('E4 et E5 pour le project manager', () => {
   })
 
   for (const chemin of ['/controles/45', '/controles/45/alertes', '/controles/37']) {
-    it.fails(
-      `${chemin} : « introuvable, ou ne vous est pas ouvert », jamais « n'existe pas »`,
-      async () => {
-        const { wrapper } = await ouvrir(chemin)
-        expect(texte(wrapper)).toContain(INTROUVABLE_PM)
-        expect(texte(wrapper)).not.toContain(INTROUVABLE_ADMIN)
-      },
-    )
+    it(`${chemin} : « introuvable, ou ne vous est pas ouvert », jamais « n'existe pas »`, async () => {
+      const { wrapper } = await ouvrir(chemin)
+      expect(texte(wrapper)).toContain(INTROUVABLE_PM)
+      expect(texte(wrapper)).not.toContain(INTROUVABLE_ADMIN)
+    })
   }
 
   for (const chemin of ['/controles/999', '/controles/999/alertes']) {
@@ -195,7 +189,7 @@ describe('E4 et E5 pour le project manager', () => {
     })
   }
 
-  it.fails('comparison à null : rien du tout, ni bloc ni « Premier contrôle »', async () => {
+  it('comparison à null : rien du tout, ni bloc ni « Premier contrôle »', async () => {
     // 43 a une comparaison pour l'admin : pour lui, le serveur rend null.
     const { wrapper } = await ouvrir('/controles/43')
     expect(titre(wrapper)).toBe('Contrôle n° 43 · LOT_DEMO_01')
@@ -214,7 +208,7 @@ describe('E4 et E5 pour le project manager', () => {
   })
 
   for (const chemin of ['/controles/44', '/controles/44/alertes']) {
-    it.fails(`${chemin} : le lien vers l’historique porte le projet`, async () => {
+    it(`${chemin} : le lien vers l’historique porte le projet`, async () => {
       const { wrapper } = await ouvrir(chemin)
       const fil = wrapper.findAll('nav[aria-label="Fil d\'Ariane"] a')
       const lot = fil.find((a) => a.text() === 'LOT_PILOTE_01')
@@ -254,18 +248,15 @@ describe("E4 et E5 pour le project manager : d'un contrôle à l'autre (précisi
       })
     }
 
-    it.fails(
-      `/controles/42${suite} puis 45 (404) : rien du 42, et la phrase du project manager`,
-      async () => {
-        const propres = await traces42()
-        const { wrapper, router } = await ouvrir(`/controles/42${suite}`)
-        await aller(router, `/controles/45${suite}`)
-        for (const trace of propres) {
-          expect(texte(wrapper), trace).not.toContain(trace)
-        }
-        expect(texte(wrapper)).toContain(INTROUVABLE_PM)
-      },
-    )
+    it(`/controles/42${suite} puis 45 (404) : rien du 42, et la phrase du project manager`, async () => {
+      const propres = await traces42()
+      const { wrapper, router } = await ouvrir(`/controles/42${suite}`)
+      await aller(router, `/controles/45${suite}`)
+      for (const trace of propres) {
+        expect(texte(wrapper), trace).not.toContain(trace)
+      }
+      expect(texte(wrapper)).toContain(INTROUVABLE_PM)
+    })
 
     for (const [refus, chemin, overrides] of [
       ['404', `/controles/45${suite}`, {}],

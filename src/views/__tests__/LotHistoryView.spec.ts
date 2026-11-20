@@ -54,15 +54,12 @@ describe("E3 Historique d'un lot", () => {
   // (403). La moitié « pas au project manager » du test précédent prouvait qu'il ne voyait
   // pas la colonne « Lancé par » ; il ne voit plus du tout cet historique. Son historique
   // par projet (seconde branche) devra prouver de nouveau l'absence de la colonne.
-  it.fails(
-    "refuse l'historique par nom au project manager : ni tableau, ni « Lancé par »",
-    async () => {
-      const pm = await openLot('/lots/LOT_DEMO_01', 'projectManager')
-      expect(pm.wrapper.find('main').text()).toContain("Vous n'avez pas accès à ce lot.")
-      expect(pm.wrapper.find('table').exists()).toBe(false)
-      expect(pm.wrapper.find('main').text()).not.toContain('Lancé par')
-    },
-  )
+  it("refuse l'historique par nom au project manager : ni tableau, ni « Lancé par »", async () => {
+    const pm = await openLot('/lots/LOT_DEMO_01', 'projectManager')
+    expect(pm.wrapper.find('main').text()).toContain("Vous n'avez pas accès à ce lot.")
+    expect(pm.wrapper.find('table').exists()).toBe(false)
+    expect(pm.wrapper.find('main').text()).not.toContain('Lancé par')
+  })
 
   it("filtre par portée, dans l'adresse", async () => {
     const { wrapper, router } = await openLot()
