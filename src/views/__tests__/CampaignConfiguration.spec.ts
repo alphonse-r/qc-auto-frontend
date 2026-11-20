@@ -187,7 +187,7 @@ async function detailDuFaux(acces: AccessType = PM): Promise<FakeReply> {
 // --------------------------------------------------------------------------
 
 describe('Configurer une campagne : qui, et par où', () => {
-  it.fails('nom et motif se règlent par le project manager et l’admin, jamais l’opérateur', () => {
+  it('nom et motif se règlent par le project manager et l’admin, jamais l’opérateur', () => {
     expect(can('projectManager', 'campaign.editSettings')).toBe(true)
     expect(can('admin', 'campaign.editSettings')).toBe(true)
     expect(can('operator', 'campaign.editSettings')).toBe(false)
@@ -199,7 +199,7 @@ describe('Configurer une campagne : qui, et par où', () => {
   })
 
   for (const acces of ['projectManager', 'admin'] as const) {
-    it.fails(`${acces} : sur E9, « Configurer la campagne » mène au formulaire`, async () => {
+    it(`${acces} : sur E9, « Configurer la campagne » mène au formulaire`, async () => {
       const { wrapper, router } = await ouvrir(`/campagnes/${EN_PREPARATION}`, {}, acces)
       const lien = wrapper.findAll('main a').find((a) => a.text() === 'Configurer la campagne')
       expect(lien?.attributes('href')).toBe(CONFIGURER)
@@ -215,17 +215,14 @@ describe('Configurer une campagne : qui, et par où', () => {
     })
   }
 
-  it.fails(
-    'arrivé par l’adresse sur une campagne démarrée : la phrase, un lien, rien ne part',
-    async () => {
-      const { wrapper, demandes } = await ouvrir(`/campagnes/${DEMARREE}/configurer`)
-      expect(texte(wrapper)).toContain(DEJA_DEMARREE)
-      const liens = wrapper.findAll('main a').map((a) => a.attributes('href'))
-      expect(liens).toContain(`/campagnes/${DEMARREE}`)
-      expect(wrapper.find('main form').exists()).toBe(false)
-      expect(compte(demandes, `GET /campaigns/${DEMARREE}`)).toBe(1)
-    },
-  )
+  it('arrivé par l’adresse sur une campagne démarrée : la phrase, un lien, rien ne part', async () => {
+    const { wrapper, demandes } = await ouvrir(`/campagnes/${DEMARREE}/configurer`)
+    expect(texte(wrapper)).toContain(DEJA_DEMARREE)
+    const liens = wrapper.findAll('main a').map((a) => a.attributes('href'))
+    expect(liens).toContain(`/campagnes/${DEMARREE}`)
+    expect(wrapper.find('main form').exists()).toBe(false)
+    expect(compte(demandes, `GET /campaigns/${DEMARREE}`)).toBe(1)
+  })
 
   it('témoin : l’opérateur n’atteint pas le formulaire, et rien ne part', async () => {
     const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER }, 'operator')
@@ -239,7 +236,7 @@ describe('Configurer une campagne : qui, et par où', () => {
 // --------------------------------------------------------------------------
 
 describe('Configurer une campagne : les champs', () => {
-  it.fails('les valeurs lues : nom, motif, règle écartée, seuils et leurs défauts', async () => {
+  it('les valeurs lues : nom, motif, règle écartée, seuils et leurs défauts', async () => {
     const { wrapper } = await ouvrir(CONFIGURER)
     expect(champ(wrapper, 'Nom').element.value).toBe('Campagne démo B')
     expect(champ(wrapper, 'Motif des noms de lots').element.value).toBe('LOT\\_DEMO\\_B\\_%')
@@ -257,48 +254,42 @@ describe('Configurer une campagne : les champs', () => {
     expect(libelles.some((l) => l.includes('tolerance_px'))).toBe(false)
   })
 
-  it.fails('le project manager voit la règle du développeur sans case ni champ', async () => {
+  it('le project manager voit la règle du développeur sans case ni champ', async () => {
     const { wrapper } = await ouvrir(CONFIGURER)
     const bloc = regle(wrapper, DEV)
     expect(bloc.text()).toContain(REGLEE_PAR_QC)
     expect(bloc.findAll('input')).toHaveLength(0)
   })
 
-  it.fails('l’admin règle aussi la règle du développeur', async () => {
+  it('l’admin règle aussi la règle du développeur', async () => {
     const { wrapper } = await ouvrir(CONFIGURER, {}, 'admin')
     expect(caseEcarter(wrapper, DEV).exists()).toBe(true)
     expect(seuil(wrapper, DEV, 'frame_gap').exists()).toBe(true)
     expect(regle(wrapper, DEV).text()).not.toContain(REGLEE_PAR_QC)
   })
 
-  it.fails('une valeur enregistrée s’affiche avec la virgule', async () => {
+  it('une valeur enregistrée s’affiche avec la virgule', async () => {
     const { wrapper } = await ouvrir(CONFIGURER, {}, PM, (detail) => {
       detail.thresholds = { [TRK]: { spacing: 6, factor: 1.5 } }
     })
     expect(seuil(wrapper, TRK, 'factor').element.value).toBe('1,5')
   })
 
-  it.fails(
-    'un code hors catalogue déjà écarté : l’admin est prévenu qu’il sera retiré',
-    async () => {
-      const { wrapper } = await ouvrir(CONFIGURER, {}, 'admin', (detail) => {
-        detail.disabled_rules = [GEO, SORTI]
-      })
-      expect(regle(wrapper, SORTI).text()).toMatch(/retiré/)
-    },
-  )
+  it('un code hors catalogue déjà écarté : l’admin est prévenu qu’il sera retiré', async () => {
+    const { wrapper } = await ouvrir(CONFIGURER, {}, 'admin', (detail) => {
+      detail.disabled_rules = [GEO, SORTI]
+    })
+    expect(regle(wrapper, SORTI).text()).toMatch(/retiré/)
+  })
 
-  it.fails(
-    'un code hors catalogue déjà écarté : le project manager le voit sans case',
-    async () => {
-      const { wrapper } = await ouvrir(CONFIGURER, {}, PM, (detail) => {
-        detail.disabled_rules = [GEO, SORTI]
-      })
-      const bloc = regle(wrapper, SORTI)
-      expect(bloc.text()).toContain(REGLEE_PAR_QC)
-      expect(bloc.findAll('input')).toHaveLength(0)
-    },
-  )
+  it('un code hors catalogue déjà écarté : le project manager le voit sans case', async () => {
+    const { wrapper } = await ouvrir(CONFIGURER, {}, PM, (detail) => {
+      detail.disabled_rules = [GEO, SORTI]
+    })
+    const bloc = regle(wrapper, SORTI)
+    expect(bloc.text()).toContain(REGLEE_PAR_QC)
+    expect(bloc.findAll('input')).toHaveLength(0)
+  })
 })
 
 // --------------------------------------------------------------------------
@@ -306,14 +297,14 @@ describe('Configurer une campagne : les champs', () => {
 // --------------------------------------------------------------------------
 
 describe('Configurer une campagne : ce qui part', () => {
-  it.fails('sans changement, rien ne part, et l’écran le dit', async () => {
+  it('sans changement, rien ne part, et l’écran le dit', async () => {
     const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER })
     await enregistrer(wrapper)
     expect(reglages(demandes)).toEqual([])
     expect(texte(wrapper)).toContain(RIEN)
   })
 
-  it.fails('un seuil changé part seul, comme un nombre, puis l’écran mène à E9', async () => {
+  it('un seuil changé part seul, comme un nombre, puis l’écran mène à E9', async () => {
     const reponse = await detailDuFaux()
     const { wrapper, demandes, router } = await ouvrir(CONFIGURER, { [REGLER]: reponse })
     await seuil(wrapper, TRK, 'spacing').setValue('8')
@@ -328,7 +319,7 @@ describe('Configurer une campagne : ce qui part', () => {
     ['1000000', 1_000_000],
     ['0,000001', 0.000001],
   ] as const) {
-    it.fails(`« ${saisi} » part comme ${envoye}`, async () => {
+    it(`« ${saisi} » part comme ${envoye}`, async () => {
       const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER })
       await seuil(wrapper, TRK, 'spacing').setValue(saisi)
       await enregistrer(wrapper)
@@ -336,7 +327,7 @@ describe('Configurer une campagne : ce qui part', () => {
     })
   }
 
-  it.fails('« 6,0 » vaut la valeur lue : rien ne part', async () => {
+  it('« 6,0 » vaut la valeur lue : rien ne part', async () => {
     const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER })
     await seuil(wrapper, TRK, 'spacing').setValue('6,0')
     await enregistrer(wrapper)
@@ -344,14 +335,14 @@ describe('Configurer une campagne : ce qui part', () => {
     expect(texte(wrapper)).toContain(RIEN)
   })
 
-  it.fails('vider un seuil enregistré le rend au défaut : null', async () => {
+  it('vider un seuil enregistré le rend au défaut : null', async () => {
     const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER })
     await seuil(wrapper, TRK, 'spacing').setValue('')
     await enregistrer(wrapper)
     expect(reglages(demandes)).toEqual([{ thresholds: { [TRK]: { spacing: null } } }])
   })
 
-  it.fails('vider un seuil jamais réglé ne change rien', async () => {
+  it('vider un seuil jamais réglé ne change rien', async () => {
     const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER })
     await seuil(wrapper, TRK, 'factor').setValue('2')
     await seuil(wrapper, TRK, 'factor').setValue('')
@@ -359,7 +350,7 @@ describe('Configurer une campagne : ce qui part', () => {
     expect(reglages(demandes)).toEqual([])
   })
 
-  it.fails('« Revenir au défaut » vide le champ, et le défaut part en null', async () => {
+  it('« Revenir au défaut » vide le champ, et le défaut part en null', async () => {
     const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER }, PM, (detail) => {
       detail.disabled_rules = []
       detail.thresholds = { [GEO]: { tolerance_px: 7 } }
@@ -392,7 +383,7 @@ describe('Configurer une campagne : ce qui part', () => {
     ',5',
     '5,5,5',
   ]) {
-    it.fails(`« ${saisi} » ne part pas, et le champ est signalé`, async () => {
+    it(`« ${saisi} » ne part pas, et le champ est signalé`, async () => {
       const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER })
       await seuil(wrapper, TRK, 'spacing').setValue(saisi)
       await enregistrer(wrapper)
@@ -401,25 +392,22 @@ describe('Configurer une campagne : ce qui part', () => {
     })
   }
 
-  it.fails(
-    'cocher « Écarter » part en liste entière, et abandonne les seuils de la règle',
-    async () => {
-      const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER })
-      await seuil(wrapper, TRK, 'spacing').setValue('9')
-      await caseEcarter(wrapper, TRK).setValue(true)
-      await enregistrer(wrapper)
-      expect(reglages(demandes).map(trie)).toEqual([{ disabled_rules: [GEO, TRK] }])
-    },
-  )
+  it('cocher « Écarter » part en liste entière, et abandonne les seuils de la règle', async () => {
+    const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER })
+    await seuil(wrapper, TRK, 'spacing').setValue('9')
+    await caseEcarter(wrapper, TRK).setValue(true)
+    await enregistrer(wrapper)
+    expect(reglages(demandes).map(trie)).toEqual([{ disabled_rules: [GEO, TRK] }])
+  })
 
-  it.fails('décocher la seule règle écartée part en liste vide', async () => {
+  it('décocher la seule règle écartée part en liste vide', async () => {
     const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER })
     await caseEcarter(wrapper, GEO).setValue(false)
     await enregistrer(wrapper)
     expect(reglages(demandes)).toEqual([{ disabled_rules: [] }])
   })
 
-  it.fails('la liste du project manager ne porte jamais ce qu’il ne règle pas', async () => {
+  it('la liste du project manager ne porte jamais ce qu’il ne règle pas', async () => {
     const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER }, PM, (detail) => {
       detail.disabled_rules = [GEO, DEV, SORTI]
     })
@@ -428,24 +416,21 @@ describe('Configurer une campagne : ce qui part', () => {
     expect(reglages(demandes)).toEqual([{ disabled_rules: [] }])
   })
 
-  it.fails(
-    'la liste de l’admin retire un code hors catalogue, qu’il ne peut pas renvoyer',
-    async () => {
-      const { wrapper, demandes } = await ouvrir(
-        CONFIGURER,
-        { [REGLER]: NOTER },
-        'admin',
-        (detail) => {
-          detail.disabled_rules = [GEO, SORTI]
-        },
-      )
-      await caseEcarter(wrapper, TRK).setValue(true)
-      await enregistrer(wrapper)
-      expect(reglages(demandes).map(trie)).toEqual([{ disabled_rules: [GEO, TRK] }])
-    },
-  )
+  it('la liste de l’admin retire un code hors catalogue, qu’il ne peut pas renvoyer', async () => {
+    const { wrapper, demandes } = await ouvrir(
+      CONFIGURER,
+      { [REGLER]: NOTER },
+      'admin',
+      (detail) => {
+        detail.disabled_rules = [GEO, SORTI]
+      },
+    )
+    await caseEcarter(wrapper, TRK).setValue(true)
+    await enregistrer(wrapper)
+    expect(reglages(demandes).map(trie)).toEqual([{ disabled_rules: [GEO, TRK] }])
+  })
 
-  it.fails('le nom et le motif changés partent seuls', async () => {
+  it('le nom et le motif changés partent seuls', async () => {
     const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER })
     await champ(wrapper, 'Nom').setValue('Campagne démo C')
     await champ(wrapper, 'Motif des noms de lots').setValue('LOT\\_DEMO\\_C\\_%')
@@ -455,7 +440,7 @@ describe('Configurer une campagne : ce qui part', () => {
     ])
   })
 
-  it.fails('un nom vide ne part pas', async () => {
+  it('un nom vide ne part pas', async () => {
     const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER })
     await champ(wrapper, 'Nom').setValue('')
     await enregistrer(wrapper)
@@ -463,7 +448,7 @@ describe('Configurer une campagne : ce qui part', () => {
     expect(champ(wrapper, 'Nom').attributes('aria-invalid')).toBe('true')
   })
 
-  it.fails('la raison part avec un changement, jamais seule', async () => {
+  it('la raison part avec un changement, jamais seule', async () => {
     const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER })
     await champ(wrapper, 'Raison').setValue('Demande du client')
     await enregistrer(wrapper)
@@ -476,7 +461,7 @@ describe('Configurer une campagne : ce qui part', () => {
     ])
   })
 
-  it.fails('une raison de 501 points de code ne part pas ; de 500, elle part', async () => {
+  it('une raison de 501 points de code ne part pas ; de 500, elle part', async () => {
     const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER })
     await seuil(wrapper, TRK, 'spacing').setValue('7')
     await champ(wrapper, 'Raison').setValue('é'.repeat(501))
@@ -487,7 +472,7 @@ describe('Configurer une campagne : ce qui part', () => {
     expect(reglages(demandes)).toHaveLength(1)
   })
 
-  it.fails('le compte des modifications, et « Annuler les modifications »', async () => {
+  it('le compte des modifications, et « Annuler les modifications »', async () => {
     const { wrapper } = await ouvrir(CONFIGURER)
     await champ(wrapper, 'Nom').setValue('Campagne démo C')
     await seuil(wrapper, TRK, 'spacing').setValue('7')
@@ -515,7 +500,7 @@ async function apresUnRefus(reponse: Reponse, acces: AccessType = PM) {
 }
 
 describe('Configurer une campagne : les refus', () => {
-  it.fails('un 422 : la phrase générale, rien du serveur, ce qui a été tapé gardé', async () => {
+  it('un 422 : la phrase générale, rien du serveur, ce qui a été tapé gardé', async () => {
     const { wrapper } = await apresUnRefus({
       status: 422,
       body: { detail: [{ type: 'x', loc: ['body'], msg: 'Secret-QA' }] },
@@ -525,34 +510,31 @@ describe('Configurer une campagne : les refus', () => {
     expect(seuil(wrapper, TRK, 'spacing').element.value).toBe('8')
   })
 
-  it.fails(
-    'un 409, campagne démarrée entre-temps : la relecture le dit, avec un lien',
-    async () => {
-      let lectures = 0
-      const { wrapper, demandes } = await ouvrir(CONFIGURER, {
-        [REGLER]: { status: 409, body: { detail: 'Campagne déjà démarrée' } },
-        [DETAIL]: async () => {
-          const reponse = await detailDuFaux()
-          if (lectures++ > 0) {
-            Object.assign(reponse.body as object, {
-              state: 'started',
-              started_at: '2026-11-20T10:00:00Z',
-            })
-          }
-          return reponse
-        },
-      })
-      await seuil(wrapper, TRK, 'spacing').setValue('8')
-      await enregistrer(wrapper)
-      expect(compte(demandes, DETAIL)).toBe(2)
-      expect(texte(wrapper)).toContain(DEJA_DEMARREE)
-      expect(wrapper.findAll('main a').map((a) => a.attributes('href'))).toContain(
-        `/campagnes/${EN_PREPARATION}`,
-      )
-    },
-  )
+  it('un 409, campagne démarrée entre-temps : la relecture le dit, avec un lien', async () => {
+    let lectures = 0
+    const { wrapper, demandes } = await ouvrir(CONFIGURER, {
+      [REGLER]: { status: 409, body: { detail: 'Campagne déjà démarrée' } },
+      [DETAIL]: async () => {
+        const reponse = await detailDuFaux()
+        if (lectures++ > 0) {
+          Object.assign(reponse.body as object, {
+            state: 'started',
+            started_at: '2026-11-20T10:00:00Z',
+          })
+        }
+        return reponse
+      },
+    })
+    await seuil(wrapper, TRK, 'spacing').setValue('8')
+    await enregistrer(wrapper)
+    expect(compte(demandes, DETAIL)).toBe(2)
+    expect(texte(wrapper)).toContain(DEJA_DEMARREE)
+    expect(wrapper.findAll('main a').map((a) => a.attributes('href'))).toContain(
+      `/campagnes/${EN_PREPARATION}`,
+    )
+  })
 
-  it.fails('un 409, nom pris : sous « Nom », avec le focus', async () => {
+  it('un 409, nom pris : sous « Nom », avec le focus', async () => {
     const { wrapper } = await ouvrir(CONFIGURER)
     await champ(wrapper, 'Nom').setValue('Campagne démo')
     await enregistrer(wrapper)
@@ -561,7 +543,7 @@ describe('Configurer une campagne : les refus', () => {
     expect(document.activeElement).toBe(champ(wrapper, 'Nom').element)
   })
 
-  it.fails('un 404 : introuvable, comme E9', async () => {
+  it('un 404 : introuvable, comme E9', async () => {
     const { wrapper } = await apresUnRefus({
       status: 404,
       body: { detail: 'Campagne 11 inconnue' },
@@ -570,7 +552,7 @@ describe('Configurer une campagne : les refus', () => {
     expect(wrapper.find('main form').exists()).toBe(false)
   })
 
-  it.fails('un 403 : accès refusé à la place du formulaire, sans rien du serveur', async () => {
+  it('un 403 : accès refusé à la place du formulaire, sans rien du serveur', async () => {
     const { wrapper } = await apresUnRefus(FORBIDDEN_REPLY)
     expect(texte(wrapper)).toContain('Cette page ne vous est pas ouverte.')
     expect(texte(wrapper)).not.toContain(TRAPPED_DETAIL)
@@ -579,7 +561,7 @@ describe('Configurer une campagne : les refus', () => {
   })
 
   for (const statut of [429, 502, 503]) {
-    it.fails(`un ${statut} : l’état d’erreur, sans nouvel envoi`, async () => {
+    it(`un ${statut} : l’état d’erreur, sans nouvel envoi`, async () => {
       const { wrapper, demandes } = await apresUnRefus({
         status: statut,
         body: { detail: 'Indisponible' },
@@ -592,14 +574,14 @@ describe('Configurer une campagne : les refus', () => {
     })
   }
 
-  it.fails('la réponse perdue : regarder l’historique avant de renvoyer', async () => {
+  it('la réponse perdue : regarder l’historique avant de renvoyer', async () => {
     const { wrapper } = await apresUnRefus(() => {
       throw new TypeError('Failed to fetch')
     })
     expect(texte(wrapper)).toContain(PERDUE)
   })
 
-  it.fails('le bouton est occupé pendant l’envoi, un second envoi ne part pas', async () => {
+  it('le bouton est occupé pendant l’envoi, un second envoi ne part pas', async () => {
     const reponse = tenue()
     const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: reponse.handler })
     await seuil(wrapper, TRK, 'spacing').setValue('8')
@@ -612,7 +594,7 @@ describe('Configurer une campagne : les refus', () => {
     await flushPromises()
   })
 
-  it.fails('chaque envoi efface le refus précédent', async () => {
+  it('chaque envoi efface le refus précédent', async () => {
     let envois = 0
     const { wrapper } = await ouvrir(CONFIGURER, {
       [REGLER]: () => {
@@ -628,7 +610,7 @@ describe('Configurer une campagne : les refus', () => {
     expect(texte(wrapper)).not.toContain(MESSAGE_422)
   })
 
-  it.fails('rien de tapé ne sort de l’écran : ni adresse, ni stockage', async () => {
+  it('rien de tapé ne sort de l’écran : ni adresse, ni stockage', async () => {
     const { wrapper, router } = await ouvrir(CONFIGURER, { [REGLER]: NOTER })
     await champ(wrapper, 'Nom').setValue('Nom-secret-QA')
     await seuil(wrapper, TRK, 'spacing').setValue('424242')
@@ -649,13 +631,13 @@ describe('Configurer une campagne : les refus', () => {
 // --------------------------------------------------------------------------
 
 describe('Configurer une campagne : les demandes', () => {
-  it.fails('à l’arrivée : le détail et le catalogue, une fois chacun', async () => {
+  it('à l’arrivée : le détail et le catalogue, une fois chacun', async () => {
     const { wrapper, demandes } = await ouvrir(CONFIGURER)
     expect(wrapper.find('main form').exists()).toBe(true)
     expect([compte(demandes, DETAIL), compte(demandes, CATALOGUE)]).toEqual([1, 1])
   })
 
-  it.fails('après un 200 : E9 relit le détail et l’historique, une fois chacun', async () => {
+  it('après un 200 : E9 relit le détail et l’historique, une fois chacun', async () => {
     const { wrapper, demandes } = await ouvrir(CONFIGURER)
     await seuil(wrapper, TRK, 'spacing').setValue('8')
     await enregistrer(wrapper)
@@ -677,20 +659,17 @@ function lignes(section: DOMWrapper<Element>): string[] {
 }
 
 describe('L’historique des réglages sur E9', () => {
-  it.fails(
-    'le project manager : la plus récente d’abord, « Vous » et « un autre responsable »',
-    async () => {
-      const { wrapper } = await ouvrir(`/campagnes/${EN_PREPARATION}`)
-      const [recente, ancienne] = lignes(zone(wrapper, 'Historique des réglages'))
-      expect(recente).toContain('Vous')
-      expect(recente).toContain('Demande du client')
-      expect(recente).toContain(TRK)
-      expect(ancienne).toContain('un autre responsable')
-      expect(ancienne).toContain(GEO)
-    },
-  )
+  it('le project manager : la plus récente d’abord, « Vous » et « un autre responsable »', async () => {
+    const { wrapper } = await ouvrir(`/campagnes/${EN_PREPARATION}`)
+    const [recente, ancienne] = lignes(zone(wrapper, 'Historique des réglages'))
+    expect(recente).toContain('Vous')
+    expect(recente).toContain('Demande du client')
+    expect(recente).toContain(TRK)
+    expect(ancienne).toContain('un autre responsable')
+    expect(ancienne).toContain(GEO)
+  })
 
-  it.fails('l’admin : l’auteur de chaque ligne, jamais « Vous »', async () => {
+  it('l’admin : l’auteur de chaque ligne, jamais « Vous »', async () => {
     const { wrapper } = await ouvrir(`/campagnes/${EN_PREPARATION}`, {}, 'admin')
     const section = zone(wrapper, 'Historique des réglages')
     expect(section.text()).toContain('idah-42')
@@ -698,14 +677,14 @@ describe('L’historique des réglages sur E9', () => {
     expect(section.text()).not.toContain('Vous')
   })
 
-  it.fails('sans ligne : « Aucun changement enregistré. »', async () => {
+  it('sans ligne : « Aucun changement enregistré. »', async () => {
     const { wrapper } = await ouvrir(`/campagnes/${DEMARREE}`)
     expect(zone(wrapper, 'Historique des réglages').text()).toContain(
       'Aucun changement enregistré.',
     )
   })
 
-  it.fails('un historique en erreur garde le détail affiché', async () => {
+  it('un historique en erreur garde le détail affiché', async () => {
     const { wrapper } = await ouvrir(`/campagnes/${EN_PREPARATION}`, {
       [HISTORIQUE]: { status: 503, body: { detail: 'Indisponible' } },
     })
@@ -714,7 +693,7 @@ describe('L’historique des réglages sur E9', () => {
     expect(zone(wrapper, 'Historique des réglages').find('[role="alert"]').exists()).toBe(true)
   })
 
-  it.fails('un champ inconnu et une valeur inattendue s’affichent comme du texte', async () => {
+  it('un champ inconnu et une valeur inattendue s’affichent comme du texte', async () => {
     const { wrapper } = await ouvrir(`/campagnes/${EN_PREPARATION}`, {
       [HISTORIQUE]: {
         status: 200,
@@ -746,7 +725,7 @@ describe('L’historique des réglages sur E9', () => {
     expect(section.find('i').exists()).toBe(false)
   })
 
-  it.fails('changer de page ne relit que l’historique, 50 par page', async () => {
+  it('changer de page ne relit que l’historique, 50 par page', async () => {
     const page = (request: FakeRequest): FakeReply => ({
       status: 200,
       body: {

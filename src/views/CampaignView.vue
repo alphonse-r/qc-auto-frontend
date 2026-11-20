@@ -3,8 +3,10 @@ import { computed, onMounted } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { useApi } from '@/api'
+import { canConfigure } from '@/auth/campaignRights'
 import { useSessionStore } from '@/auth/session'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
+import CampaignHistory from '@/components/campaigns/CampaignHistory.vue'
 import CampaignState from '@/components/campaigns/CampaignState.vue'
 import DateTime from '@/components/common/DateTime.vue'
 import LaunchedBy from '@/components/common/LaunchedBy.vue'
@@ -126,7 +128,13 @@ const thresholds = computed(() =>
     <p v-if="referential.warning" class="warning-block">
       <span aria-hidden="true">⚠ </span>{{ referential.text }}
     </p>
-    <p class="help">Lecture seule.</p>
+    <!-- En préparation, qui en a le droit la configure (contrat 0.79) ; sinon, lecture seule. -->
+    <p v-if="canConfigure(campaign.data.value)">
+      <RouterLink :to="{ name: 'campaign-settings', params: { campaignId } }"
+        >Configurer la campagne</RouterLink
+      >
+    </p>
+    <p v-else class="help">Lecture seule.</p>
     <!-- Les statistiques : admin seulement, comme leurs routes (contrat 0.56). -->
     <p v-if="session.allows('campaign.stats')">
       <RouterLink :to="{ name: 'campaign-stats', params: { campaignId } }"
@@ -195,6 +203,8 @@ const thresholds = computed(() =>
         </table>
       </TableScroll>
     </section>
+
+    <CampaignHistory :campaign-id="campaignId" />
   </template>
 </template>
 

@@ -464,14 +464,12 @@ function applyUpdate(
       }
     }
   }
-  const thresholds = isPlainObject(record.thresholds)
-    ? Object.fromEntries(
-        Object.entries(record.thresholds).map(([code, params]) => [
-          code,
-          isPlainObject(params) ? { ...params } : params,
-        ]),
-      )
-    : {}
+  // Une campagne en préparation a des seuils bien formés : elle n'a été réglée que par ici.
+  const thresholds = Object.fromEntries(
+    Object.entries(record.thresholds as Record<string, Record<string, unknown>>).map(
+      ([code, params]) => [code, { ...params }],
+    ),
+  )
   for (const [code, params] of Object.entries(body.thresholds ?? {})) {
     for (const [param, value] of Object.entries(params)) {
       const own = isPlainObject(thresholds[code]) ? thresholds[code] : {}

@@ -4,6 +4,7 @@ import { ACCESS_TYPES, landingRoute, type AccessType } from '@/auth/access'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useSessionStore } from '@/auth/session'
 import CampaignCreateView from '@/views/CampaignCreateView.vue'
+import CampaignSettingsView from '@/views/CampaignSettingsView.vue'
 import CampaignsView from '@/views/CampaignsView.vue'
 import CampaignStatsView from '@/views/CampaignStatsView.vue'
 import CampaignView from '@/views/CampaignView.vue'
@@ -117,6 +118,18 @@ export const routes: RouteRecordRaw[] = [
     name: 'campaign',
     component: CampaignView,
     meta: { title: 'Campagne', access: PM_AND_ADMIN, section: 'campaigns' },
+  },
+  {
+    // Configurer une campagne en préparation (contrat 0.79, ligne I) : ce que la personne
+    // règle se décide sur le droit que le serveur rend avec le détail.
+    path: '/campagnes/:campaignId(\\d+)/configurer',
+    name: 'campaign-settings',
+    component: CampaignSettingsView,
+    meta: {
+      title: 'Configurer la campagne',
+      access: PERMISSIONS['campaign.editSettings'],
+      section: 'campaigns',
+    },
   },
   {
     // Les statistiques d'une campagne, pour l'admin et le project manager de ses projets
