@@ -7,6 +7,7 @@ import { fakeToken } from '@/mocks/session'
 import { createFakeTransport, type FakeReply, type FakeTransportOptions } from '@/mocks/transport'
 import { TEST_API_BASE_URL } from '../../../tests/support/api'
 import { mountAs } from '../../../tests/support/mountAs'
+import { tenue } from '../../../tests/support/statistiques'
 
 /**
  * Compléments aux tests d'abord de qa (CampaignStart.spec.ts), écrits par frontend-dev :
@@ -69,12 +70,31 @@ describe('La page du démarrage : compléments', () => {
     expect(text(wrapper)).toContain('Cette page ne vous est pas ouverte.')
   })
 
-  it("la liste des campagnes en panne : son état d'erreur, et le formulaire reste", async () => {
+  it("la liste des campagnes en panne : « Réessayer » d'abord, pas de « Démarrer »", async () => {
+    let reads = 0
     const { wrapper } = await open('/campagnes/11/demarrer', 'projectManager', {
-      'GET /campaigns': { status: 503, body: { detail: 'Indisponible' } },
+      'GET /campaigns': () =>
+        reads++ === 0
+          ? { status: 503, body: { detail: 'Indisponible' } }
+          : { status: 200, body: { total: 0, limit: 1000, offset: 0, campaigns: [] } },
     })
     const section = wrapper.find('section[aria-labelledby="start-neighbours-title"]')
-    expect(section.find('[role="alert"]').exists()).toBe(true)
+    expect(wrapper.find('main form').exists()).toBe(false)
+    await section.find('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(text(wrapper)).toContain('Aucune autre campagne démarrée dans ce projet.')
+    expect(wrapper.find('main form').exists()).toBe(true)
+  })
+
+  it('pendant le chargement de la liste, aucun « Démarrer »', async () => {
+    const held = tenue()
+    const { wrapper } = await open('/campagnes/11/demarrer', 'projectManager', {
+      'GET /campaigns': held.handler,
+    })
+    expect(text(wrapper)).toContain('Chargement des campagnes')
+    expect(wrapper.find('main form').exists()).toBe(false)
+    held.liberer({ status: 200, body: { total: 0, limit: 1000, offset: 0, campaigns: [] } })
+    await flushPromises()
     expect(wrapper.find('main form').exists()).toBe(true)
   })
 
@@ -95,6 +115,55 @@ describe('La page du démarrage : compléments', () => {
 })
 
 describe("Le réglage d'une campagne démarrée : compléments", () => {
+  for (const stored of [-1, 0, 2_000_000]) {
+    it(`un seuil enregistré à ${stored}, que le champ ne sait pas relire : montré tel quel, rien ne part sans geste`, async () => {
+      const posted: unknown[] = []
+      const reply = await detail(11, 'projectManager', (body) => {
+        body.thresholds = { TRK_KEYFRAME_SPACING: { spacing: stored } }
+      })
+      const { wrapper } = await open('/campagnes/11/configurer', 'projectManager', {
+        'GET /campaigns/11': reply,
+        'PATCH /campaigns/11': (request) => {
+          posted.push(request.json)
+          return { status: 422, body: { detail: [] } }
+        },
+      })
+      const spacing = wrapper.find<HTMLInputElement>('[id="seuil-TRK_KEYFRAME_SPACING-spacing"]')
+      expect(spacing.element.value).toBe('')
+      expect(text(wrapper)).toContain(`enregistré : « ${stored} », forme inattendue`)
+      expect(text(wrapper)).not.toContain('modification non enregistrée')
+      // Changer seulement le nom : le nom part seul, sans erreur sur le seuil.
+      const name = wrapper.findAll('main label').find((l) => l.text().trim() === 'Nom')!
+      await wrapper.find(`[id="${name.attributes('for')}"]`).setValue('Campagne démo C')
+      await wrapper.find('main form').trigger('submit')
+      await flushPromises()
+      expect(posted).toEqual([{ name: 'Campagne démo C' }])
+      expect(spacing.attributes('aria-invalid')).toBeUndefined()
+    })
+  }
+
+  it('« Revenir au défaut » sur un nombre que le champ ne sait pas relire envoie null', async () => {
+    const posted: unknown[] = []
+    const reply = await detail(11, 'projectManager', (body) => {
+      body.thresholds = { TRK_KEYFRAME_SPACING: { spacing: 0 } }
+    })
+    const { wrapper } = await open('/campagnes/11/configurer', 'projectManager', {
+      'GET /campaigns/11': reply,
+      'PATCH /campaigns/11': (request) => {
+        posted.push(request.json)
+        return { status: 422, body: { detail: [] } }
+      },
+    })
+    const block = wrapper.find('[aria-labelledby="regle-TRK_KEYFRAME_SPACING"]')
+    await block
+      .findAll('button')
+      .find((b) => b.text() === 'Revenir au défaut')!
+      .trigger('click')
+    await wrapper.find('main form').trigger('submit')
+    await flushPromises()
+    expect(posted).toEqual([{ thresholds: { TRK_KEYFRAME_SPACING: { spacing: null } } }])
+  })
+
   it('une campagne démarrée sans motif : « aucun motif », en texte', async () => {
     const { wrapper } = await open('/campagnes/9/configurer', 'admin')
     expect(text(wrapper)).toContain('aucun motif')

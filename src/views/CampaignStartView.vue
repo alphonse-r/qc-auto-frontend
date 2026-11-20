@@ -133,6 +133,15 @@ async function submit(): Promise<void> {
   }
 }
 
+/**
+ * La liste des campagnes démarrées est affichée : « Démarrer » l'attend (revue d'architect,
+ * section 10). Si elle ne vient pas, la page propose d'abord « Réessayer ».
+ */
+const listShown = computed(
+  () =>
+    neighbours.data.value !== null && !neighbours.loading.value && neighbours.error.value === null,
+)
+
 const blocked = computed(() => refused.value || campaign.error.value?.kind === 'forbidden')
 const missing = computed(() => gone.value || campaign.error.value?.kind === 'notFound')
 const startedAlready = computed(() => alreadyStarted.value || detail.value?.state === 'started')
@@ -243,7 +252,8 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
       </template>
     </section>
 
-    <form novalidate class="start" @submit.prevent="submit">
+    <!-- « Démarrer » attend que la liste soit affichée : on ne démarre pas sans l'avoir lue. -->
+    <form v-if="listShown" novalidate class="start" @submit.prevent="submit">
       <ErrorState v-if="formError" :message="formError.message" :retryable="false" />
       <BaseField v-model="reason" label="Raison (facultative)" :error="reasonError" />
       <BaseButton type="submit" variant="primary" :busy="sending">Démarrer</BaseButton>

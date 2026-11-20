@@ -108,13 +108,25 @@ function readRaw(code: string, param: string): unknown {
 /** La valeur lue d'un seuil : un nombre, ou null (le défaut, ou une forme inattendue). */
 function readThreshold(code: string, param: string): number | null {
   const value = readRaw(code, param)
-  return typeof value === 'number' ? value : null
+  return readable(value) ? value : null
 }
 
-/** Un paramètre enregistré sous une forme inattendue (un texte, un booléen…), ou undefined. */
+/**
+ * Un nombre que le champ sait écrire et relire à l'identique : strictement positif, d'un
+ * million au plus. Une campagne d'avant peut porter -1, 0 ou 2 000 000, posés à la main, que
+ * le serveur laisse en place (revue d'architect, section 10).
+ */
+function readable(value: unknown): value is number {
+  return typeof value === 'number' && parseThreshold(formatThreshold(value)) === value
+}
+
+/**
+ * Un paramètre enregistré que le champ ne sait pas relire (un texte, un booléen, un nombre
+ * hors des bornes), ou undefined : montré tel quel, le champ vide, rien n'en part sans geste.
+ */
 function unexpectedValue(code: string, param: string): unknown {
   const value = readRaw(code, param)
-  return value === undefined || value === null || typeof value === 'number' ? undefined : value
+  return value === undefined || value === null || readable(value) ? undefined : value
 }
 
 /** Une valeur reçue, en texte : un texte tel quel, le reste en écriture JSON. */
