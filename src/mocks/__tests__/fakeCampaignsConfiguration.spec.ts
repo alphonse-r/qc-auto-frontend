@@ -167,16 +167,29 @@ describe('le faux serveur, régler une campagne en préparation', () => {
     expect((await api.listCampaignHistory(11, PAGE)).changes[0]!.reason).toBeNull()
   })
 
-  it('409 pour une campagne démarrée, puis pour un nom pris dans le projet', async () => {
-    const { client } = sharedApi('admin')
-    await expect(patch(client, 3, { name: 'Autre nom' })).rejects.toMatchObject({
-      kind: 'conflict',
-      message: 'Campagne déjà démarrée',
-    })
+  it("409 pour le motif changé d'une campagne démarrée, puis pour un nom pris dans le projet", async () => {
+    const { api, client } = sharedApi('admin')
     await expect(patch(client, 11, { name: 'Campagne démo' })).rejects.toMatchObject({
       kind: 'conflict',
       message: 'Une campagne de ce nom existe déjà dans ce projet',
     })
+    // Contrat 0.82 : démarrée, une campagne se règle encore, sauf son motif.
+    await expect(patch(client, 3, { dataset_pattern: 'LOT\\_AUTRE\\_%' })).rejects.toMatchObject({
+      kind: 'conflict',
+      message: 'Campagne déjà démarrée',
+    })
+    const renamed = await api.updateCampaign(3, {
+      name: 'Campagne démo renommée',
+      dataset_pattern: 'LOT\\_DEMO\\_%',
+    })
+    expect([renamed.name, renamed.dataset_pattern, renamed.state]).toEqual([
+      'Campagne démo renommée',
+      'LOT\\_DEMO\\_%',
+      'started',
+    ])
+    // Le motif identique ne fait pas de ligne : seul le nom est écrit.
+    const history = await api.listCampaignHistory(3, PAGE)
+    expect(history.changes.map((c) => c.field)).toEqual(['name'])
   })
 
   it("404 comme à la lecture : inconnue, ou d'un projet qui n'est pas le sien", async () => {
