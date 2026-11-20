@@ -570,6 +570,28 @@ describe("les refus de l'API locale", () => {
     expect(await real.getCampaign(first!.id)).toEqual(detail)
   })
 
+  it('POST /campaigns/{campaign_id}/start en 422 seulement : rien ne démarre (contrat 0.82)', async () => {
+    // Précision 1 d'architect : un corps refusé seulement, jamais un 409 à vérifier, qui
+    // démarrerait pour de bon une campagne de la base que l'on croirait démarrée.
+    const page = { limit: 50, offset: 0 }
+    const first = (await real.listCampaigns(page)).campaigns[0]
+    expect(first, 'une campagne en base').toBeDefined()
+    const detail = await real.getCampaign(first!.id)
+    const before = (await real.listCampaignHistory(first!.id, page)).total
+    for (const json of [{ reason: 'Accord', state: 'started' }, ['Accord'], { reason: 5 }]) {
+      const path = `/campaigns/${first!.id}/start`
+      const refused = await kindOf(clientWith(() => token).request('POST', path, { json }))
+      expect(refused).toEqual(
+        await kindOf(
+          createTestApi('admin').client.request('POST', '/campaigns/11/start', { json }),
+        ),
+      )
+      expect(refused).toEqual({ kind: 'invalid', detail: null })
+    }
+    expect(await real.getCampaign(first!.id)).toEqual(detail)
+    expect((await real.listCampaignHistory(first!.id, page)).total).toBe(before)
+  })
+
   it("422 pour un filtre mal formé, sans jamais lire la liste d'erreurs (input)", async () => {
     const refused = await kindOf(
       real.listRunViolations(fileRunId, { rule: 'pas un code' }, { limit: 50, offset: 0 }),
