@@ -35,6 +35,7 @@ import {
   type GlobalExportTable,
 } from '@/api/endpoints'
 import { isApiError } from '@/api/errors'
+import type { RunList } from '@/api/types'
 import { countThresholds } from '@/mocks/fixtures/campaigns'
 import { FAKE_ADMIN_EMAIL, FAKE_IDAH_EMAIL } from '@/mocks/session'
 import { createFakeTransport } from '@/mocks/transport'
@@ -201,6 +202,38 @@ describe("la forme des réponses de l'API locale", () => {
       await real.listRuns({ limit: 50, offset: 0 }),
       await fake.listRuns({ limit: 50, offset: 0 }),
     )
+  })
+
+  it('GET /runs : le projet de chaque contrôle, et le paramètre project (ligne G)', async () => {
+    const client = clientWith(() => token)
+    const runsOf = (project: string) =>
+      client.request<RunList>('GET', '/runs', { query: { limit: 1000, offset: 0, project } })
+    const all = await real.listRuns({ limit: 1000, offset: 0 })
+    // Un contrôle fictif lié à un projet, ajouté en base pour ce test (le lot fictif n'en
+    // donne aucun) : les deux champs y sont des textes, ailleurs null (contrat 0.75).
+    const linked = all.runs.find((run) => run.platform_project_id !== null)
+    expect(linked, 'un contrôle lié à un projet en base').toBeDefined()
+    expect([typeof linked!.platform, typeof linked!.platform_project_id]).toEqual([
+      'string',
+      'string',
+    ])
+    expect(
+      all.runs.every((run) => (run.platform === null) === (run.platform_project_id === null)),
+    ).toBe(true)
+    const detail = await real.getRun(linked!.run_id)
+    expectSameShape('run', detail, await fake.getRun(44))
+    expect([detail.platform, detail.platform_project_id]).toEqual([
+      linked!.platform,
+      linked!.platform_project_id,
+    ])
+    // project ne fait que restreindre, et un projet que personne n'a rend une liste vide.
+    const own = await runsOf(linked!.platform_project_id!)
+    expectSameShape('runs?project', own, await fake.listRuns({ limit: 50, offset: 0 }))
+    expect(own.runs.map((run) => run.run_id)).toContain(linked!.run_id)
+    expect(own.runs.every((run) => run.platform_project_id === linked!.platform_project_id)).toBe(
+      true,
+    )
+    expect(await runsOf('projet-fictif-absent')).toMatchObject({ total: 0, runs: [] })
   })
 
   it('GET /campaigns et GET /campaigns/{campaign_id}, avec leurs comptes', async () => {
@@ -397,8 +430,11 @@ describe("les refus de l'API locale", () => {
     expect((await kindOf(anonymous.listRules())).kind).toBe('unauthenticated')
   })
 
-  it('404 pour un contrôle inconnu, sur son journal comme sur ses alertes', async () => {
+  it('404 pour un contrôle inconnu, sur son journal comme sur ses alertes ; 422 pour un identifiant non entier', async () => {
     expect((await kindOf(real.getRun(999_999_999))).kind).toBe('notFound')
+    // Le faux serveur répond 422 comme le serveur (ligne G), avant tout autre refus.
+    expect(await kindOf(real.getRun(1.5))).toEqual({ kind: 'invalid', detail: null })
+    expect(await kindOf(fake.getRun(1.5))).toEqual({ kind: 'invalid', detail: null })
     // Contrat 0.30 : les alertes d'un contrôle inconnu répondent 404, et non une page vide.
     expect(
       (await kindOf(real.listRunViolations(999_999_999, {}, { limit: 50, offset: 0 }))).kind,
