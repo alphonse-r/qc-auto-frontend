@@ -149,6 +149,24 @@ describe('E2 Lots pour le project manager', () => {
     })
   })
 
+  // Validation de e1175d9 (qa) : deux témoins contre trois mutants qui survivaient.
+  it('témoin : le nom gardé par la session, une fois la liste des projets lue', async () => {
+    const { wrapper, router } = await ouvrir('/projets')
+    await aller(router, '/lots')
+    expect(colonne(wrapper, 'Projet')).toEqual([
+      'Projet démo A',
+      'Projet démo A',
+      'identifiant 102',
+    ])
+  })
+
+  it('témoin : sous le 403, ni la recherche par nom ni l’état du service', async () => {
+    const { wrapper } = await ouvrir('/lots', { 'GET /runs': FORBIDDEN_REPLY })
+    expect(wrapper.find('main form').exists()).toBe(false)
+    expect(wrapper.find('main .health').exists()).toBe(false)
+    expect(texte(wrapper)).not.toContain('Ouvrir un lot par son nom')
+  })
+
   it('un 404 : pas de repli par nom de lot pour lui non plus', async () => {
     const { wrapper } = await ouvrir('/lots', {
       'GET /runs': { status: 404, body: { detail: 'Not Found' } },
