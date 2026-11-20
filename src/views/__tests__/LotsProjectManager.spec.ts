@@ -77,31 +77,25 @@ const fil = (wrapper: VueWrapper) => wrapper.findAll('nav[aria-label="Fil d\'Ari
 // --------------------------------------------------------------------------
 
 describe("Lots du project manager : l'historique d'un lot dans un projet", () => {
-  it.fails(
-    'lit ses contrôles du lot dans ce projet, par GET /runs, jamais par le nom seul',
-    async () => {
-      const { wrapper, demandes } = await ouvrir('/lots/LOT_DEMO_01?projet=101')
-      expect(lignes(wrapper)).toEqual(['n° 43', 'n° 42'])
-      expect(de(demandes, RUNS).map((d) => d.query)).toEqual([
-        expect.objectContaining({ dataset: 'LOT_DEMO_01', project: '101', limit: '1000' }),
-      ])
-      expect(de(demandes, HISTORIQUE_PAR_NOM)).toEqual([])
-    },
-  )
+  it('lit ses contrôles du lot dans ce projet, par GET /runs, jamais par le nom seul', async () => {
+    const { wrapper, demandes } = await ouvrir('/lots/LOT_DEMO_01?projet=101')
+    expect(lignes(wrapper)).toEqual(['n° 43', 'n° 42'])
+    expect(de(demandes, RUNS).map((d) => d.query)).toEqual([
+      expect.objectContaining({ dataset: 'LOT_DEMO_01', project: '101', limit: '1000' }),
+    ])
+    expect(de(demandes, HISTORIQUE_PAR_NOM)).toEqual([])
+  })
 
-  it.fails(
-    'sans « Lancé par » : la preuve perdue avec l’historique par nom, reprise ici',
-    async () => {
-      const { wrapper } = await ouvrir('/lots/LOT_DEMO_01?projet=101')
-      expect(lignes(wrapper).length).toBeGreaterThan(0)
-      expect(enTetes(wrapper)).not.toContain('Lancé par')
-      for (const tr of wrapper.findAll('main tbody tr')) {
-        expect(tr.findAll('td')).toHaveLength(enTetes(wrapper).length)
-      }
-    },
-  )
+  it('sans « Lancé par » : la preuve perdue avec l’historique par nom, reprise ici', async () => {
+    const { wrapper } = await ouvrir('/lots/LOT_DEMO_01?projet=101')
+    expect(lignes(wrapper).length).toBeGreaterThan(0)
+    expect(enTetes(wrapper)).not.toContain('Lancé par')
+    for (const tr of wrapper.findAll('main tbody tr')) {
+      expect(tr.findAll('td')).toHaveLength(enTetes(wrapper).length)
+    }
+  })
 
-  it.fails('le fil d’Ariane : Projets › le projet › le lot', async () => {
+  it('le fil d’Ariane : Projets › le projet › le lot', async () => {
     const { wrapper } = await ouvrir('/lots/LOT_DEMO_01?projet=101')
     const etapes = fil(wrapper).map((li) => li.text())
     expect(etapes[0]).toBe('Projets')
@@ -118,15 +112,12 @@ describe("Lots du project manager : l'historique d'un lot dans un projet", () =>
     ['projet=zz%20yy', 'espace'],
     ['projet=101&projet=102', 'deux valeurs'],
   ] as const) {
-    it.fails(
-      `un projet refusé (${cas}) : « Projet introuvable. », sans aucune demande`,
-      async () => {
-        const { wrapper, demandes } = await ouvrir(`/lots/LOT_DEMO_01?${requete}`)
-        expect(texte(wrapper)).toContain(INTROUVABLE)
-        expect(de(demandes, RUNS)).toEqual([])
-        expect(de(demandes, HISTORIQUE_PAR_NOM)).toEqual([])
-      },
-    )
+    it(`un projet refusé (${cas}) : « Projet introuvable. », sans aucune demande`, async () => {
+      const { wrapper, demandes } = await ouvrir(`/lots/LOT_DEMO_01?${requete}`)
+      expect(texte(wrapper)).toContain(INTROUVABLE)
+      expect(de(demandes, RUNS)).toEqual([])
+      expect(de(demandes, HISTORIQUE_PAR_NOM)).toEqual([])
+    })
   }
 
   it('témoin : il ne retient pas le lot, la liste des lots récents est le repli de l’admin', async () => {
@@ -140,29 +131,26 @@ describe("Lots du project manager : l'historique d'un lot dans un projet", () =>
 // --------------------------------------------------------------------------
 
 describe('Lots du project manager : sans ?projet=', () => {
-  it.fails('un seul projet : il y va, la portée gardée', async () => {
+  it('un seul projet : il y va, la portée gardée', async () => {
     const { wrapper, router } = await ouvrir('/lots/LOT_DEMO_01?portee=lot')
     expect(router.currentRoute.value.query).toEqual({ portee: 'lot', projet: '101' })
     expect(lignes(wrapper)).toEqual(['n° 42'])
   })
 
-  it.fails(
-    'plusieurs projets : il les propose, du contrôle le plus récent au plus ancien',
-    async () => {
-      const { wrapper, router } = await ouvrir('/lots/LOT_PILOTE_01')
-      expect(texte(wrapper)).toContain(PLUSIEURS)
-      const liens = wrapper
-        .findAll('main a')
-        .map((a) => a.attributes('href'))
-        .filter((href) => href?.startsWith('/lots/'))
-      expect(liens).toEqual(['/lots/LOT_PILOTE_01?projet=102', '/lots/LOT_PILOTE_01?projet=101'])
-      expect(wrapper.find('main table').exists()).toBe(false)
-      expect(router.currentRoute.value.query).toEqual({})
-    },
-  )
+  it('plusieurs projets : il les propose, du contrôle le plus récent au plus ancien', async () => {
+    const { wrapper, router } = await ouvrir('/lots/LOT_PILOTE_01')
+    expect(texte(wrapper)).toContain(PLUSIEURS)
+    const liens = wrapper
+      .findAll('main a')
+      .map((a) => a.attributes('href'))
+      .filter((href) => href?.startsWith('/lots/'))
+    expect(liens).toEqual(['/lots/LOT_PILOTE_01?projet=102', '/lots/LOT_PILOTE_01?projet=101'])
+    expect(wrapper.find('main table').exists()).toBe(false)
+    expect(router.currentRoute.value.query).toEqual({})
+  })
 
   for (const lot of ['LOT_DEMO_02', 'LOT_INCONNU_9']) {
-    it.fails(`aucun projet (${lot}) : l’état vide d’aujourd’hui`, async () => {
+    it(`aucun projet (${lot}) : l’état vide d’aujourd’hui`, async () => {
       const { wrapper } = await ouvrir(`/lots/${lot}`)
       expect(texte(wrapper)).toContain(`Aucun contrôle enregistré pour « ${lot} »`)
       expect(texte(wrapper)).not.toContain("Vous n'avez pas accès")
@@ -175,7 +163,7 @@ describe('Lots du project manager : sans ?projet=', () => {
 // --------------------------------------------------------------------------
 
 describe("Lots du project manager : d'un projet à l'autre sur le même lot", () => {
-  it.fails('de 101 à 102 : les contrôles du nouveau projet, rien du précédent', async () => {
+  it('de 101 à 102 : les contrôles du nouveau projet, rien du précédent', async () => {
     const { wrapper, router } = await ouvrir('/lots/LOT_PILOTE_01?projet=101')
     expect(lignes(wrapper)).toEqual(['n° 46'])
     await aller(router, '/lots/LOT_PILOTE_01?projet=102')
@@ -183,18 +171,15 @@ describe("Lots du project manager : d'un projet à l'autre sur le même lot", ()
     expect(texte(wrapper)).not.toContain('n° 46')
   })
 
-  it.fails(
-    'd’un projet refusé à un projet valable : le même écran qu’à l’arrivée directe',
-    async () => {
-      const direct = await ouvrir('/lots/LOT_PILOTE_01?projet=102')
-      const attendu = texte(direct.wrapper)
-      direct.wrapper.unmount()
-      const { wrapper, router } = await ouvrir('/lots/LOT_PILOTE_01?projet=zz%20yy')
-      await aller(router, '/lots/LOT_PILOTE_01?projet=102')
-      expect(texte(wrapper)).toBe(attendu)
-      expect(lignes(wrapper)).toEqual(['n° 44'])
-    },
-  )
+  it('d’un projet refusé à un projet valable : le même écran qu’à l’arrivée directe', async () => {
+    const direct = await ouvrir('/lots/LOT_PILOTE_01?projet=102')
+    const attendu = texte(direct.wrapper)
+    direct.wrapper.unmount()
+    const { wrapper, router } = await ouvrir('/lots/LOT_PILOTE_01?projet=zz%20yy')
+    await aller(router, '/lots/LOT_PILOTE_01?projet=102')
+    expect(texte(wrapper)).toBe(attendu)
+    expect(lignes(wrapper)).toEqual(['n° 44'])
+  })
 })
 
 // --------------------------------------------------------------------------
@@ -212,7 +197,7 @@ describe('Lots du project manager : les erreurs, et l’admin', () => {
   })
 
   for (const statut of [429, 502, 503]) {
-    it.fails(`un ${statut} : l’état d’erreur, pas un refus`, async () => {
+    it(`un ${statut} : l’état d’erreur, pas un refus`, async () => {
       const reponse: FakeReply = { status: statut, body: { detail: 'Indisponible' } }
       const { wrapper } = await ouvrir('/lots/LOT_DEMO_01?projet=101', { [RUNS]: reponse })
       expect(wrapper.find('main [role="alert"]').exists()).toBe(true)
@@ -264,37 +249,34 @@ function page(total: number): FakeReply {
 }
 
 describe("L'écran d'un projet : « Derniers contrôles »", () => {
-  it.fails(
-    'pour lui : les dix plus récents du projet, chacun menant à son lot dans ce projet',
-    async () => {
-      const { wrapper, demandes } = await ouvrir('/projets/101')
-      expect(derniers(wrapper).map((cellules) => cellules[0])).toEqual([
-        'LOT_DEMO_01',
-        'LOT_DEMO_01',
-        'LOT_PILOTE_01',
-      ])
-      expect(liensDe(wrapper, '/controles/')).toEqual([
-        '/controles/43',
-        '/controles/42',
-        '/controles/46',
-      ])
-      expect(liensDe(wrapper, '/lots/')).toEqual([
-        '/lots/LOT_DEMO_01?projet=101',
-        '/lots/LOT_DEMO_01?projet=101',
-        '/lots/LOT_PILOTE_01?projet=101',
-      ])
-      expect(
-        zone(wrapper, 'Derniers contrôles')
-          .findAll('thead th')
-          .map((th) => th.text()),
-      ).toEqual(['Lot', 'Date du contrôle', 'Portée', 'Origine', 'Alertes'])
-      expect(de(demandes, RUNS).map((d) => d.query)).toContainEqual(
-        expect.objectContaining({ project: '101', limit: '10' }),
-      )
-    },
-  )
+  it('pour lui : les dix plus récents du projet, chacun menant à son lot dans ce projet', async () => {
+    const { wrapper, demandes } = await ouvrir('/projets/101')
+    expect(derniers(wrapper).map((cellules) => cellules[0])).toEqual([
+      'LOT_DEMO_01',
+      'LOT_DEMO_01',
+      'LOT_PILOTE_01',
+    ])
+    expect(liensDe(wrapper, '/controles/')).toEqual([
+      '/controles/43',
+      '/controles/42',
+      '/controles/46',
+    ])
+    expect(liensDe(wrapper, '/lots/')).toEqual([
+      '/lots/LOT_DEMO_01?projet=101',
+      '/lots/LOT_DEMO_01?projet=101',
+      '/lots/LOT_PILOTE_01?projet=101',
+    ])
+    expect(
+      zone(wrapper, 'Derniers contrôles')
+        .findAll('thead th')
+        .map((th) => th.text()),
+    ).toEqual(['Lot', 'Date du contrôle', 'Portée', 'Origine', 'Alertes'])
+    expect(de(demandes, RUNS).map((d) => d.query)).toContainEqual(
+      expect.objectContaining({ project: '101', limit: '10' }),
+    )
+  })
 
-  it.fails('pour l’admin : la même zone, ses liens vers le lot par son nom', async () => {
+  it('pour l’admin : la même zone, ses liens vers le lot par son nom', async () => {
     const { wrapper } = await ouvrir('/projets/101', {}, 'admin')
     expect(liensDe(wrapper, '/controles/')).toEqual([
       '/controles/43',
@@ -308,33 +290,30 @@ describe("L'écran d'un projet : « Derniers contrôles »", () => {
     ])
   })
 
-  it.fails('au-delà de dix : « Les 10 plus récents sur N. »', async () => {
+  it('au-delà de dix : « Les 10 plus récents sur N. »', async () => {
     const { wrapper } = await ouvrir('/projets/101', { [RUNS]: page(12) })
     expect(derniers(wrapper)).toHaveLength(10)
     expect(zone(wrapper, 'Derniers contrôles').text()).toContain('Les 10 plus récents sur 12.')
   })
 
-  it.fails('vide : « Aucun contrôle dans ce projet pour l’instant. »', async () => {
+  it('vide : « Aucun contrôle dans ce projet pour l’instant. »', async () => {
     const { wrapper } = await ouvrir('/projets/101', { [RUNS]: page(0) })
     expect(zone(wrapper, 'Derniers contrôles').text()).toContain(
       "Aucun contrôle dans ce projet pour l'instant.",
     )
   })
 
-  it.fails(
-    'd’un projet à l’autre sans quitter l’écran : les contrôles du nouveau, rien du précédent',
-    async () => {
-      const { wrapper, router } = await ouvrir('/projets/101')
-      expect(liensDe(wrapper, '/controles/')).toEqual([
-        '/controles/43',
-        '/controles/42',
-        '/controles/46',
-      ])
-      await aller(router, '/projets/102')
-      expect(liensDe(wrapper, '/controles/')).toEqual(['/controles/44'])
-      expect(texte(wrapper)).not.toContain('LOT_DEMO_01')
-    },
-  )
+  it('d’un projet à l’autre sans quitter l’écran : les contrôles du nouveau, rien du précédent', async () => {
+    const { wrapper, router } = await ouvrir('/projets/101')
+    expect(liensDe(wrapper, '/controles/')).toEqual([
+      '/controles/43',
+      '/controles/42',
+      '/controles/46',
+    ])
+    await aller(router, '/projets/102')
+    expect(liensDe(wrapper, '/controles/')).toEqual(['/controles/44'])
+    expect(texte(wrapper)).not.toContain('LOT_DEMO_01')
+  })
 
   it('témoin : pour un identifiant refusé, ni zone ni demande', async () => {
     const { wrapper, demandes } = await ouvrir('/projets/zz%20yy')

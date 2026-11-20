@@ -55,7 +55,7 @@ describe("E3 Historique d'un lot", () => {
   // prouvait qu'il ne lisait pas l'historique par nom (403 : ni tableau ni « Lancé par ») ;
   // il prouve qu'il arrive dans son projet, toujours sans « Lancé par ». Qu'il n'interroge
   // jamais l'historique par nom est prouvé dans LotsProjectManager.spec.ts.
-  it.fails('mène le project manager à son lot dans son projet, sans « Lancé par »', async () => {
+  it('mène le project manager à son lot dans son projet, sans « Lancé par »', async () => {
     const pm = await openLot('/lots/LOT_DEMO_01', 'projectManager')
     expect(pm.router.currentRoute.value.query).toEqual({ projet: '101' })
     expect(pm.wrapper.find('main table').exists()).toBe(true)
@@ -216,7 +216,10 @@ describe("E3 Historique d'un lot", () => {
   })
 
   it('dit quand le lot est refusé, et propose « Réessayer » si le service est indisponible', async () => {
-    const forbidden = await openLot('/lots/LOT_DEMO_01', 'projectManager', {
+    // L'historique par nom est celui de l'admin depuis la ligne G : le refus de cette route
+    // se prouve avec lui. Le 403 du project manager, sur GET /runs, est dans
+    // LotsProjectManager.spec.ts.
+    const forbidden = await openLot('/lots/LOT_DEMO_01', 'admin', {
       fake: { overrides: { 'GET /datasets/LOT_DEMO_01/runs': { status: 403 } } },
     })
     expect(forbidden.wrapper.text()).toContain("Vous n'avez pas accès à ce lot.")

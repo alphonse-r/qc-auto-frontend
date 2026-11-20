@@ -172,13 +172,15 @@ export const RUNS: Record<number, Run> = {
     ],
     violations: 1,
     comparison: {
+      // Sur la vidéo 1, le 42 avait quatre alertes, dont l'incohérence d'export du
+      // développeur : trois sont corrigées, une persiste (même objet, même image).
       previous_run_id: 42,
-      previous: 3,
-      fixed: 2,
+      previous: 4,
+      fixed: 3,
       persisting: 1,
       new: 0,
       summary:
-        'Sur cette vidéo, 3 signalement(s) au contrôle précédent : 2 corrigé(s), 1 persistant(s), 0 nouveau(x)',
+        'Sur cette vidéo, 4 signalement(s) au contrôle précédent : 3 corrigé(s), 1 persistant(s), 0 nouveau(x)',
     },
     media: 'video_demo_001.mp4',
     notes: null,

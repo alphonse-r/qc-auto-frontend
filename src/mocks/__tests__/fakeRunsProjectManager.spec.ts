@@ -160,6 +160,79 @@ describe('le faux serveur, les contrôles du project manager', () => {
   }
 })
 
+type TestApi = ReturnType<typeof createTestApi>['api']
+
+/**
+ * Les alertes d'un contrôle pour l'appelant, sur la vidéo `entryId` si elle est donnée,
+ * sinon sur tout le lot (la somme de son journal, présente même sans total).
+ */
+async function alertsOf(api: TestApi, runId: number, entryId: string | null): Promise<number> {
+  if (entryId === null) {
+    return (await api.getRun(runId)).rules.reduce((sum, rule) => sum + rule.violations, 0)
+  }
+  const page = await api.listRunViolations(runId, { entry_id: entryId }, { limit: 1000, offset: 0 })
+  return page.total
+}
+
+describe('le faux serveur, la comparaison au contrôle précédent (contrat 0.77)', () => {
+  // La règle du serveur, à périmètre inchangé (la vidéo du contrôle, ou tout le lot) :
+  // persistantes + nouvelles = ses alertes ; corrigées + persistantes = précédent = les
+  // alertes du contrôle précédent. Condition d'architect (section 13 du plan) : une alerte
+  // du développeur comptée dans « précédent » ne s'accorderait plus avec ce qu'il lit.
+  const WHO = [
+    ['admin', createTestApi('admin').api, [42, 43]],
+    ...PROJECT_MANAGERS.map(([who, { api }]) => [who, api, [43]] as const),
+  ] as const
+
+  for (const [who, api, runIds] of WHO) {
+    it(`${who} : chaque comparaison suit la règle du serveur, sur ses alertes`, async () => {
+      for (const runId of runIds) {
+        const run = await api.getRun(runId)
+        const comparison = run.comparison!
+        expect(comparison, String(runId)).not.toBeNull()
+        const current = await alertsOf(api, runId, run.entry_id)
+        const previous = await alertsOf(api, comparison.previous_run_id, run.entry_id)
+        expect(
+          [
+            comparison.persisting + comparison.new,
+            comparison.previous,
+            comparison.fixed + comparison.persisting,
+          ],
+          String(runId),
+        ).toEqual([current, previous, previous])
+      }
+    })
+  }
+
+  for (const [who, { api }] of PROJECT_MANAGERS) {
+    it(`${who} : calculée sur ses seuls contrôles, null sans précédent`, async () => {
+      const run43 = await api.getRun(43)
+      // Son précédent lui est ouvert ; l'alerte du développeur de la vidéo 1 n'y compte pas.
+      expect(run43.comparison).toEqual({
+        previous_run_id: 42,
+        previous: 3,
+        fixed: 2,
+        persisting: 1,
+        new: 0,
+        summary:
+          'Sur cette vidéo, 3 signalement(s) au contrôle précédent : 2 corrigé(s), 1 persistant(s), 0 nouveau(x)',
+      })
+      await expect(api.getRun(42)).resolves.toMatchObject({ run_id: 42 })
+      // 42 : son précédent (37) n'a pas de projet. 44 et 46 : le même nom de lot dans son
+      // autre projet n'est jamais pris.
+      for (const runId of [42, 44, 46]) {
+        expect((await api.getRun(runId)).comparison, String(runId)).toBeNull()
+      }
+    })
+  }
+
+  it("l'admin garde la comparaison des données fictives, alerte du développeur comprise", async () => {
+    const { api } = createTestApi('admin')
+    expect(await api.getRun(43)).toEqual(RUNS[43])
+    expect((await api.getRun(43)).comparison?.previous).toBe(4)
+  })
+})
+
 describe("le faux serveur, l'ordre des refus des contrôles", () => {
   const down = idahApi(FAKE_IDAH_PROFILE_DOWN_TOKEN)
   const annotator = idahApi(FAKE_IDAH_TOKENS.annotateur)

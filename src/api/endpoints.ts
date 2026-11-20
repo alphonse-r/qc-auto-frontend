@@ -104,8 +104,10 @@ export function createApi(client: ApiClient) {
 
     listRules: (signal?: AbortSignal) => client.request<Rule[]>('GET', '/rules', { signal }),
 
-    listRuns: (page: PageRequest, dataset?: string, signal?: AbortSignal) =>
-      client.request<RunList>('GET', '/runs', { query: { ...page, dataset }, signal }),
+    listRuns: (page: PageRequest & ProjectFilter, dataset?: string, signal?: AbortSignal) =>
+      withProject(page.project, () =>
+        client.request<RunList>('GET', '/runs', { query: { ...page, dataset }, signal }),
+      ),
 
     getRun: (runId: number, signal?: AbortSignal) =>
       client.request<Run>('GET', apiPath`/runs/${runId}`, { signal }),

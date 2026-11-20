@@ -219,24 +219,19 @@ describe('E4 et E5 pour le project manager', () => {
   // précédent », comme pour l'admin. Ce test prouvait que `null` ne montrait rien pour lui
   // (point tranché 1 d'architect, `comparisonWithheld`) ; il prouve désormais qu'il lit la
   // comparaison comme l'admin. Le faux la calcule avec l'écran (frontend-dev).
-  it.fails(
-    'sa comparaison se lit comme celle de l’admin : le bloc, ou « Premier contrôle »',
-    async () => {
-      // 43 : son précédent, 42, lui est ouvert.
-      const avecPrecedent = await ouvrir('/controles/43')
-      expect(avecPrecedent.wrapper.find('main .comparison').exists()).toBe(true)
-      avecPrecedent.wrapper.unmount()
-      // 42 : son précédent, 37, n'a pas de projet.
-      const lot = await ouvrir('/controles/42')
-      expect(texte(lot.wrapper)).toContain('Premier contrôle de ce lot : pas de comparaison.')
-      lot.wrapper.unmount()
-      // 44 : le même nom de lot dans son autre projet (46) n'est jamais pris.
-      const video = await ouvrir('/controles/44')
-      expect(texte(video.wrapper)).toContain(
-        'Premier contrôle de cette vidéo : pas de comparaison.',
-      )
-    },
-  )
+  it('sa comparaison se lit comme celle de l’admin : le bloc, ou « Premier contrôle »', async () => {
+    // 43 : son précédent, 42, lui est ouvert.
+    const avecPrecedent = await ouvrir('/controles/43')
+    expect(avecPrecedent.wrapper.find('main .comparison').exists()).toBe(true)
+    avecPrecedent.wrapper.unmount()
+    // 42 : son précédent, 37, n'a pas de projet.
+    const lot = await ouvrir('/controles/42')
+    expect(texte(lot.wrapper)).toContain('Premier contrôle de ce lot : pas de comparaison.')
+    lot.wrapper.unmount()
+    // 44 : le même nom de lot dans son autre projet (46) n'est jamais pris.
+    const video = await ouvrir('/controles/44')
+    expect(texte(video.wrapper)).toContain('Premier contrôle de cette vidéo : pas de comparaison.')
+  })
 
   it('témoin : l’admin garde « Premier contrôle de ce lot » quand comparison vaut null', async () => {
     const { wrapper } = await ouvrir(
