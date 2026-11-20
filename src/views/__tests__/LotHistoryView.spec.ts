@@ -37,7 +37,7 @@ describe("E3 Historique d'un lot", () => {
     expect(first.find('a').attributes('href')).toBe('/controles/43')
   })
 
-  it("montre à l'admin qui a lancé chaque contrôle du lot ; pas au project manager", async () => {
+  it("montre à l'admin qui a lancé chaque contrôle du lot", async () => {
     const admin = await openLot()
     expect(admin.wrapper.findAll('thead th').at(-1)!.text()).toBe('Lancé par')
     expect(
@@ -48,13 +48,21 @@ describe("E3 Historique d'un lot", () => {
     expect(
       admin.wrapper.find('[role="region"][aria-label="Tableau des contrôles du lot"]').exists(),
     ).toBe(true)
-
-    const pm = await openLot('/lots/LOT_DEMO_01', 'projectManager')
-    expect(pm.wrapper.findAll('thead th').map((th) => th.text())).not.toContain('Lancé par')
-    expect(pm.wrapper.findAll('tbody tr')[0]!.findAll('td')).toHaveLength(
-      pm.wrapper.findAll('thead th').length,
-    )
   })
+
+  // Ligne G (précision 4 d'architect) : l'historique par nom est fermé au project manager
+  // (403). La moitié « pas au project manager » du test précédent prouvait qu'il ne voyait
+  // pas la colonne « Lancé par » ; il ne voit plus du tout cet historique. Son historique
+  // par projet (seconde branche) devra prouver de nouveau l'absence de la colonne.
+  it.fails(
+    "refuse l'historique par nom au project manager : ni tableau, ni « Lancé par »",
+    async () => {
+      const pm = await openLot('/lots/LOT_DEMO_01', 'projectManager')
+      expect(pm.wrapper.find('main').text()).toContain("Vous n'avez pas accès à ce lot.")
+      expect(pm.wrapper.find('table').exists()).toBe(false)
+      expect(pm.wrapper.find('main').text()).not.toContain('Lancé par')
+    },
+  )
 
   it("filtre par portée, dans l'adresse", async () => {
     const { wrapper, router } = await openLot()
