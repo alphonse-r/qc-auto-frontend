@@ -222,7 +222,7 @@ describe('Configurer une campagne : qui, et par où', () => {
 
     // Troisième branche : ce témoin prouvait qu'une campagne démarrée n'avait pas de lien.
     // Démarrée, elle se règle désormais (contrat 0.82) : le lien s'y ouvre.
-    it.fails(`${acces} : une campagne démarrée a son lien pour la configurer`, async () => {
+    it(`${acces} : une campagne démarrée a son lien pour la configurer`, async () => {
       const { wrapper } = await ouvrir(`/campagnes/${DEMARREE}`, {}, acces)
       const lien = wrapper.findAll('main a').find((a) => a.text() === 'Configurer la campagne')
       expect(lien?.attributes('href')).toBe(`/campagnes/${DEMARREE}/configurer`)
@@ -232,7 +232,7 @@ describe('Configurer une campagne : qui, et par où', () => {
   // Troisième branche : ce test prouvait qu'une campagne démarrée refusait le formulaire,
   // sans rien envoyer. Elle se règle désormais ; ce qui ne doit toujours pas partir, c'est
   // son motif, même identique (précision 6 d'architect).
-  it.fails('une campagne démarrée : le formulaire, le motif en texte, jamais envoyé', async () => {
+  it('une campagne démarrée : le formulaire, le motif en texte, jamais envoyé', async () => {
     const { wrapper, demandes } = await ouvrir(`/campagnes/${DEMARREE}/configurer`, {
       [`PATCH /campaigns/${DEMARREE}`]: NOTER,
     })
@@ -573,33 +573,28 @@ describe('Configurer une campagne : les refus', () => {
   // Troisième branche : ce test prouvait qu'un 409 suivi d'une relecture « démarrée » le
   // disait, avec un lien. Démarrée, une campagne se règle encore : seul un motif changé
   // reçoit ce 409, et l'écran le dit en figeant le motif.
-  it.fails(
-    'un 409 sur un motif, campagne démarrée entre-temps : le motif devient du texte',
-    async () => {
-      let lectures = 0
-      const { wrapper, demandes } = await ouvrir(CONFIGURER, {
-        [REGLER]: { status: 409, body: { detail: 'Campagne déjà démarrée' } },
-        [DETAIL]: async () => {
-          const reponse = await detailDuFaux()
-          if (lectures++ > 0) {
-            Object.assign(reponse.body as object, {
-              state: 'started',
-              started_at: '2026-11-20T10:00:00Z',
-            })
-          }
-          return reponse
-        },
-      })
-      await champ(wrapper, 'Motif des noms de lots').setValue('LOT\\_DEMO\\_C\\_%')
-      await enregistrer(wrapper)
-      expect(compte(demandes, DETAIL)).toBe(2)
-      expect(texte(wrapper)).toContain(ENTRE_TEMPS)
-      const valeurs = wrapper
-        .findAll('main input')
-        .map((i) => (i.element as HTMLInputElement).value)
-      expect(valeurs).not.toContain('LOT\\_DEMO\\_C\\_%')
-    },
-  )
+  it('un 409 sur un motif, campagne démarrée entre-temps : le motif devient du texte', async () => {
+    let lectures = 0
+    const { wrapper, demandes } = await ouvrir(CONFIGURER, {
+      [REGLER]: { status: 409, body: { detail: 'Campagne déjà démarrée' } },
+      [DETAIL]: async () => {
+        const reponse = await detailDuFaux()
+        if (lectures++ > 0) {
+          Object.assign(reponse.body as object, {
+            state: 'started',
+            started_at: '2026-11-20T10:00:00Z',
+          })
+        }
+        return reponse
+      },
+    })
+    await champ(wrapper, 'Motif des noms de lots').setValue('LOT\\_DEMO\\_C\\_%')
+    await enregistrer(wrapper)
+    expect(compte(demandes, DETAIL)).toBe(2)
+    expect(texte(wrapper)).toContain(ENTRE_TEMPS)
+    const valeurs = wrapper.findAll('main input').map((i) => (i.element as HTMLInputElement).value)
+    expect(valeurs).not.toContain('LOT\\_DEMO\\_C\\_%')
+  })
 
   // Défaut trouvé à la validation de 096eb31 (qa) : feu vert d'architect, « si la
   // relecture échoue, l'état d'erreur ordinaire ». La relecture en échec gardait l'ancien

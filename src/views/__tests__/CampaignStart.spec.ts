@@ -174,7 +174,7 @@ async function envoyer(wrapper: VueWrapper) {
 // --------------------------------------------------------------------------
 
 describe('Démarrer une campagne : qui, et par où', () => {
-  it.fails('le project manager et l’admin démarrent, jamais l’opérateur', () => {
+  it('le project manager et l’admin démarrent, jamais l’opérateur', () => {
     expect(can('projectManager', 'campaign.start')).toBe(true)
     expect(can('admin', 'campaign.start')).toBe(true)
     expect(can('operator', 'campaign.start')).toBe(false)
@@ -185,7 +185,7 @@ describe('Démarrer une campagne : qui, et par où', () => {
   })
 
   for (const acces of ['projectManager', 'admin'] as const) {
-    it.fails(`${acces} : sur E9, « Démarrer la campagne… » mène à la page`, async () => {
+    it(`${acces} : sur E9, « Démarrer la campagne… » mène à la page`, async () => {
       const { wrapper, router } = await ouvrir(`/campagnes/${EN_PREPARATION}`, {}, acces)
       const lien = wrapper
         .findAll('main a')
@@ -203,7 +203,7 @@ describe('Démarrer une campagne : qui, et par où', () => {
     })
   }
 
-  it.fails('arrivé sur une campagne déjà démarrée : la phrase, un lien, rien ne part', async () => {
+  it('arrivé sur une campagne déjà démarrée : la phrase, un lien, rien ne part', async () => {
     const { wrapper, demandes } = await ouvrir(`/campagnes/${DEMARREE}/demarrer`)
     expect(texte(wrapper)).toContain(DEJA)
     expect(wrapper.findAll('main a').map((a) => a.attributes('href'))).toContain(
@@ -225,7 +225,7 @@ describe('Démarrer une campagne : qui, et par où', () => {
 // --------------------------------------------------------------------------
 
 describe('Démarrer une campagne : ce que la page fait relire', () => {
-  it.fails('la campagne, ce que démarrer change, et la règle de choix', async () => {
+  it('la campagne, ce que démarrer change, et la règle de choix', async () => {
     const { wrapper } = await ouvrir(DEMARRER)
     const page = texte(wrapper)
     expect(page).toContain('Campagne démo B')
@@ -240,7 +240,7 @@ describe('Démarrer une campagne : ce que la page fait relire', () => {
     expect(page).toMatch(/plus petit identifiant/)
   })
 
-  it.fails('les campagnes démarrées du même projet, avec leur motif', async () => {
+  it('les campagnes démarrées du même projet, avec leur motif', async () => {
     const { wrapper } = await ouvrir(DEMARRER)
     const section = zone(wrapper, 'Campagnes démarrées du même projet')
     expect(section.text()).toContain('Campagne démo')
@@ -248,39 +248,33 @@ describe('Démarrer une campagne : ce que la page fait relire', () => {
     expect(section.text()).not.toContain('Campagne démo B')
   })
 
-  it.fails('aucune autre campagne démarrée dans le projet : la page le dit', async () => {
+  it('aucune autre campagne démarrée dans le projet : la page le dit', async () => {
     const { wrapper } = await ouvrir(DEMARRER, {
       [LISTE]: { status: 200, body: { total: 0, limit: 1000, offset: 0, campaigns: [] } },
     })
     expect(texte(wrapper)).toContain(AUCUNE_AUTRE)
   })
 
-  it.fails(
-    'une campagne sans motif : la page dit qu’elle ne s’appliquera à aucun lot',
-    async () => {
-      const { wrapper } = await ouvrir(DEMARRER, {}, PM, {
-        id: EN_PREPARATION,
-        changer: (detail) => {
-          detail.dataset_pattern = null
-        },
-      })
-      expect(texte(wrapper)).toMatch(/aucun lot/)
-    },
-  )
+  it('une campagne sans motif : la page dit qu’elle ne s’appliquera à aucun lot', async () => {
+    const { wrapper } = await ouvrir(DEMARRER, {}, PM, {
+      id: EN_PREPARATION,
+      changer: (detail) => {
+        detail.dataset_pattern = null
+      },
+    })
+    expect(texte(wrapper)).toMatch(/aucun lot/)
+  })
 
-  it.fails(
-    'à l’arrivée : le détail, et une page de 1 000 campagnes du projet, une fois',
-    async () => {
-      const { wrapper, demandes } = await ouvrir(DEMARRER)
-      expect(wrapper.find('main form').exists()).toBe(true)
-      expect(de(demandes, DETAIL)).toHaveLength(1)
-      expect(de(demandes, LISTE).map((d) => d.query)).toEqual([
-        expect.objectContaining({ project: '101', limit: '1000' }),
-      ])
-    },
-  )
+  it('à l’arrivée : le détail, et une page de 1 000 campagnes du projet, une fois', async () => {
+    const { wrapper, demandes } = await ouvrir(DEMARRER)
+    expect(wrapper.find('main form').exists()).toBe(true)
+    expect(de(demandes, DETAIL)).toHaveLength(1)
+    expect(de(demandes, LISTE).map((d) => d.query)).toEqual([
+      expect.objectContaining({ project: '101', limit: '1000' }),
+    ])
+  })
 
-  it.fails('une campagne sans projet : les campagnes démarrées sans projet', async () => {
+  it('une campagne sans projet : les campagnes démarrées sans projet', async () => {
     const { wrapper } = await ouvrir(DEMARRER, {}, 'admin', {
       id: EN_PREPARATION,
       changer: (detail) => {
@@ -301,28 +295,25 @@ describe('Démarrer une campagne : ce que la page fait relire', () => {
 // --------------------------------------------------------------------------
 
 describe('Démarrer une campagne : l’envoi et les refus', () => {
-  it.fails(
-    'sans raison, rien que le démarrage ; puis E9 relit le détail et l’historique',
-    async () => {
-      const { wrapper, demandes, router } = await ouvrir(DEMARRER)
-      await envoyer(wrapper)
-      const lancements = de(demandes, LANCER)
-      expect(lancements).toHaveLength(1)
-      expect([null, {}]).toContainEqual(lancements[0]!.json)
-      expect(router.currentRoute.value.path).toBe(`/campagnes/${EN_PREPARATION}`)
-      expect([de(demandes, DETAIL).length, de(demandes, HISTORIQUE).length]).toEqual([2, 1])
-      expect(zone(wrapper, 'Historique des réglages').text()).toContain('Campagne démarrée')
-    },
-  )
+  it('sans raison, rien que le démarrage ; puis E9 relit le détail et l’historique', async () => {
+    const { wrapper, demandes, router } = await ouvrir(DEMARRER)
+    await envoyer(wrapper)
+    const lancements = de(demandes, LANCER)
+    expect(lancements).toHaveLength(1)
+    expect([null, {}]).toContainEqual(lancements[0]!.json)
+    expect(router.currentRoute.value.path).toBe(`/campagnes/${EN_PREPARATION}`)
+    expect([de(demandes, DETAIL).length, de(demandes, HISTORIQUE).length]).toEqual([2, 1])
+    expect(zone(wrapper, 'Historique des réglages').text()).toContain('Campagne démarrée')
+  })
 
-  it.fails('la raison part avec le démarrage', async () => {
+  it('la raison part avec le démarrage', async () => {
     const { wrapper, demandes } = await ouvrir(DEMARRER, { [LANCER]: NOTER })
     await champ(wrapper, 'Raison').setValue('Accord du client')
     await envoyer(wrapper)
     expect(de(demandes, LANCER).map((d) => d.json)).toEqual([{ reason: 'Accord du client' }])
   })
 
-  it.fails('le bouton est occupé pendant l’envoi, un second clic ne renvoie rien', async () => {
+  it('le bouton est occupé pendant l’envoi, un second clic ne renvoie rien', async () => {
     const reponse = tenue()
     const { wrapper, demandes } = await ouvrir(DEMARRER, { [LANCER]: reponse.handler })
     await envoyer(wrapper)
@@ -334,7 +325,7 @@ describe('Démarrer une campagne : l’envoi et les refus', () => {
     await flushPromises()
   })
 
-  it.fails('un 422 : la phrase générale, sans rien du serveur', async () => {
+  it('un 422 : la phrase générale, sans rien du serveur', async () => {
     const { wrapper } = await ouvrir(DEMARRER, {
       [LANCER]: { status: 422, body: { detail: [{ type: 'x', loc: ['body'], msg: 'Secret-QA' }] } },
     })
@@ -343,7 +334,7 @@ describe('Démarrer une campagne : l’envoi et les refus', () => {
     expect(texte(wrapper)).not.toContain('Secret-QA')
   })
 
-  it.fails('un 409 : déjà démarrée, avec un lien vers E9', async () => {
+  it('un 409 : déjà démarrée, avec un lien vers E9', async () => {
     const { wrapper } = await ouvrir(DEMARRER, {
       [LANCER]: { status: 409, body: { detail: 'Campagne déjà démarrée' } },
     })
@@ -354,7 +345,7 @@ describe('Démarrer une campagne : l’envoi et les refus', () => {
     )
   })
 
-  it.fails('un 404 : introuvable, comme E9', async () => {
+  it('un 404 : introuvable, comme E9', async () => {
     const { wrapper } = await ouvrir(DEMARRER, {
       [LANCER]: { status: 404, body: { detail: 'Campagne 11 inconnue' } },
     })
@@ -363,7 +354,7 @@ describe('Démarrer une campagne : l’envoi et les refus', () => {
     expect(wrapper.find('main form').exists()).toBe(false)
   })
 
-  it.fails('un 403 : accès refusé, sans rien du serveur', async () => {
+  it('un 403 : accès refusé, sans rien du serveur', async () => {
     const { wrapper } = await ouvrir(DEMARRER, { [LANCER]: FORBIDDEN_REPLY })
     await envoyer(wrapper)
     expect(texte(wrapper)).toContain('Cette page ne vous est pas ouverte.')
@@ -373,7 +364,7 @@ describe('Démarrer une campagne : l’envoi et les refus', () => {
   })
 
   for (const statut of [429, 502, 503]) {
-    it.fails(`un ${statut} : l’état d’erreur, sans nouvel envoi`, async () => {
+    it(`un ${statut} : l’état d’erreur, sans nouvel envoi`, async () => {
       const { wrapper, demandes } = await ouvrir(DEMARRER, {
         [LANCER]: { status: statut, body: { detail: 'Indisponible' } },
       })
@@ -385,7 +376,7 @@ describe('Démarrer une campagne : l’envoi et les refus', () => {
     })
   }
 
-  it.fails('la réponse perdue : regarder l’état de la campagne avant de renvoyer', async () => {
+  it('la réponse perdue : regarder l’état de la campagne avant de renvoyer', async () => {
     const { wrapper } = await ouvrir(DEMARRER, {
       [LANCER]: () => {
         throw new TypeError('Failed to fetch')
@@ -395,7 +386,7 @@ describe('Démarrer une campagne : l’envoi et les refus', () => {
     expect(texte(wrapper)).toContain(PERDUE)
   })
 
-  it.fails('chaque envoi efface le refus précédent', async () => {
+  it('chaque envoi efface le refus précédent', async () => {
     let envois = 0
     const { wrapper } = await ouvrir(DEMARRER, {
       [LANCER]: () => {
@@ -428,20 +419,20 @@ async function malRemplie(retouche?: (detail: Record<string, unknown>) => void) 
 const envoyes = (demandes: Demande[]) => de(demandes, REGLER_7).map((d) => d.json)
 
 describe('Régler des seuils enregistrés sous une forme inattendue', () => {
-  it.fails('une valeur qui n’est pas un nombre se montre telle quelle, le champ vide', async () => {
+  it('une valeur qui n’est pas un nombre se montre telle quelle, le champ vide', async () => {
     const { wrapper } = await malRemplie()
     expect(regle(wrapper, TRK).text()).toMatch(/enregistré : «\s?deux\s?», forme inattendue/)
     expect(champ(wrapper, 'factor', regle(wrapper, TRK)).element.value).toBe('')
   })
 
-  it.fails('ne rien taper n’envoie rien', async () => {
+  it('ne rien taper n’envoie rien', async () => {
     const { wrapper, demandes } = await malRemplie()
     await envoyer(wrapper)
     expect(envoyes(demandes)).toEqual([])
     expect(texte(wrapper)).toContain(RIEN)
   })
 
-  it.fails('« Revenir au défaut » y est un geste : null part, et compte', async () => {
+  it('« Revenir au défaut » y est un geste : null part, et compte', async () => {
     const { wrapper, demandes } = await malRemplie()
     const bloc = regle(wrapper, TRK)
     const champs = bloc.findAll('label').map((l) => l.text())
@@ -459,7 +450,7 @@ describe('Régler des seuils enregistrés sous une forme inattendue', () => {
     expect(envoyes(demandes)).toEqual([{ thresholds: { [TRK]: { factor: null } } }])
   })
 
-  it.fails('une entrée illisible se montre telle quelle, et s’efface par un geste', async () => {
+  it('une entrée illisible se montre telle quelle, et s’efface par un geste', async () => {
     const { wrapper, demandes } = await malRemplie()
     const bloc = regle(wrapper, GEO)
     expect(bloc.text()).toMatch(/«\s?7\s?»/)
@@ -470,7 +461,7 @@ describe('Régler des seuils enregistrés sous une forme inattendue', () => {
     expect(envoyes(demandes)).toEqual([{ thresholds: { [GEO]: {} } }])
   })
 
-  it.fails('le bouton n’apparaît que là où il fait quelque chose', async () => {
+  it('le bouton n’apparaît que là où il fait quelque chose', async () => {
     // Une entrée vide ou fausse vaut « aucun seuil » : rien à effacer. L'entrée d'une autre
     // règle, illisible, a le sien : le test prouve que le bouton existe ailleurs.
     const { wrapper } = await malRemplie((detail) => {
@@ -480,7 +471,7 @@ describe('Régler des seuils enregistrés sous une forme inattendue', () => {
     expect(bouton(regle(wrapper, TRK), EFFACER)).toBeDefined()
   })
 
-  it.fails('des seuils entiers illisibles s’effacent d’un seul geste : {} part', async () => {
+  it('des seuils entiers illisibles s’effacent d’un seul geste : {} part', async () => {
     const { wrapper, demandes } = await malRemplie((detail) => {
       detail.thresholds = [1, 2]
     })
@@ -497,7 +488,7 @@ describe('Régler des seuils enregistrés sous une forme inattendue', () => {
 // --------------------------------------------------------------------------
 
 describe('L’historique : le démarrage et les seuils remis en forme', () => {
-  it.fails('chaque ligne nouvelle se lit, la valeur brute comme du texte', async () => {
+  it('chaque ligne nouvelle se lit, la valeur brute comme du texte', async () => {
     const ligne = (field: string, code: string | null, ancienne: unknown, nouvelle: unknown) => ({
       changed_at: '2026-11-20T10:00:00Z',
       field,

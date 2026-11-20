@@ -58,8 +58,14 @@ function describe(change: CampaignChange): string {
   if (change.field === 'disabled_rule' && typeof change.new_value === 'boolean') {
     return `Règle ${code} ${change.new_value ? 'écartée' : 'reprise'}`
   }
+  if (change.field === 'state' && change.new_value === 'started') return 'Campagne démarrée'
+  // Des seuils enregistrés sous une forme inattendue, remis en forme (contrat 0.83).
+  if (change.field === 'threshold' && change.param === null) {
+    const target = change.rule_code === null ? 'Seuils' : `Seuils de ${code}`
+    return `${target} remis en forme : « ${shown(change.old_value)} » → ${thresholdValue(change.new_value)}`
+  }
   if (change.field === 'threshold') {
-    return `Seuil ${change.param ?? ''} de ${code} : ${thresholdValue(change.old_value)} → ${thresholdValue(change.new_value)}`
+    return `Seuil ${change.param} de ${code} : ${thresholdValue(change.old_value)} → ${thresholdValue(change.new_value)}`
   }
   const target = [change.field, change.rule_code, change.param].filter(Boolean).join(' ')
   return `${target} : ${shown(change.old_value)} → ${shown(change.new_value)}`

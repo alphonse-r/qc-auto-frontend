@@ -5,6 +5,7 @@ import { PERMISSIONS } from '@/auth/permissions'
 import { useSessionStore } from '@/auth/session'
 import CampaignCreateView from '@/views/CampaignCreateView.vue'
 import CampaignSettingsView from '@/views/CampaignSettingsView.vue'
+import CampaignStartView from '@/views/CampaignStartView.vue'
 import CampaignsView from '@/views/CampaignsView.vue'
 import CampaignStatsView from '@/views/CampaignStatsView.vue'
 import CampaignView from '@/views/CampaignView.vue'
@@ -128,6 +129,18 @@ export const routes: RouteRecordRaw[] = [
     meta: {
       title: 'Configurer la campagne',
       access: PERMISSIONS['campaign.editSettings'],
+      section: 'campaigns',
+    },
+  },
+  {
+    // Démarrer une campagne en préparation (contrat 0.82, ligne I) : la page est la
+    // confirmation d'un geste sans retour.
+    path: '/campagnes/:campaignId(\\d+)/demarrer',
+    name: 'campaign-start',
+    component: CampaignStartView,
+    meta: {
+      title: 'Démarrer la campagne',
+      access: PERMISSIONS['campaign.start'],
       section: 'campaigns',
     },
   },

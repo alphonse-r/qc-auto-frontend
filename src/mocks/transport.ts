@@ -407,7 +407,7 @@ function campaignUpdateOf(value: unknown): CampaignUpdateBody | FakeReply {
  * `false`, `null`) : « aucun seuil », comme le moteur les lit (seuils_vides du serveur).
  */
 function emptyThresholds(value: unknown): boolean {
-  if (isPlainObject(value)) return false
+  // Appelée sur ce qui n'est pas un objet : les seuils lus, ou l'entrée d'une règle.
   return Array.isArray(value) ? value.length === 0 : !value
 }
 

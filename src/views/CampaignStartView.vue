@@ -1,0 +1,270 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+
+import { useApi } from '@/api'
+import { toApiError } from '@/api/errors'
+import type { CampaignDetail } from '@/api/types'
+import { canStart } from '@/auth/campaignRights'
+import { useSessionStore } from '@/auth/session'
+import BaseButton from '@/components/base/BaseButton.vue'
+import BaseField from '@/components/base/BaseField.vue'
+import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
+import LoadingState from '@/components/common/LoadingState.vue'
+import { useResource } from '@/composables/useResource'
+import { campaignName } from '@/labels/campaign'
+import { reasonProblem } from '@/labels/campaignForm'
+import { projectLabel } from '@/labels/project'
+import { useProjectNamesStore } from '@/stores/projectNames'
+import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
+
+/**
+ * Démarrer une campagne en préparation (ligne I, contrat 0.82 ; plan
+ * frontend-campagnes-demarrage.md, section 2 et précisions 1, 2 et 7 d'architect). Le geste
+ * est sans retour : la page est la confirmation. Elle relit la campagne à l'arrivée, dit en
+ * texte ce qu'on démarre et ce que démarrer change, avec la règle de choix de la campagne
+ * d'un lot et les campagnes démarrées qui pourraient partager ses lots. Elle ne calcule pas
+ * quels lots deux motifs partagent : c'est le serveur qui choisit.
+ *
+ * Demandes à l'arrivée : le détail, puis une page de 1 000 campagnes (celles du projet, ou
+ * toutes pour une campagne sans projet), une fois chacun. Le nom du projet vient de la
+ * session ; arrivé par une adresse tapée, la page demande la liste des projets une fois,
+ * comme l'écran d'un projet.
+ */
+const api = useApi()
+const session = useSessionStore()
+const route = useRoute()
+const router = useRouter()
+const names = useProjectNamesStore()
+
+const campaignId = computed(() => Number(route.params.campaignId))
+const campaign = useResource((signal) => api.getCampaign(campaignId.value, signal))
+/** Les campagnes qui pourraient partager ses lots : celles de son projet, ou sans projet. */
+const neighbours = useResource((signal) => {
+  const project = campaign.data.value!.platform_project_id
+  return api.listCampaigns(
+    project === null ? { limit: 1000, offset: 0 } : { limit: 1000, offset: 0, project },
+    signal,
+  )
+})
+const projectList = useResource(async (signal) => {
+  const page = await api.listProjects({ limit: 1000, offset: 0 }, signal)
+  names.remember(page.projects)
+  return page
+})
+
+onMounted(() => void campaign.reload())
+
+// La liste suit le détail : elle a besoin de son projet. Une fois, à son arrivée.
+watch(
+  () => campaign.data.value,
+  (detail) => {
+    if (detail === null || detail.state !== 'preparation') return
+    void neighbours.reload()
+    const project = detail.platform_project_id
+    if (project !== null && !names.knows(project)) void projectList.reload()
+  },
+  { once: true },
+)
+
+const detail = computed(() => campaign.data.value)
+const title = computed(() =>
+  detail.value ? campaignName(detail.value) : `Campagne n° ${campaignId.value}`,
+)
+
+function projectText(current: CampaignDetail): string {
+  const id = current.platform_project_id
+  return id === null ? 'aucun' : projectLabel(names.nameOf(id), id)
+}
+
+/** Les autres campagnes démarrées, celles qui pourraient retenir les mêmes lots. */
+const started = computed(() =>
+  // La liste ne s'affiche qu'une fois arrivée.
+  neighbours.data.value!.campaigns.filter(
+    (c) =>
+      c.id !== campaignId.value &&
+      c.state === 'started' &&
+      (detail.value!.platform_project_id !== null || c.platform_project_id === null),
+  ),
+)
+
+const reason = ref('')
+const reasonError = ref('')
+const formError = ref<{ message: string } | null>(null)
+const alreadyStarted = ref(false)
+const refused = ref(false)
+const gone = ref(false)
+const sending = ref(false)
+
+watch(reason, () => (reasonError.value = ''))
+
+const MESSAGES = {
+  invalid: "La campagne n'a pas démarré : le serveur refuse une valeur.",
+  lost: "La réponse du serveur n'est pas arrivée : la campagne a peut-être démarré. Regardez son état avant de renvoyer.",
+} as const
+
+async function submit(): Promise<void> {
+  if (sending.value) return
+  formError.value = null
+  reasonError.value = reasonProblem(reason.value)
+  if (reasonError.value) return
+  sending.value = true
+  try {
+    await api.startCampaign(campaignId.value, reason.value === '' ? undefined : reason.value)
+    await router.push({ name: 'campaign', params: { campaignId: campaignId.value } })
+  } catch (caught) {
+    const error = toApiError(caught)
+    if (error.kind === 'invalid') {
+      formError.value = { message: MESSAGES.invalid }
+    } else if (error.kind === 'conflict') {
+      alreadyStarted.value = true
+    } else if (error.kind === 'notFound') {
+      gone.value = true
+    } else if (error.kind === 'forbidden') {
+      refused.value = true
+    } else if (error.kind === 'network' || error.kind === 'timeout') {
+      formError.value = { message: MESSAGES.lost }
+    } else {
+      formError.value = { message: error.message }
+    }
+  } finally {
+    sending.value = false
+  }
+}
+
+const blocked = computed(() => refused.value || campaign.error.value?.kind === 'forbidden')
+const missing = computed(() => gone.value || campaign.error.value?.kind === 'notFound')
+const startedAlready = computed(() => alreadyStarted.value || detail.value?.state === 'started')
+/** Un droit que l'écran ne connaît pas ne démarre rien. */
+const unknownRight = computed(() => detail.value !== null && !canStart(detail.value!))
+</script>
+
+<template>
+  <BreadcrumbNav
+    v-if="!blocked"
+    :items="[
+      { label: 'Campagnes', to: { name: 'campaigns' } },
+      { label: title, to: { name: 'campaign', params: { campaignId } } },
+      { label: 'Démarrer' },
+    ]"
+  />
+  <h1 tabindex="-1" class="api-text">Démarrer · {{ title }}</h1>
+
+  <AccessDeniedView v-if="blocked" :heading="false" />
+
+  <template v-else-if="missing">
+    <p v-if="session.access === 'admin'">Cette campagne n'existe pas ou n'existe plus.</p>
+    <p v-else>Cette campagne est introuvable, ou ne vous est pas ouverte.</p>
+    <p><RouterLink :to="{ name: 'campaigns' }">Retour aux campagnes</RouterLink></p>
+  </template>
+
+  <template v-else-if="startedAlready">
+    <p>Cette campagne a déjà démarré.</p>
+    <p>
+      <RouterLink :to="{ name: 'campaign', params: { campaignId } }"
+        >Retour à la campagne</RouterLink
+      >
+    </p>
+  </template>
+
+  <ErrorState
+    v-else-if="campaign.error.value"
+    :message="campaign.error.value.message"
+    :retryable="campaign.error.value.retryable"
+    @retry="campaign.reload"
+  />
+
+  <LoadingState v-else-if="!detail" label="Chargement de la campagne…" />
+
+  <AccessDeniedView v-else-if="unknownRight" :heading="false" />
+
+  <template v-else>
+    <section aria-labelledby="start-what-title">
+      <h2 id="start-what-title">Ce que vous démarrez</h2>
+      <ul class="context">
+        <li class="api-text">Campagne : {{ campaignName(detail) }}</li>
+        <li class="api-text">Projet : {{ projectText(detail) }}</li>
+        <li v-if="detail.dataset_pattern !== null">
+          Motif des noms de lots : <code class="pattern">{{ detail.dataset_pattern }}</code>
+        </li>
+        <li v-else>Cette campagne n'a pas de motif : elle ne s'appliquera à aucun lot.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="start-effects-title">
+      <h2 id="start-effects-title">Ce que démarrer change</h2>
+      <p>Le démarrage est sans retour.</p>
+      <p>
+        La campagne règle les lots dès le contrôle suivant. Les contrôles déjà enregistrés gardent
+        la leur.
+      </p>
+      <p>Elle entre dans les statistiques.</p>
+      <p>Quand plusieurs campagnes démarrées retiennent un même lot, le serveur choisit :</p>
+      <ol>
+        <li>une campagne du projet du lot passe avant une campagne sans projet ;</li>
+        <li>puis celle dont le motif est le plus long ;</li>
+        <li>puis celle au plus petit identifiant.</li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="start-neighbours-title">
+      <h2 id="start-neighbours-title">
+        {{
+          detail.platform_project_id === null
+            ? 'Campagnes démarrées sans projet'
+            : 'Campagnes démarrées du même projet'
+        }}
+      </h2>
+      <LoadingState v-if="neighbours.loading.value" label="Chargement des campagnes…" />
+      <ErrorState
+        v-else-if="neighbours.error.value"
+        :message="neighbours.error.value.message"
+        :retryable="neighbours.error.value.retryable"
+        @retry="neighbours.reload"
+      />
+      <template v-else-if="neighbours.data.value">
+        <p v-if="started.length === 0">
+          {{
+            detail.platform_project_id === null
+              ? 'Aucune autre campagne démarrée sans projet.'
+              : 'Aucune autre campagne démarrée dans ce projet.'
+          }}
+        </p>
+        <ul v-else class="neighbours">
+          <li v-for="other in started" :key="other.id">
+            <span class="api-text">{{ campaignName(other) }}</span> ·
+            <code v-if="other.dataset_pattern !== null" class="pattern">{{
+              other.dataset_pattern
+            }}</code>
+            <span v-else>aucun motif</span>
+          </li>
+        </ul>
+      </template>
+    </section>
+
+    <form novalidate class="start" @submit.prevent="submit">
+      <ErrorState v-if="formError" :message="formError.message" :retryable="false" />
+      <BaseField v-model="reason" label="Raison (facultative)" :error="reasonError" />
+      <BaseButton type="submit" variant="primary" :busy="sending">Démarrer</BaseButton>
+    </form>
+  </template>
+</template>
+
+<style scoped>
+.context,
+.neighbours {
+  padding-left: 20px;
+}
+
+.pattern {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.start {
+  max-width: 560px;
+  margin-top: 16px;
+}
+</style>

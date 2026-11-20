@@ -54,6 +54,12 @@ describe('le faux serveur, démarrer une campagne', () => {
     const { api } = sharedApi('admin')
     await api.startCampaign(11)
     expect((await api.listCampaignHistory(11, PAGE)).changes[0]!.reason).toBeNull()
+    // Un corps sans raison, ou une raison null : null aussi.
+    for (const json of [{}, { reason: null }]) {
+      const fresh = sharedApi('admin')
+      await fresh.client.request('POST', '/campaigns/11/start', { json })
+      expect((await fresh.api.listCampaignHistory(11, PAGE)).changes[0]!.reason).toBeNull()
+    }
     const created = await api.createCampaign({
       name: 'Campagne à démarrer',
       dataset_pattern: 'LOT_%',
