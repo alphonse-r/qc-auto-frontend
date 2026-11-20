@@ -104,4 +104,16 @@ describe('Projets : compléments', () => {
     expect(wrapper.find('main h1').text()).toBe('Projet · identifiant 101')
     expect(wrapper.find('main').text()).toContain('Campagne démo')
   })
+
+  it('« Derniers contrôles » en erreur : la zone propose « Réessayer », les campagnes restent', async () => {
+    const { wrapper } = await mountAs('projectManager', App, '/projets/101', {
+      fake: { overrides: { 'GET /runs': { status: 503, body: { detail: 'Indisponible' } } } },
+    })
+    await flushPromises()
+    const zone = wrapper.find('section[aria-labelledby="project-runs-title"]')
+    expect(zone.find('[role="alert"] button').text()).toBe('Réessayer')
+    expect(wrapper.find('section[aria-labelledby="project-campaigns-title"] table').exists()).toBe(
+      true,
+    )
+  })
 })

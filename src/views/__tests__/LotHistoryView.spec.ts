@@ -50,14 +50,15 @@ describe("E3 Historique d'un lot", () => {
     ).toBe(true)
   })
 
-  // Ligne G (précision 4 d'architect) : l'historique par nom est fermé au project manager
-  // (403). La moitié « pas au project manager » du test précédent prouvait qu'il ne voyait
-  // pas la colonne « Lancé par » ; il ne voit plus du tout cet historique. Son historique
-  // par projet (seconde branche) devra prouver de nouveau l'absence de la colonne.
-  it("refuse l'historique par nom au project manager : ni tableau, ni « Lancé par »", async () => {
+  // Ligne G, seconde branche (lots du project manager) : sans `?projet=`, le project
+  // manager va à l'historique de son lot dans son seul projet, lu par GET /runs. Ce test
+  // prouvait qu'il ne lisait pas l'historique par nom (403 : ni tableau ni « Lancé par ») ;
+  // il prouve qu'il arrive dans son projet, toujours sans « Lancé par ». Qu'il n'interroge
+  // jamais l'historique par nom est prouvé dans LotsProjectManager.spec.ts.
+  it('mène le project manager à son lot dans son projet, sans « Lancé par »', async () => {
     const pm = await openLot('/lots/LOT_DEMO_01', 'projectManager')
-    expect(pm.wrapper.find('main').text()).toContain("Vous n'avez pas accès à ce lot.")
-    expect(pm.wrapper.find('table').exists()).toBe(false)
+    expect(pm.router.currentRoute.value.query).toEqual({ projet: '101' })
+    expect(pm.wrapper.find('main table').exists()).toBe(true)
     expect(pm.wrapper.find('main').text()).not.toContain('Lancé par')
   })
 
@@ -215,7 +216,10 @@ describe("E3 Historique d'un lot", () => {
   })
 
   it('dit quand le lot est refusé, et propose « Réessayer » si le service est indisponible', async () => {
-    const forbidden = await openLot('/lots/LOT_DEMO_01', 'projectManager', {
+    // L'historique par nom est celui de l'admin depuis la ligne G : le refus de cette route
+    // se prouve avec lui. Le 403 du project manager, sur GET /runs, est dans
+    // LotsProjectManager.spec.ts.
+    const forbidden = await openLot('/lots/LOT_DEMO_01', 'admin', {
       fake: { overrides: { 'GET /datasets/LOT_DEMO_01/runs': { status: 403 } } },
     })
     expect(forbidden.wrapper.text()).toContain("Vous n'avez pas accès à ce lot.")

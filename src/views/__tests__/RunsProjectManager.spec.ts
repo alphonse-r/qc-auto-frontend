@@ -25,8 +25,8 @@ import { expectServerRefusal, FORBIDDEN_REPLY } from '../../../tests/support/ref
  * - « Lots » (E2) : ses contrôles, la colonne « Projet », des liens vers l'historique qui
  *   portent le projet ; un 403 donne « accès refusé », sans repli par nom de lot.
  * - E4 et E5 : un 404 dit « Ce contrôle est introuvable, ou ne vous est pas ouvert. »,
- *   l'admin garde sa phrase ; `comparison` à null ne montre rien du tout ; le lien vers
- *   l'historique porte le projet.
+ *   l'admin garde sa phrase ; sa comparaison se lit comme celle de l'admin (contrat
+ *   0.77) ; le lien vers l'historique porte le projet.
  * - D'un contrôle à un autre sans quitter l'écran : rien du précédent, en réussite puis en
  *   403, 404, 502 et 503 ; et depuis une adresse refusée, le même écran qu'une arrivée
  *   directe (précision 2).
@@ -101,8 +101,13 @@ async function traces42(): Promise<string[]> {
 describe('E2 Lots pour le project manager', () => {
   it('témoin : ses seuls contrôles, du plus récent au plus ancien, comptés sans ce qu’il ne voit pas', async () => {
     const { wrapper } = await ouvrir('/lots')
-    expect(controles(wrapper)).toEqual(['/controles/43', '/controles/42', '/controles/44'])
-    expect(colonne(wrapper, 'Alertes')).toEqual(['1', '6', '1'])
+    expect(controles(wrapper)).toEqual([
+      '/controles/43',
+      '/controles/42',
+      '/controles/44',
+      '/controles/46',
+    ])
+    expect(colonne(wrapper, 'Alertes')).toEqual(['1', '6', '1', '0'])
   })
 
   it('la colonne « Projet » : ses contrôles viennent de plusieurs projets', async () => {
@@ -129,6 +134,7 @@ describe('E2 Lots pour le project manager', () => {
       '/lots/LOT_DEMO_01?projet=101',
       '/lots/LOT_DEMO_01?projet=101',
       '/lots/LOT_PILOTE_01?projet=102',
+      '/lots/LOT_PILOTE_01?projet=101',
     ])
   })
 
@@ -157,6 +163,7 @@ describe('E2 Lots pour le project manager', () => {
       'Projet démo A',
       'Projet démo A',
       'identifiant 102',
+      'Projet démo A',
     ])
   })
 
@@ -207,13 +214,39 @@ describe('E4 et E5 pour le project manager', () => {
     })
   }
 
-  it('comparison à null : rien du tout, ni bloc ni « Premier contrôle »', async () => {
-    // 43 a une comparaison pour l'admin : pour lui, le serveur rend null.
-    const { wrapper } = await ouvrir('/controles/43')
-    expect(titre(wrapper)).toBe('Contrôle n° 43 · LOT_DEMO_01')
-    expect(texte(wrapper)).not.toContain('Premier contrôle')
-    expect(texte(wrapper)).not.toContain('pas de comparaison')
-    expect(texte(wrapper)).not.toMatch(/comparaison/i)
+  // Contrat 0.77 (seconde branche de G dans `main` du backend) : la comparaison du project
+  // manager est calculée sur ses seuls contrôles, et `null` veut de nouveau dire « pas de
+  // précédent », comme pour l'admin. Ce test prouvait que `null` ne montrait rien pour lui
+  // (point tranché 1 d'architect, `comparisonWithheld`) ; il prouve désormais qu'il lit la
+  // comparaison comme l'admin. Le faux la calcule avec l'écran (frontend-dev).
+  it('sa comparaison se lit comme celle de l’admin : le bloc, ou « Premier contrôle »', async () => {
+    // 43 : son précédent, 42, lui est ouvert. Ses chiffres ne sont pas ceux de l'admin
+    // (3 corrigées sur 4) : l'alerte du développeur du 42 n'y compte pas.
+    const avecPrecedent = await ouvrir('/controles/43')
+    expect(chiffresDeLaComparaison(avecPrecedent.wrapper)).toEqual({
+      corrigees: '2',
+      persistantes: '1',
+      nouvelles: '0',
+      precedent: '/controles/42',
+    })
+    avecPrecedent.wrapper.unmount()
+    // 42 : son précédent, 37, n'a pas de projet.
+    const lot = await ouvrir('/controles/42')
+    expect(texte(lot.wrapper)).toContain('Premier contrôle de ce lot : pas de comparaison.')
+    lot.wrapper.unmount()
+    // 44 : le même nom de lot dans son autre projet (46) n'est jamais pris.
+    const video = await ouvrir('/controles/44')
+    expect(texte(video.wrapper)).toContain('Premier contrôle de cette vidéo : pas de comparaison.')
+  })
+
+  it('témoin : l’admin, lui, compte l’alerte du développeur du 42 sur 43', async () => {
+    const { wrapper } = await ouvrir('/controles/43', {}, 'admin')
+    expect(chiffresDeLaComparaison(wrapper)).toEqual({
+      corrigees: '3',
+      persistantes: '1',
+      nouvelles: '0',
+      precedent: '/controles/42',
+    })
   })
 
   it('témoin : l’admin garde « Premier contrôle de ce lot » quand comparison vaut null', async () => {
@@ -234,6 +267,19 @@ describe('E4 et E5 pour le project manager', () => {
     })
   }
 })
+
+/** Les trois chiffres du bloc de comparaison, et le lien vers le contrôle précédent. */
+function chiffresDeLaComparaison(wrapper: VueWrapper) {
+  const bloc = wrapper.find('main .comparison')
+  expect(bloc.exists(), 'un bloc de comparaison').toBe(true)
+  const valeur = (selecteur: string) => bloc.find(`${selecteur} .value`).text().replace(/\D/g, '')
+  return {
+    corrigees: valeur('.figure.fixed'),
+    persistantes: valeur('.figure:not(.fixed):not(.new)'),
+    nouvelles: valeur('.figure.new'),
+    precedent: bloc.find('.figure.fixed a').attributes('href'),
+  }
+}
 
 /** Le journal de l'admin pour `runId`, sans comparaison. */
 async function sansComparaison(runId: number): Promise<FakeReply> {

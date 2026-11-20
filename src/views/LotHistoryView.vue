@@ -14,8 +14,10 @@ import LoadingState from '@/components/common/LoadingState.vue'
 import LaunchedBy from '@/components/common/LaunchedBy.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
 import { useResource } from '@/composables/useResource'
-import { originLabel } from '@/labels'
+import { originLabel, runScopeLabel } from '@/labels'
 import { formatNumber, plural } from '@/labels/format'
+import { isProjectId, projectLabel } from '@/labels/project'
+import { useProjectNamesStore } from '@/stores/projectNames'
 import { rememberLot } from '@/stores/recentLots'
 
 /**
@@ -30,31 +32,127 @@ import { rememberLot } from '@/stores/recentLots'
  * sur une partie de l'historique compterait faux (architect, revue de F-4).
  *
  * Écart connu du contrat : un nom inconnu répond par une liste vide, pas par un 404.
+ *
+ * Pour le project manager, un lot est un nom dans un projet (ligne G, plan des contrôles
+ * du project manager, sections 8 et 13) : deux de ses projets peuvent avoir un lot de même
+ * nom, et cet écran raconte la vie d'un seul lot.
+ * - Avec `?projet=X`, vérifié avant toute demande, l'écran lit
+ *   `GET /runs?dataset=&project=X` ; un projet refusé donne « Projet introuvable. ».
+ * - Sans `?projet=`, il cherche dans quels projets ce nom a des contrôles : un seul, il y
+ *   va ; plusieurs, il les propose ; aucun, l'état vide. Limite acceptée par architect :
+ *   la recherche lit les 1 000 contrôles les plus récents de ce nom ; au-delà, un projet
+ *   plus ancien pourrait manquer au choix.
+ * - Il ne retient pas le lot : la liste des lots récents ne porte que des noms, et ne sert
+ *   qu'au repli de l'admin.
  */
 type Scope = 'all' | 'lot' | 'video'
 
 const api = useApi()
 const session = useSessionStore()
+const names = useProjectNamesStore()
 const route = useRoute()
 const router = useRouter()
 
 const dataset = computed(() => String(route.params.dataset))
 /** Le maximum que le serveur accepte : d'ordinaire, tout l'historique d'un lot. */
 const HISTORY_LIMIT = 1000
-const history = useResource((signal) =>
-  api.listDatasetRuns(dataset.value, { limit: HISTORY_LIMIT, offset: 0 }, signal),
-)
 
-onMounted(() => void history.reload())
+/** Le project manager lit l'historique d'un lot dans un projet ; l'admin, par son nom. */
+const byProject = computed(() => session.access === 'projectManager')
+
+/** Le projet de l'adresse : absent, valable, ou refusé (vide, sans valeur, deux valeurs). */
+const project = computed<{ id: string | null; invalid: boolean }>(() => {
+  if (!('projet' in route.query)) return { id: null, invalid: false }
+  const value = route.query.projet
+  return isProjectId(value) ? { id: value, invalid: false } : { id: null, invalid: true }
+})
+
+interface History {
+  runs: DatasetRun[]
+  total: number
+  /** Sans `?projet=`, pour le project manager : les projets où ce nom a des contrôles. */
+  projects: string[] | null
+}
+
+/** Les projets des contrôles, du plus récent au plus ancien, chacun une fois. */
+function projectsOf(runs: DatasetRun[]): string[] {
+  const ids = runs.map((run) => run.platform_project_id)
+  return [...new Set(ids.filter((id): id is string => id !== null))]
+}
+
+const history = useResource<History>(async (signal) => {
+  const page = { limit: HISTORY_LIMIT, offset: 0 }
+  if (!byProject.value) {
+    const list = await api.listDatasetRuns(dataset.value, page, signal)
+    return { runs: list.runs, total: list.total ?? list.runs.length, projects: null }
+  }
+  const id = project.value.id
+  const list = await api.listRuns(
+    id === null ? page : { ...page, project: id },
+    dataset.value,
+    signal,
+  )
+  // Sans projet, seulement les projets trouvés : jamais leurs contrôles mêlés dans un tableau.
+  return id === null
+    ? { runs: [], total: 0, projects: projectsOf(list.runs) }
+    : { runs: list.runs, total: list.total, projects: null }
+})
+
+/**
+ * Tout ce que l'écran charge part d'ici, à l'arrivée comme à un changement de projet dans
+ * l'adresse, qui ne recrée pas l'écran : rien du projet précédent ne reste.
+ */
+function load(): void {
+  history.reset()
+  if (byProject.value && project.value.invalid) {
+    return
+  }
+  void history.reload()
+}
+
+onMounted(load)
+// L'admin ignore ?projet= : son historique par nom se relit à l'identique.
+watch([() => project.value.id, () => project.value.invalid], load)
+
+/** Le seul projet où ce nom a des contrôles : l'écran y va, la portée gardée. */
+const onlyProject = computed(() => {
+  const projects = history.data.value?.projects
+  return projects?.length === 1 ? projects[0]! : null
+})
+watch(onlyProject, (id) => {
+  if (id !== null) {
+    void router.replace({ query: { ...route.query, projet: id } })
+  }
+})
+/** Plusieurs projets : l'écran les propose. */
+const choices = computed(() => {
+  const projects = history.data.value?.projects ?? []
+  return projects.length > 1 ? projects : []
+})
 
 watch(
   () => history.data.value,
   (data) => {
-    if (data && data.runs.length > 0) {
+    if (data && data.runs.length > 0 && !byProject.value) {
       rememberLot(dataset.value)
     }
   },
 )
+
+/** Le fil d'Ariane : pour le project manager dans un projet, « Projets › projet › lot ». */
+const breadcrumb = computed(() => {
+  const id = project.value.id
+  return byProject.value && id !== null
+    ? [
+        { label: 'Projets', to: { name: 'projects' } },
+        {
+          label: projectLabel(names.nameOf(id), id),
+          to: { name: 'project', params: { projectId: id } },
+        },
+        { label: dataset.value },
+      ]
+    : [{ label: 'Lots', to: { name: 'lots' } }, { label: dataset.value }]
+})
 
 const scope = computed<Scope>({
   get: () =>
@@ -77,7 +175,7 @@ if (route.query.portee !== undefined && scope.value === 'all') {
 
 const runs = computed(() => history.data.value?.runs ?? [])
 /** Le nombre de contrôles du lot ; sans `total` (backend d'avant le contrat 0.16), la liste. */
-const total = computed(() => history.data.value?.total ?? runs.value.length)
+const total = computed(() => history.data.value?.total ?? 0)
 /** Vrai si le serveur n'a pas tout envoyé : plus de 1 000 contrôles pour ce lot. */
 const partial = computed(() => total.value > runs.value.length)
 /** La portée appliquée : aucune sur une liste partielle, qu'elle compterait faux. */
@@ -114,10 +212,6 @@ const subtitle = computed(() => {
   return [campaign.value, `${count}, du plus récent au plus ancien.`].filter(Boolean).join(' · ')
 })
 
-function scopeOf(run: DatasetRun): string {
-  return run.entry_id === null ? 'lot entier' : run.media ? `une vidéo · ${run.media}` : 'une vidéo'
-}
-
 const SCOPE_CHOICES: { value: Scope; label: string }[] = [
   { value: 'all', label: 'Tous les contrôles' },
   { value: 'lot', label: 'Lot entier' },
@@ -126,7 +220,7 @@ const SCOPE_CHOICES: { value: Scope; label: string }[] = [
 </script>
 
 <template>
-  <BreadcrumbNav :items="[{ label: 'Lots', to: { name: 'lots' } }, { label: dataset }]" />
+  <BreadcrumbNav :items="breadcrumb" />
   <div class="heading">
     <div>
       <h1 tabindex="-1">{{ dataset }}</h1>
@@ -143,7 +237,12 @@ const SCOPE_CHOICES: { value: Scope; label: string }[] = [
     </RouterLink>
   </div>
 
-  <LoadingState v-if="history.loading.value" label="Chargement de l'historique…" />
+  <p v-if="byProject && project.invalid">Projet introuvable.</p>
+
+  <LoadingState
+    v-else-if="history.loading.value || onlyProject !== null"
+    label="Chargement de l'historique…"
+  />
 
   <template v-else-if="history.error.value">
     <template v-if="history.error.value.kind === 'forbidden'">
@@ -163,7 +262,20 @@ const SCOPE_CHOICES: { value: Scope; label: string }[] = [
   </template>
 
   <template v-else-if="history.data.value">
-    <EmptyState v-if="runs.length === 0">
+    <template v-if="choices.length > 0">
+      <p>Ce nom de lot existe dans plusieurs de vos projets. Choisissez le projet.</p>
+      <ul class="choices">
+        <li v-for="id in choices" :key="id">
+          <RouterLink
+            :to="{ name: 'lot', params: { dataset }, query: { ...route.query, projet: id } }"
+            class="api-text"
+            >{{ projectLabel(names.nameOf(id), id) }}</RouterLink
+          >
+        </li>
+      </ul>
+    </template>
+
+    <EmptyState v-else-if="runs.length === 0">
       Aucun contrôle enregistré pour « {{ dataset }} ». Vérifiez le nom du lot : il doit être exact.
     </EmptyState>
 
@@ -219,7 +331,7 @@ const SCOPE_CHOICES: { value: Scope; label: string }[] = [
                 >
               </td>
               <td><DateTime :value="run.started_at" /></td>
-              <td>{{ scopeOf(run) }}</td>
+              <td>{{ runScopeLabel(run) }}</td>
               <td>{{ originLabel(run.origin).text }}</td>
               <td class="num">{{ formatNumber(run.violations) }}</td>
               <td v-if="showLauncher"><LaunchedBy :value="run.launched_by" /></td>
@@ -279,5 +391,9 @@ const SCOPE_CHOICES: { value: Scope; label: string }[] = [
 
 .notice p {
   margin: 0;
+}
+
+.choices {
+  padding-left: 20px;
 }
 </style>

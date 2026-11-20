@@ -57,14 +57,6 @@ watch(offset, () => void entries.reload())
 const data = computed(() => run.data.value)
 const isSingleVideo = computed(() => data.value?.entry_id != null)
 
-/**
- * Pour le project manager, `comparison` vaut null tant que la seconde branche de G n'est
- * pas livrée (contrat 0.76) : null n'y veut pas dire « premier contrôle ». L'écran ne dit
- * alors rien de la comparaison. Le jour où le contrat la passe à « existe », null voudra
- * dire, comme pour l'admin, qu'il n'y a pas de précédent : ce cas particulier se retire.
- */
-const comparisonWithheld = computed(() => session.access === 'projectManager')
-
 const descriptions = computed(
   () => new Map((catalogue.data.value ?? []).map((rule) => [rule.code, rule.description])),
 )
@@ -183,16 +175,14 @@ function scopeLine(current: Run): string {
       </div>
 
       <ComparisonBlock v-if="data.comparison" :comparison="data.comparison" />
-      <template v-else-if="!comparisonWithheld">
-        <p v-if="data.comparison === null" class="help">
-          {{
-            isSingleVideo
-              ? 'Premier contrôle de cette vidéo : pas de comparaison.'
-              : 'Premier contrôle de ce lot : pas de comparaison.'
-          }}
-        </p>
-        <p v-else class="help">Comparaison visible au lancement du contrôle uniquement.</p>
-      </template>
+      <p v-else-if="data.comparison === null" class="help">
+        {{
+          isSingleVideo
+            ? 'Premier contrôle de cette vidéo : pas de comparaison.'
+            : 'Premier contrôle de ce lot : pas de comparaison.'
+        }}
+      </p>
+      <p v-else class="help">Comparaison visible au lancement du contrôle uniquement.</p>
 
       <p class="scope-line">{{ scopeLine(data) }}</p>
 

@@ -378,10 +378,59 @@ function runCountFor(access: AccessType | null, runId: number, violations: numbe
   return violations - hidden
 }
 
+/** Une alerte d'un contrôle à l'autre : même règle, même objet, même image, même vidéo. */
+function alertKey(violation: Violation): string {
+  return [violation.rule, violation.track_id, violation.frame, violation.entry_id].join('|')
+}
+
+/**
+ * La comparaison d'un contrôle pour l'appelant. L'admin reçoit celle des données fictives.
+ * Pour le project manager, elle est calculée sur ses seuls contrôles (contrat 0.77) :
+ * - le précédent est son dernier contrôle du même lot lancé avant, de même plateforme et
+ *   de même projet ; le faux n'a pas d'identifiant de lot, le nom en tient lieu dans un
+ *   même projet ; un lot de même nom d'un autre projet n'est jamais pris ;
+ * - les comptes ne portent que les alertes qu'il voit, sur la vidéo du contrôle s'il porte
+ *   sur une vidéo, sinon sur tout le lot ;
+ * - null sans précédent.
+ */
+function comparisonFor(access: AccessType | null, run: Run): Run['comparison'] {
+  if (access === 'admin') return run.comparison
+  // La liste est du plus récent au plus ancien : le premier trouvé est le précédent.
+  const previous = RUN_SUMMARIES.find(
+    (other) =>
+      other.started_at < run.started_at &&
+      other.dataset === run.dataset &&
+      other.platform === run.platform &&
+      other.platform_project_id === run.platform_project_id &&
+      runVisibleTo(access, other),
+  )
+  if (!previous) return null
+  const inScope = (v: Violation) => run.entry_id === null || v.entry_id === run.entry_id
+  const before = visibleViolations(RUN_VIOLATIONS[previous.run_id]!, access).filter(inScope)
+  const now = visibleViolations(RUN_VIOLATIONS[run.run_id]!, access).filter(inScope)
+  const beforeKeys = new Set(before.map(alertKey))
+  const nowKeys = new Set(now.map(alertKey))
+  const persisting = now.filter((v) => beforeKeys.has(alertKey(v))).length
+  const fixed = before.filter((v) => !nowKeys.has(alertKey(v))).length
+  const fresh = now.length - persisting
+  const head =
+    run.entry_id === null
+      ? `${before.length} signalement(s) au passage précédent`
+      : `Sur cette vidéo, ${before.length} signalement(s) au contrôle précédent`
+  return {
+    previous_run_id: previous.run_id,
+    previous: before.length,
+    fixed,
+    persisting,
+    new: fresh,
+    summary: `${head} : ${fixed} corrigé(s), ${persisting} persistant(s), ${fresh} nouveau(x)`,
+  }
+}
+
 /** Les notes fermées sans correction, comptées sans les alertes que l'appelant ne voit pas. */
 function notesFor(access: AccessType | null, run: Run): Run['notes'] {
   if (access === 'admin' || !run.notes) return run.notes
-  const visible = visibleViolations(RUN_VIOLATIONS[run.run_id] ?? [], access)
+  const visible = visibleViolations(RUN_VIOLATIONS[run.run_id]!, access)
   return {
     closed_without_fix: visible.filter((v) => v.note !== null && v.note.closed_without_fix).length,
   }
@@ -545,8 +594,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
           ? {}
           : { violations: runCountFor(access, run.run_id, run.violations) }),
         notes: notesFor(access, run),
-        // Pour lui, pas encore de comparaison : la seconde branche de G la recalculera.
-        ...(access === 'admin' ? {} : { comparison: null }),
+        comparison: comparisonFor(access, run),
       })
     },
     { allowed: ['projectManager', 'admin'] },

@@ -31,7 +31,7 @@ describe('le faux serveur, à travers le vrai client', () => {
         (r) => r.run_id,
       ),
     ).toEqual([43, 42, 37])
-    expect((await api.listRuns(PAGE)).runs).toHaveLength(7)
+    expect((await api.listRuns(PAGE)).runs).toHaveLength(8)
     expect((await api.listDatasets(PAGE)).datasets).toHaveLength(2)
     expect((await api.getMe()).right).toBe('admin')
   })
@@ -230,7 +230,7 @@ describe('la connexion fictive par IDAH (contrat 0.46)', () => {
     expect((await api.listRules()).length).toBeGreaterThan(0)
     // Les contrôles de ses projets (contrat 0.75, ligne G).
     expect((await api.listRuns({ limit: 50, offset: 0 })).runs.map((run) => run.run_id)).toEqual([
-      43, 42, 44,
+      43, 42, 44, 46,
     ])
     await expect(
       api.listDatasetRuns('LOT_DEMO_01', { limit: 50, offset: 0 }),

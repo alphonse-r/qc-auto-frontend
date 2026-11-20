@@ -29,8 +29,11 @@ async function runIds(client: ApiClient, query: Record<string, string>): Promise
   return list.runs.map((run) => run.run_id)
 }
 
-/** Ses contrôles : 42 et 43 dans le projet 101, 44 dans le projet 102. */
-const OWN_RUNS = [43, 42, 44]
+/**
+ * Ses contrôles : 42, 43 et 46 dans le projet 101, 44 dans le projet 102. 44 et 46 portent
+ * le même nom de lot, LOT_PILOTE_01, dans ses deux projets.
+ */
+const OWN_RUNS = [43, 42, 44, 46]
 
 /** Sans projet (37, ancien ; 50 et 51, des fichiers), d'un autre projet (45), inconnu (999). */
 const CLOSED_RUNS = [37, 50, 51, 45, 999]
@@ -47,6 +50,7 @@ describe("le faux serveur, les contrôles de l'admin", () => {
       [51, null, null],
       [44, 'idah', '102'],
       [45, 'idah', '202'],
+      [46, 'idah', '101'],
     ])
     expect(await runIds(client, { project: '102' })).toEqual([44])
     expect(await runIds(client, { project: '999' })).toEqual([])
@@ -71,23 +75,26 @@ describe('le faux serveur, les contrôles du project manager', () => {
     it(`${who} : ses contrôles seuls, le compte comme la page, sans lanceur`, async () => {
       const list = await api.listRuns(PAGE)
       expect(list.runs.map((run) => run.run_id)).toEqual(OWN_RUNS)
-      expect(list.total).toBe(3)
+      expect(list.total).toBe(4)
       expect(list.runs.every((run) => run.launched_by === null)).toBe(true)
       // 42 perd l'alerte du développeur ; 44, celle de la règle sortie du catalogue.
-      expect(list.runs.map((run) => run.violations)).toEqual([1, 6, 1])
+      expect(list.runs.map((run) => run.violations)).toEqual([1, 6, 1, 0])
       const paged = await api.listRuns({ limit: 1, offset: 2 })
-      expect([paged.total, paged.runs.map((run) => run.run_id)]).toEqual([3, [44]])
+      expect([paged.total, paged.runs.map((run) => run.run_id)]).toEqual([4, [44]])
     })
 
     it(`${who} : project et dataset ne font que restreindre`, async () => {
-      expect(await runIds(client, { project: '101' })).toEqual([43, 42])
+      expect(await runIds(client, { project: '101' })).toEqual([43, 42, 46])
       expect(await runIds(client, { project: '102' })).toEqual([44])
       // Le projet d'un autre : une liste vide, jamais un refus.
       expect(await runIds(client, { project: '202' })).toEqual([])
       expect(await runIds(client, { dataset: 'LOT_DEMO_01' })).toEqual([43, 42])
       expect(await runIds(client, { project: '101', dataset: 'LOT_DEMO_01' })).toEqual([43, 42])
       expect(await runIds(client, { project: '102', dataset: 'LOT_DEMO_01' })).toEqual([])
-      // Un lot qui n'a que des contrôles d'un autre projet, ou sans projet.
+      // Un nom de lot dans ses deux projets : chaque projet garde le sien.
+      expect(await runIds(client, { dataset: 'LOT_PILOTE_01' })).toEqual([44, 46])
+      expect(await runIds(client, { project: '101', dataset: 'LOT_PILOTE_01' })).toEqual([46])
+      expect(await runIds(client, { project: '102', dataset: 'LOT_PILOTE_01' })).toEqual([44]) // Un lot qui n'a que des contrôles d'un autre projet, ou sans projet.
       expect(await runIds(client, { dataset: 'LOT_ESSAI_01' })).toEqual([])
       expect(await runIds(client, { dataset: 'LOT_DEMO_02' })).toEqual([])
     })
@@ -151,6 +158,79 @@ describe('le faux serveur, les contrôles du project manager', () => {
       }
     })
   }
+})
+
+type TestApi = ReturnType<typeof createTestApi>['api']
+
+/**
+ * Les alertes d'un contrôle pour l'appelant, sur la vidéo `entryId` si elle est donnée,
+ * sinon sur tout le lot (la somme de son journal, présente même sans total).
+ */
+async function alertsOf(api: TestApi, runId: number, entryId: string | null): Promise<number> {
+  if (entryId === null) {
+    return (await api.getRun(runId)).rules.reduce((sum, rule) => sum + rule.violations, 0)
+  }
+  const page = await api.listRunViolations(runId, { entry_id: entryId }, { limit: 1000, offset: 0 })
+  return page.total
+}
+
+describe('le faux serveur, la comparaison au contrôle précédent (contrat 0.77)', () => {
+  // La règle du serveur, à périmètre inchangé (la vidéo du contrôle, ou tout le lot) :
+  // persistantes + nouvelles = ses alertes ; corrigées + persistantes = précédent = les
+  // alertes du contrôle précédent. Condition d'architect (section 13 du plan) : une alerte
+  // du développeur comptée dans « précédent » ne s'accorderait plus avec ce qu'il lit.
+  const WHO = [
+    ['admin', createTestApi('admin').api, [42, 43]],
+    ...PROJECT_MANAGERS.map(([who, { api }]) => [who, api, [43]] as const),
+  ] as const
+
+  for (const [who, api, runIds] of WHO) {
+    it(`${who} : chaque comparaison suit la règle du serveur, sur ses alertes`, async () => {
+      for (const runId of runIds) {
+        const run = await api.getRun(runId)
+        const comparison = run.comparison!
+        expect(comparison, String(runId)).not.toBeNull()
+        const current = await alertsOf(api, runId, run.entry_id)
+        const previous = await alertsOf(api, comparison.previous_run_id, run.entry_id)
+        expect(
+          [
+            comparison.persisting + comparison.new,
+            comparison.previous,
+            comparison.fixed + comparison.persisting,
+          ],
+          String(runId),
+        ).toEqual([current, previous, previous])
+      }
+    })
+  }
+
+  for (const [who, { api }] of PROJECT_MANAGERS) {
+    it(`${who} : calculée sur ses seuls contrôles, null sans précédent`, async () => {
+      const run43 = await api.getRun(43)
+      // Son précédent lui est ouvert ; l'alerte du développeur de la vidéo 1 n'y compte pas.
+      expect(run43.comparison).toEqual({
+        previous_run_id: 42,
+        previous: 3,
+        fixed: 2,
+        persisting: 1,
+        new: 0,
+        summary:
+          'Sur cette vidéo, 3 signalement(s) au contrôle précédent : 2 corrigé(s), 1 persistant(s), 0 nouveau(x)',
+      })
+      await expect(api.getRun(42)).resolves.toMatchObject({ run_id: 42 })
+      // 42 : son précédent (37) n'a pas de projet. 44 et 46 : le même nom de lot dans son
+      // autre projet n'est jamais pris.
+      for (const runId of [42, 44, 46]) {
+        expect((await api.getRun(runId)).comparison, String(runId)).toBeNull()
+      }
+    })
+  }
+
+  it("l'admin garde la comparaison des données fictives, alerte du développeur comprise", async () => {
+    const { api } = createTestApi('admin')
+    expect(await api.getRun(43)).toEqual(RUNS[43])
+    expect((await api.getRun(43)).comparison?.previous).toBe(4)
+  })
 })
 
 describe("le faux serveur, l'ordre des refus des contrôles", () => {

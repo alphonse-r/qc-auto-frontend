@@ -16,7 +16,7 @@ import LaunchedBy from '@/components/common/LaunchedBy.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
-import { originLabel } from '@/labels'
+import { originLabel, runScopeLabel } from '@/labels'
 import { formatNumber } from '@/labels/format'
 import { projectLabel } from '@/labels/project'
 import { lotRoute } from '@/router/lotLink'
@@ -102,10 +102,6 @@ async function openLot(): Promise<void> {
   }
   lotError.value = ''
   await router.push({ name: 'lot', params: { dataset: name } })
-}
-
-function scopeOf(run: RunSummary): string {
-  return run.entry_id === null ? 'lot entier' : run.media ? `une vidéo · ${run.media}` : 'une vidéo'
 }
 </script>
 
@@ -200,7 +196,7 @@ function scopeOf(run: RunSummary): string {
                     <DateTime :value="run.started_at" />
                   </RouterLink>
                 </td>
-                <td>{{ scopeOf(run) }}</td>
+                <td>{{ runScopeLabel(run) }}</td>
                 <td>{{ originLabel(run.origin).text }}</td>
                 <td class="num">{{ formatNumber(run.violations) }}</td>
                 <td class="num">
