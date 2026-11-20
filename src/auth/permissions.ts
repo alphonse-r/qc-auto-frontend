@@ -19,8 +19,11 @@ export const PERMISSIONS = {
    * vous », pas « personne » (contrat 0.20, maquette lance-par.html).
    */
   'run.launchedBy': ['admin'],
-  /** E8 : créer une campagne. */
-  'campaign.create': ['admin'],
+  /**
+   * E8 : créer une campagne. Le project manager crée celles de ses projets, sans admin
+   * (décision du propriétaire du 2026-11-16, ADR 0006 ; contrat 0.80).
+   */
+  'campaign.create': ['projectManager', 'admin'],
   /** E9 : nom, motif de noms de lots, référentiel de secours. */
   'campaign.editSettings': ['admin'],
   /**

@@ -84,6 +84,7 @@ describe('E8 Campagnes, pour le project manager', () => {
     expect(wrapper.find('main h1').text()).toBe('Campagnes')
     expect(wrapper.findAll('tbody tr').map((tr) => tr.find('td, th').text())).toEqual([
       'Campagne démo',
+      'Campagne démo B',
     ])
   })
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import { useApi } from '@/api'
 import { useSessionStore } from '@/auth/session'
@@ -44,11 +45,22 @@ function countLine(page: { total: number; limit: number; offset: number; count: 
 </script>
 
 <template>
-  <h1 tabindex="-1">Campagnes</h1>
-  <p class="subtitle">
-    Les consignes enregistrées pour chaque groupe de lots : règles désactivées et seuils. Lecture
-    seule.
-  </p>
+  <div class="heading">
+    <div>
+      <h1 tabindex="-1">Campagnes</h1>
+      <p class="subtitle">
+        Les consignes enregistrées pour chaque groupe de lots : règles désactivées et seuils.
+      </p>
+    </div>
+    <!-- Refusé par le serveur, l'écran ne propose rien que le refus ne prévoit. -->
+    <RouterLink
+      v-if="session.allows('campaign.create') && !refused"
+      :to="{ name: 'campaign-new' }"
+      class="action-link"
+    >
+      Nouvelle campagne
+    </RouterLink>
+  </div>
 
   <!-- Cible du focus après un changement de page (focusPageCount) : elle reste affichée pendant le chargement. -->
   <p class="results" aria-live="polite" data-page-count tabindex="-1">
@@ -98,6 +110,13 @@ function countLine(page: { total: number; limit: number; offset: number; count: 
 </template>
 
 <style scoped>
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
 .results {
   font-size: var(--font-size-small);
   margin: 6px 0;

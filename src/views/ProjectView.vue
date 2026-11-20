@@ -104,6 +104,11 @@ const refused = computed(() => campaigns.error.value?.kind === 'forbidden')
 
     <section aria-labelledby="project-campaigns-title">
       <h2 id="project-campaigns-title">Campagnes du projet</h2>
+      <p v-if="session.allows('campaign.create')">
+        <RouterLink :to="{ name: 'campaign-new', query: { projet: projectId } }"
+          >Nouvelle campagne dans ce projet</RouterLink
+        >
+      </p>
       <LoadingState v-if="campaigns.loading.value" label="Chargement des campagnes…" />
       <ErrorState
         v-else-if="campaigns.error.value"

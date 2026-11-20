@@ -23,6 +23,11 @@ const CONTRACT_CAMPAIGN = {
   platform: 'idah',
   platform_project_id: '101',
   right: 'admin',
+  // Contrat 0.78 : l'état, la date du démarrage, et qui l'a créée (null pour celle d'avant).
+  // Contrat 0.80 : une campagne d'avant a démarré à sa date de création.
+  state: 'started',
+  started_at: '2026-11-01T08:00:00Z',
+  created_by: null,
 }
 
 const PAGE = { limit: 50, offset: 0 }
@@ -52,8 +57,9 @@ describe('le faux serveur, campagnes du project manager', () => {
   for (const [who, api] of PROJECT_MANAGERS) {
     it(`${who} : ses seules campagnes, avec le droit gestionnaire`, async () => {
       const list = await api.listCampaigns(PAGE)
-      expect(list.total).toBe(1)
-      expect(list.campaigns.map((c) => c.id)).toEqual([3])
+      // 11 : la « Campagne démo B », en préparation dans son projet 101 (contrat 0.78).
+      expect(list.total).toBe(2)
+      expect(list.campaigns.map((c) => c.id)).toEqual([3, 11])
       const detail = await api.getCampaign(3)
       expect([detail.platform, detail.platform_project_id, detail.right]).toEqual([
         'idah',

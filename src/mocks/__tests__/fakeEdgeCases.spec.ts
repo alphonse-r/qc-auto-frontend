@@ -197,11 +197,12 @@ describe('le faux serveur, campagnes', () => {
 
   it("les liste toutes à l'admin, triées par nom, avec les comptes du serveur", async () => {
     const list = await createTestApi('admin').api.listCampaigns(page)
-    // Triées par nom, et non par id (3, 9, 7) : l'ordre des id diffère de celui des noms.
-    expect(list.campaigns.map((c) => c.id)).toEqual([3, 9, 7])
+    // Triées par nom, et non par id (3, 11, 9, 7) : l'ordre des id diffère de celui des noms.
+    expect(list.campaigns.map((c) => c.id)).toEqual([3, 11, 9, 7])
     expect(list.campaigns.map((c) => [c.name, c.disabled_rules_count, c.thresholds_count])).toEqual(
       [
         ['Campagne démo', 1, 2],
+        ['Campagne démo B', 0, 0],
         ['Campagne essai', 0, 0],
         // 3 seuils de TRK_KEYFRAME_SPACING, 1 pour la règle inconnue, 1 pour la valeur posée
         // à la place des seuils de GEO_OUT_OF_BOUNDS (contrat 0.34).

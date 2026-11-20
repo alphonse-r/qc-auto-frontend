@@ -1,7 +1,9 @@
 import type { RouteRecordRaw } from 'vue-router'
 
 import { ACCESS_TYPES, landingRoute, type AccessType } from '@/auth/access'
+import { PERMISSIONS } from '@/auth/permissions'
 import { useSessionStore } from '@/auth/session'
+import CampaignCreateView from '@/views/CampaignCreateView.vue'
 import CampaignsView from '@/views/CampaignsView.vue'
 import CampaignStatsView from '@/views/CampaignStatsView.vue'
 import CampaignView from '@/views/CampaignView.vue'
@@ -98,6 +100,17 @@ export const routes: RouteRecordRaw[] = [
     // Lecture seule, pour l'admin et le project manager, qui ne reçoit que les campagnes
     // de ses projets (contrat 0.65, ADR 0006).
     meta: { title: 'Campagnes', access: PM_AND_ADMIN, section: 'campaigns' },
+  },
+  {
+    // Créer une campagne (contrat 0.80, ligne I) : ouvert à qui a le droit de créer.
+    path: '/campagnes/nouvelle',
+    name: 'campaign-new',
+    component: CampaignCreateView,
+    meta: {
+      title: 'Nouvelle campagne',
+      access: PERMISSIONS['campaign.create'],
+      section: 'campaigns',
+    },
   },
   {
     path: '/campagnes/:campaignId(\\d+)',

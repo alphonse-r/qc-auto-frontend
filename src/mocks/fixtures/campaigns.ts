@@ -8,6 +8,11 @@
  * Le lien à un projet (contrat 0.65, ligne F) : la « Campagne démo » est liée au projet du
  * project manager fictif, la « Campagne mal remplie » à un autre projet, la « Campagne
  * essai » à aucun. Les identifiants de projet sont inventés.
+ *
+ * L'état (contrat 0.78, ligne I) : ces trois campagnes, d'avant la création à l'écran,
+ * sont démarrées, sans auteur connu. La « Campagne démo B », créée par le project manager
+ * fictif dans son projet 101, est en préparation : elle ne s'applique à aucun lot et
+ * n'entre pas dans GET /stats.
  */
 import type { CampaignDetail, CampaignSummary, ProjectSummary } from '@/api/types'
 import type { AccessType } from '@/auth/access'
@@ -58,12 +63,15 @@ export function projectOrder(a: ProjectSummary, b: ProjectSummary): number {
  * base, toujours sans nom. `campaigns_count` est le nombre de campagnes que l'appelant
  * lirait avec `project`.
  */
-export function projectsFor(access: AccessType | null): ProjectSummary[] {
+export function projectsFor(
+  access: AccessType | null,
+  campaigns: readonly CampaignRecord[] = CAMPAIGNS,
+): ProjectSummary[] {
   const ids =
     access === 'admin'
       ? [
           ...new Set(
-            CAMPAIGNS.flatMap((c) => (c.platform_project_id ? [c.platform_project_id] : [])),
+            campaigns.flatMap((c) => (c.platform_project_id ? [c.platform_project_id] : [])),
           ),
         ]
       : [...PM_PROJECTS]
@@ -72,14 +80,29 @@ export function projectsFor(access: AccessType | null): ProjectSummary[] {
       platform: PM_PLATFORM,
       platform_project_id: id,
       name: access === 'admin' ? null : (IDAH_PROJECT_NAMES.get(id) ?? null),
-      campaigns_count: CAMPAIGNS.filter((c) => inProject(c, id) && campaignFor(access, c) !== null)
+      campaigns_count: campaigns.filter((c) => inProject(c, id) && campaignFor(access, c) !== null)
         .length,
     }))
     .sort(projectOrder)
 }
 
+/**
+ * Une campagne d'avant la création à l'écran : démarrée par la migration du serveur, qui
+ * écrit sa date de création comme date de démarrage (contrat 0.80), sans auteur connu.
+ */
+function startedBefore(
+  campaign: Omit<CampaignRecord, 'state' | 'started_at' | 'created_by'>,
+): CampaignRecord {
+  return { ...campaign, state: 'started', started_at: campaign.created_at, created_by: null }
+}
+
+/** Une campagne démarrée : la seule qui règle des contrôles, et qui entre dans GET /stats. */
+export function isStarted(campaign: CampaignRecord): boolean {
+  return campaign.state === 'started'
+}
+
 export const CAMPAIGNS: CampaignRecord[] = [
-  {
+  startedBefore({
     id: 3,
     name: 'Campagne démo',
     dataset_pattern: 'LOT\\_DEMO\\_%',
@@ -89,8 +112,8 @@ export const CAMPAIGNS: CampaignRecord[] = [
     thresholds: { TRK_KEYFRAME_SPACING: { spacing: 5, factor: 2 } },
     platform: 'idah',
     platform_project_id: '101',
-  },
-  {
+  }),
+  startedBefore({
     // Un id plus grand que celui de la « Campagne mal remplie » (7), alors que son nom
     // vient avant : l'ordre par nom diffère de l'ordre par id, et le tri se voit.
     id: 9,
@@ -103,8 +126,8 @@ export const CAMPAIGNS: CampaignRecord[] = [
     // Sans projet : seul l'admin la lit.
     platform: null,
     platform_project_id: null,
-  },
-  {
+  }),
+  startedBefore({
     id: 7,
     name: 'Campagne mal remplie',
     dataset_pattern: 'LOT\\_ESSAI\\_%',
@@ -123,6 +146,21 @@ export const CAMPAIGNS: CampaignRecord[] = [
     // Le projet d'un autre project manager : pour le nôtre, une campagne inconnue.
     platform: 'idah',
     platform_project_id: '202',
+  }),
+  {
+    // Créée par le project manager fictif, par une session d'IDAH : en préparation.
+    id: 11,
+    name: 'Campagne démo B',
+    dataset_pattern: 'LOT\\_DEMO\\_B\\_%',
+    created_at: '2026-11-20T09:30:00Z',
+    referential_status: 'none',
+    disabled_rules: [],
+    thresholds: {},
+    platform: 'idah',
+    platform_project_id: '101',
+    state: 'preparation',
+    started_at: null,
+    created_by: { identity: 'idah-42', issuer: 'idah', name: null },
   },
 ]
 
@@ -146,7 +184,8 @@ export function campaignFor(
     campaign.platform === PM_PLATFORM &&
     campaign.platform_project_id !== null &&
     PM_PROJECTS.includes(campaign.platform_project_id)
-  return own ? { ...campaign, right: 'gestionnaire' } : null
+  // `created_by` n'est rendu qu'à l'admin de QC-auto (contrat 0.78).
+  return own ? { ...campaign, right: 'gestionnaire', created_by: null } : null
 }
 
 /**
@@ -179,5 +218,7 @@ export function campaignSummary(campaign: CampaignRecord): CampaignSummary {
     thresholds_count: countThresholds(campaign.thresholds),
     platform: campaign.platform,
     platform_project_id: campaign.platform_project_id,
+    state: campaign.state,
+    started_at: campaign.started_at,
   }
 }

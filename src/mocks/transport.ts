@@ -17,13 +17,20 @@ import {
   campaignFor,
   campaignSummary,
   inProject,
+  isStarted,
   PM_PLATFORM,
   PM_PROJECTS,
   PROJECT_ID_PATTERN,
   projectsFor,
   type CampaignRecord,
 } from '@/mocks/fixtures/campaigns'
-import { globalStats, serverOrder, statsViewFor } from '@/mocks/fixtures/stats'
+import {
+  ADMIN_STATS_VIEW,
+  campaignStatsOf,
+  globalStats,
+  serverOrder,
+  statsViewFor,
+} from '@/mocks/fixtures/stats'
 import { HEALTH, RULES } from '@/mocks/fixtures/rules'
 import { campaignExportCsv, globalExportCsv } from '@/mocks/fixtures/statsExport'
 import {
@@ -71,6 +78,12 @@ export interface FakeRequest {
   access: AccessType | null
   json: unknown
   form: FormData | null
+  /**
+   * Les campagnes de cette instance du faux serveur : celles des données fictives, puis
+   * celles créées par POST /campaigns (contrat 0.78). Jamais les données du module, pour
+   * que chaque instance, et chaque test, reparte des mêmes campagnes.
+   */
+  campaigns: CampaignRecord[]
   /**
    * Une session d'IDAH dont IDAH est en panne : seules les routes qui vérifient leurs
    * paramètres avant d'interroger IDAH (les statistiques d'une campagne) le reçoivent.
@@ -133,6 +146,7 @@ export function idahAccountToken(email: string): string | undefined {
  * leur gestionnaire, par `statsGate`.
  */
 const IDAH_ASKING_ROUTES = [
+  'POST /campaigns',
   'GET /runs',
   'GET /runs/:runId',
   'GET /runs/:runId/entries',
@@ -199,9 +213,9 @@ const FORBIDDEN = detail(403, 'Droit insuffisant pour cette action.')
  * la valeur reçue (contrat 0.42). `loc` y est approximatif : toujours `query`, même pour
  * un champ du corps ou du chemin. Le frontend ne le lit pas.
  */
-function validationError(field: string): FakeReply {
+function validationError(field: string, location: 'query' | 'body' = 'query'): FakeReply {
   return json(422, {
-    detail: [{ loc: ['query', field], msg: 'Input should be a valid value', type: 'value_error' }],
+    detail: [{ loc: [location, field], msg: 'Input should be a valid value', type: 'value_error' }],
   })
 }
 
@@ -225,16 +239,19 @@ function statsGate(request: FakeRequest): FakeReply | null {
  * ses campagnes avec ses chiffres filtrés, sans la ligne sans campagne.
  */
 function globalStatsFor(
-  access: AccessType | null,
+  request: FakeRequest,
   project: string | null = null,
 ): ReturnType<typeof globalStats> {
-  if (access === 'admin' && project === null) return globalStats()
+  const { access } = request
+  // Une ligne par campagne démarrée (contrat 0.78) : une campagne en préparation n'y est pas.
+  const started = request.campaigns.filter(isStarted)
+  if (access === 'admin' && project === null) return globalStats(ADMIN_STATS_VIEW, started)
   // Avec `project`, seules restent les campagnes liées à ce projet (contrat 0.70), et la
   // ligne sans campagne disparaît. Les chiffres de l'admin filtré (contrat 0.71) ne
   // comptent que les contrôles qui portent le projet : dans ces données fictives, chaque
   // contrôle d'une campagne liée porte son projet, donc ce sont ceux de la campagne, et
   // jamais un chiffre plus grand que sans le paramètre.
-  const own = CAMPAIGNS.filter(
+  const own = started.filter(
     (campaign) => campaignFor(access, campaign) !== null && inProject(campaign, project),
   )
   return globalStats(statsViewFor(access), own, null)
@@ -247,6 +264,57 @@ function projectOf(query: URLSearchParams): string | null | FakeReply {
   return PROJECT_ID_PATTERN.test(project) ? project : validationError('project')
 }
 
+/** Qui crée une campagne fictive : l'admin par son compte, le project manager par IDAH. */
+const CREATED_BY = {
+  admin: { identity: 'compte-3', issuer: 'qc-auto', name: 'Admin Démo' },
+  projectManager: { identity: 'idah-42', issuer: 'idah', name: null },
+} as const
+
+/**
+ * Ce que le serveur refuse dans un nom ou un motif (contrat 0.78) : les caractères de
+ * contrôle, les caractères invisibles de mise en forme (largeur nulle, sens d'écriture),
+ * les séparateurs de ligne et de paragraphe, et une demi-paire.
+ */
+const REFUSED_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u
+
+/** Un texte de 1 à `max` caractères, comptés comme le serveur, en points de code. */
+function boundedText(value: unknown, max: number): value is string {
+  return (
+    typeof value === 'string' &&
+    [...value].length >= 1 &&
+    [...value].length <= max &&
+    !REFUSED_CHARACTERS.test(value)
+  )
+}
+
+/** Le motif : une barre oblique inverse est suivie de `%`, de `_` ou d'une autre barre. */
+function wellFormedPattern(pattern: string): boolean {
+  return /^(?:[^\\]|\\[%_\\])*$/u.test(pattern)
+}
+
+/**
+ * Le corps de POST /campaigns, vérifié comme le serveur : les trois champs, et eux seuls ;
+ * le nom gardé sous sa forme NFC, sans blanc en tête ni en fin ; un projet null ou un
+ * texte ; sinon 422, sans recopier la valeur reçue.
+ */
+function campaignCreateOf(
+  value: unknown,
+): { name: string; dataset_pattern: string; platform_project_id: string | null } | FakeReply {
+  const body = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+  const keys = Object.keys(body).sort().join(',')
+  if (keys !== 'dataset_pattern,name,platform_project_id') return validationError('body', 'body')
+  const { name, dataset_pattern: pattern, platform_project_id: project } = body
+  if (!boundedText(name, 120) || name.trim() !== name) return validationError('name', 'body')
+  if (!boundedText(pattern, 256) || !wellFormedPattern(pattern)) {
+    return validationError('dataset_pattern', 'body')
+  }
+  // Un texte mal formé n'est pas refusé ici : il est un projet inconnu (404, contrat 0.80).
+  if (project !== null && typeof project !== 'string') {
+    return validationError('platform_project_id', 'body')
+  }
+  return { name: name.normalize('NFC'), dataset_pattern: pattern, platform_project_id: project }
+}
+
 /**
  * La campagne d'une route de statistiques, une fois les paramètres vérifiés (contrat 0.67,
  * « Pour le project manager ») : IDAH en panne (502), puis qui n'est ni admin ni project
@@ -256,7 +324,7 @@ function projectOf(query: URLSearchParams): string | null | FakeReply {
 function statsCampaign(campaignId: string, request: FakeRequest): CampaignRecord | FakeReply {
   const refused = statsGate(request)
   if (refused) return refused
-  const campaign = CAMPAIGNS.find((c) => c.id === Number(campaignId))
+  const campaign = request.campaigns.find((c) => c.id === Number(campaignId))
   return campaign && campaignFor(request.access, campaign)
     ? campaign
     : detail(404, `Campagne ${campaignId} inconnue`)
@@ -700,6 +768,50 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   ],
 
   [
+    'POST',
+    '/campaigns',
+    // Contrat 0.78 (ligne I) : créer une campagne, en préparation. 422 pour le corps avant
+    // tout, puis IDAH (502) et le profil (403), puis le projet (404), puis le nom (409).
+    (request) => {
+      const body = campaignCreateOf(request.json)
+      if (isReply(body)) return body
+      const refused = statsGate(request)
+      if (refused) return refused
+      const { access, campaigns } = request
+      const project = body.platform_project_id
+      // Un identifiant vide, trop long ou mal formé : un projet inconnu, pour tous (contrat
+      // 0.80). Le project manager : l'un de ses projets, jamais sans projet ; la même réponse
+      // pour un projet inconnu, d'un autre, ou absent. L'admin nomme le projet qu'il veut.
+      const malformed = project !== null && !PROJECT_ID_PATTERN.test(project)
+      const notHis = access !== 'admin' && (project === null || !PM_PROJECTS.includes(project))
+      if (malformed || notHis) {
+        return detail(404, 'Projet inconnu')
+      }
+      // Unique dans son projet ; les campagnes sans projet forment un groupe à elles.
+      if (campaigns.some((c) => c.platform_project_id === project && c.name === body.name)) {
+        return detail(409, 'Une campagne de ce nom existe déjà dans ce projet')
+      }
+      const record: CampaignRecord = {
+        id: Math.max(...campaigns.map((c) => c.id)) + 1,
+        name: body.name,
+        dataset_pattern: body.dataset_pattern,
+        created_at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
+        referential_status: 'none',
+        disabled_rules: [],
+        thresholds: {},
+        platform: project === null ? null : PM_PLATFORM,
+        platform_project_id: project,
+        state: 'preparation',
+        started_at: null,
+        created_by: access === 'admin' ? CREATED_BY.admin : CREATED_BY.projectManager,
+      }
+      campaigns.push(record)
+      return json(201, campaignFor(access, record))
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
     'GET',
     '/campaigns',
     // Contrat 0.33 : triées par nom puis par id, paginées. Contrat 0.65 : le project
@@ -713,9 +825,10 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (isReply(project)) return project
       const refused = statsGate(request)
       if (refused) return refused
-      const campaigns = CAMPAIGNS.filter(
-        (campaign) => campaignFor(access, campaign) !== null && inProject(campaign, project),
-      )
+      const campaigns = request.campaigns
+        .filter(
+          (campaign) => campaignFor(access, campaign) !== null && inProject(campaign, project),
+        )
         .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
         .map(campaignSummary)
       return json(200, {
@@ -739,7 +852,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       }
       const refused = statsGate(request)
       if (refused) return refused
-      const record = CAMPAIGNS.find((c) => c.id === Number(params.campaignId))
+      const record = request.campaigns.find((c) => c.id === Number(params.campaignId))
       // Une campagne qui n'est pas de ses projets répond comme une campagne inconnue.
       const campaign = record ? campaignFor(access, record) : null
       return campaign ? json(200, campaign) : detail(404, `Campagne ${params.campaignId} inconnue`)
@@ -756,7 +869,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (isReply(page)) return page
       const refused = statsGate(request)
       if (refused) return refused
-      const projects = projectsFor(request.access)
+      const projects = projectsFor(request.access, request.campaigns)
       return json(200, {
         total: projects.length,
         ...page,
@@ -782,7 +895,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         campaign: { id: campaign.id, name: campaign.name },
         period,
         // Chaque campagne fictive a ses statistiques : un test du faux serveur le vérifie.
-        ...statsViewFor(request.access).stats[campaign.id]!,
+        ...campaignStatsOf(statsViewFor(request.access), campaign.id).stats,
       })
     },
     { allowed: ['projectManager', 'admin'] },
@@ -802,7 +915,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (isReply(project)) return project
       const refused = statsGate(request)
       if (refused) return refused
-      const { activity, open_alerts, campaigns } = globalStatsFor(request.access, project)
+      const { activity, open_alerts, campaigns } = globalStatsFor(request, project)
       return json(200, {
         period,
         activity,
@@ -830,9 +943,9 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       const campaign = statsCampaign(params.campaignId!, request)
       if (isReply(campaign)) return campaign
       // Tri du serveur : alertes décroissantes, puis nom du lot, caractère par caractère.
-      const datasets = [...statsViewFor(request.access).datasets[campaign.id]!].sort((a, b) =>
-        serverOrder(a.open_alerts, a.dataset, b.open_alerts, b.dataset),
-      )
+      const datasets = [
+        ...campaignStatsOf(statsViewFor(request.access), campaign.id).datasets,
+      ].sort((a, b) => serverOrder(a.open_alerts, a.dataset, b.open_alerts, b.dataset))
       return json(200, {
         campaign: { id: campaign.id, name: campaign.name },
         period,
@@ -876,7 +989,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (isReply(project)) return project
       const refused = statsGate(request)
       if (refused) return refused
-      return csvReply(globalExportCsv(table, globalStatsFor(request.access, project)))
+      return csvReply(globalExportCsv(table, globalStatsFor(request, project)))
     },
     { allowed: ['projectManager', 'admin'] },
   ],
@@ -895,7 +1008,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (isReply(page)) return page
       const campaign = statsCampaign(params.campaignId!, request)
       if (isReply(campaign)) return campaign
-      const annotators = statsViewFor(request.access).annotators[campaign.id]!
+      const annotators = campaignStatsOf(statsViewFor(request.access), campaign.id).annotators
       return json(200, {
         campaign: { id: campaign.id, name: campaign.name },
         to,
@@ -1077,6 +1190,8 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
     /\/+$/,
     '',
   )
+  // Les campagnes de cette instance : les données fictives, puis celles qu'elle crée.
+  const campaigns: CampaignRecord[] = [...CAMPAIGNS]
   return async (url, init) => {
     await wait(options.delayMs ?? 0, init.signal)
     const parsed = new URL(url, 'http://api.invalid')
@@ -1097,6 +1212,7 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
       access,
       json: typeof body === 'string' ? JSON.parse(body) : null,
       form: body instanceof FormData ? body : null,
+      campaigns,
     }
 
     const override = options.overrides?.[`${method} ${path}`]

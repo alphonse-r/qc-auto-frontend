@@ -17,7 +17,7 @@ import type {
   RuleCount,
 } from '@/api/types'
 import type { AccessType } from '@/auth/access'
-import { CAMPAIGNS, type CampaignRecord } from '@/mocks/fixtures/campaigns'
+import { CAMPAIGNS, isStarted, type CampaignRecord } from '@/mocks/fixtures/campaigns'
 
 type StatsBody = Omit<CampaignStats, 'campaign' | 'period'>
 
@@ -321,6 +321,22 @@ export function statsViewFor(access: AccessType | null): StatsView {
 }
 
 /**
+ * Les chiffres d'une campagne dans une vue. Une campagne en préparation (contrat 0.78) n'a
+ * encore réglé aucun contrôle : ses propres routes de statistiques rendent des zéros et
+ * des listes vides.
+ */
+export function campaignStatsOf(
+  view: StatsView,
+  campaignId: number,
+): { stats: StatsBody; datasets: DatasetStatsRow[]; annotators: AnnotatorStats[] } {
+  return {
+    stats: view.stats[campaignId] ?? NO_RUN,
+    datasets: view.datasets[campaignId] ?? [],
+    annotators: view.annotators[campaignId] ?? [],
+  }
+}
+
+/**
  * Les contrôles sans campagne (la ligne de commande, par exemple), pour GET /stats. Ils ont
  * une activité et des vidéos au dernier contrôle, mais aucune alerte : c'est la ligne au
  * `top_rule` à `null` qui n'est pas pour autant sans contrôle.
@@ -399,7 +415,8 @@ function rowOf(campaign: CampaignStatsRow['campaign'], body: StatsBody): Campaig
  */
 export function globalStats(
   view: StatsView = ADMIN_STATS_VIEW,
-  records: readonly CampaignRecord[] = CAMPAIGNS,
+  // Une ligne par campagne démarrée (contrat 0.78) : une campagne en préparation n'y est pas.
+  records: readonly CampaignRecord[] = CAMPAIGNS.filter(isStarted),
   withoutCampaign: StatsBody | null = STATS_WITHOUT_CAMPAIGN,
 ): {
   activity: CampaignStats['activity']

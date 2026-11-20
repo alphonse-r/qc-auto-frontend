@@ -112,7 +112,7 @@ describe('Projets : la liste', () => {
     expect(wrapper.findAll('main thead th').map((th) => th.text())).toEqual(['Projet', 'Campagnes'])
     const rangees = lignes(wrapper.find('main'))
     expect(rangees.map((tr) => tr.findAll('th, td').map((c) => c.text()))).toEqual([
-      [NOM_101, '1'],
+      [NOM_101, '2'],
       ['identifiant 102', '0'],
     ])
     expect(rangees.map((tr) => tr.find('a').attributes('href'))).toEqual([
