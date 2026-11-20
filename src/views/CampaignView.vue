@@ -3,7 +3,7 @@ import { computed, onMounted } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { useApi } from '@/api'
-import { canConfigure } from '@/auth/campaignRights'
+import { canConfigure, canStart } from '@/auth/campaignRights'
 import { useSessionStore } from '@/auth/session'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import CampaignHistory from '@/components/campaigns/CampaignHistory.vue'
@@ -128,12 +128,19 @@ const thresholds = computed(() =>
     <p v-if="referential.warning" class="warning-block">
       <span aria-hidden="true">⚠ </span>{{ referential.text }}
     </p>
-    <!-- En préparation, qui en a le droit la configure (contrat 0.79) ; sinon, lecture seule. -->
-    <p v-if="canConfigure(campaign.data.value)">
-      <RouterLink :to="{ name: 'campaign-settings', params: { campaignId } }"
-        >Configurer la campagne</RouterLink
-      >
-    </p>
+    <!-- Qui en a le droit la règle, et la démarre en préparation (contrats 0.79 et 0.82). -->
+    <template v-if="canConfigure(campaign.data.value)">
+      <p>
+        <RouterLink :to="{ name: 'campaign-settings', params: { campaignId } }"
+          >Configurer la campagne</RouterLink
+        >
+      </p>
+      <p v-if="canStart(campaign.data.value)">
+        <RouterLink :to="{ name: 'campaign-start', params: { campaignId } }"
+          >Démarrer la campagne…</RouterLink
+        >
+      </p>
+    </template>
     <p v-else class="help">Lecture seule.</p>
     <!-- Les statistiques : admin seulement, comme leurs routes (contrat 0.56). -->
     <p v-if="session.allows('campaign.stats')">

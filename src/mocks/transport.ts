@@ -151,6 +151,7 @@ export function idahAccountToken(email: string): string | undefined {
  */
 const IDAH_ASKING_ROUTES = [
   'POST /campaigns',
+  'POST /campaigns/:campaignId/start',
   'PATCH /campaigns/:campaignId',
   'GET /campaigns/:campaignId/history',
   'GET /runs',
@@ -401,6 +402,87 @@ function campaignUpdateOf(value: unknown): CampaignUpdateBody | FakeReply {
   return body
 }
 
+/**
+ * Des seuils, ou l'entrée d'une règle, vides ou faux sans être un objet (`[]`, `0`, `""`,
+ * `false`, `null`) : « aucun seuil », comme le moteur les lit (seuils_vides du serveur).
+ */
+function emptyThresholds(value: unknown): boolean {
+  // Appelée sur ce qui n'est pas un objet : les seuils lus, ou l'entrée d'une règle.
+  return Array.isArray(value) ? value.length === 0 : !value
+}
+
+/**
+ * Les seuils à écrire et leurs lignes d'historique, comme changements_de_seuils du serveur
+ * (contrats 0.79 et 0.83) : sans changement, les seuils lus repartent tels quels, même mal
+ * formés. Ce qui porte quelque chose sans être un objet se retire dès que la demande le
+ * touche, avec une ligne qui garde la valeur brute, avant les lignes des paramètres : des
+ * seuils entiers dès que la demande porte `thresholds`, même `{}` ; l'entrée d'une règle
+ * dès que la demande la nomme, même `{"CODE": {}}`. Un paramètre inconnu reste en place ;
+ * une valeur en texte se remplace, avec sa ligne. Codes et paramètres en ordre trié.
+ */
+export function thresholdChanges(
+  read: unknown,
+  requested: Record<string, Record<string, number | null>> | undefined,
+): {
+  thresholds: unknown
+  lines: Omit<CampaignChangeRecord, 'changed_at' | 'reason' | 'author'>[]
+} {
+  if (requested === undefined) return { thresholds: read, lines: [] }
+  const lines: Omit<CampaignChangeRecord, 'changed_at' | 'reason' | 'author'>[] = []
+  const line = (code: string | null, param: string | null, old: unknown, value: unknown) =>
+    lines.push({ field: 'threshold', rule_code: code, param, old_value: old, new_value: value })
+  let thresholds: Record<string, unknown> = {}
+  if (isPlainObject(read)) {
+    thresholds = { ...read }
+  } else if (!emptyThresholds(read)) {
+    line(null, null, read, null)
+  }
+  for (const code of Object.keys(requested).sort()) {
+    const entry = thresholds[code]
+    const before = lines.length
+    let current: Record<string, unknown> = {}
+    if (isPlainObject(entry)) {
+      current = { ...entry }
+    } else if (!emptyThresholds(entry)) {
+      line(code, null, entry, null)
+    }
+    for (const param of Object.keys(requested[code]!).sort()) {
+      const value = requested[code]![param] as number | null
+      const old = current[param] ?? null
+      if (value === old) continue
+      line(code, param, old, value)
+      if (value === null) {
+        delete current[param]
+      } else {
+        current[param] = value
+      }
+    }
+    if (lines.length === before) continue
+    if (Object.keys(current).length > 0) {
+      thresholds[code] = current
+    } else {
+      delete thresholds[code]
+    }
+  }
+  return lines.length === 0 ? { thresholds: read, lines } : { thresholds, lines }
+}
+
+/**
+ * Le corps facultatif de POST /campaigns/{campaign_id}/start (contrat 0.82) : absent, ou la
+ * seule raison, avec les règles de la raison d'un réglage ; vide, elle est gardée null.
+ */
+function startReasonOf(value: unknown): string | null | FakeReply {
+  if (value === null) return null
+  if (!isPlainObject(value) || Object.keys(value).some((key) => key !== 'reason')) {
+    return validationError('body', 'body')
+  }
+  const { reason } = value
+  if (reason === undefined || reason === null) return null
+  const valid =
+    typeof reason === 'string' && [...reason].length <= 500 && !REFUSED_CHARACTERS.test(reason)
+  return valid ? reason || null : validationError('reason', 'body')
+}
+
 /** Une règle destinée au développeur : le project manager ne la règle jamais (D1). */
 function isDeveloperRule(code: string): boolean {
   return RULES.some((rule) => rule.code === code && rule.recipient === 'Développeur')
@@ -448,12 +530,16 @@ function applyUpdate(
         : record.disabled_rules.filter(
             (code) => isDeveloperRule(code) || !RULES.some((rule) => rule.code === code),
           )
-    // Le serveur les enregistre triées.
+    // Le serveur les enregistre triées, et écrit les règles écartées puis les reprises.
     disabled = [...new Set([...kept, ...body.disabled_rules])].sort()
-    for (const code of new Set([...record.disabled_rules, ...disabled])) {
-      const before = record.disabled_rules.includes(code)
-      const after = disabled.includes(code)
-      if (before !== after) {
+    for (const [before, after] of [
+      [false, true],
+      [true, false],
+    ] as const) {
+      const moved = (before ? record.disabled_rules : disabled).filter(
+        (code) => !(before ? disabled : record.disabled_rules).includes(code),
+      )
+      for (const code of [...moved].sort()) {
         changes.push({
           field: 'disabled_rule',
           rule_code: code,
@@ -464,30 +550,8 @@ function applyUpdate(
       }
     }
   }
-  // Une campagne en préparation a des seuils bien formés : elle n'a été réglée que par ici.
-  const thresholds = Object.fromEntries(
-    Object.entries(record.thresholds as Record<string, Record<string, unknown>>).map(
-      ([code, params]) => [code, { ...params }],
-    ),
-  )
-  for (const [code, params] of Object.entries(body.thresholds ?? {})) {
-    for (const [param, value] of Object.entries(params)) {
-      const own = isPlainObject(thresholds[code]) ? thresholds[code] : {}
-      const old = (own[param] as number | undefined) ?? null
-      if (old === value) continue
-      changes.push({ field: 'threshold', rule_code: code, param, old_value: old, new_value: value })
-      if (value === null) {
-        delete own[param]
-      } else {
-        own[param] = value
-      }
-      if (Object.keys(own).length === 0) {
-        delete thresholds[code]
-      } else {
-        thresholds[code] = own
-      }
-    }
-  }
+  const { thresholds, lines } = thresholdChanges(record.thresholds, body.thresholds)
+  changes.push(...lines)
   return {
     next: { ...record, name, dataset_pattern: pattern, disabled_rules: disabled, thresholds },
     changes,
@@ -1038,7 +1102,15 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (!record || !campaignFor(access, record)) {
         return detail(404, `Campagne ${params.campaignId} inconnue`)
       }
-      if (record.state !== 'preparation') return detail(409, 'Campagne déjà démarrée')
+      // Démarrée, une campagne se règle encore, sauf son motif (contrat 0.82) : 409 si la
+      // demande le changerait, rien pour un motif identique.
+      if (
+        record.state === 'started' &&
+        body.dataset_pattern !== undefined &&
+        body.dataset_pattern !== record.dataset_pattern
+      ) {
+        return detail(409, 'Campagne déjà démarrée')
+      }
       const named = [...(body.disabled_rules ?? []), ...Object.keys(body.thresholds ?? {})]
       // Le refus ordinaire, sans en nommer la raison, comme le serveur : aucun écran ne le lit.
       if (access !== 'admin' && named.some(isDeveloperRule)) return FORBIDDEN
@@ -1066,6 +1138,45 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
           })),
         ])
       }
+      return json(200, campaignFor(access, campaigns[index]!))
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'POST',
+    '/campaigns/:campaignId/start',
+    // Contrat 0.82 (ligne I, troisième branche) : démarrer une campagne en préparation,
+    // sans retour. Un corps facultatif, qui ne porte que la raison. 422, puis IDAH (502) et
+    // le profil (403), puis 404 comme à la lecture, puis 409 si elle a déjà démarré.
+    (request) => {
+      const { params, access, campaigns } = request
+      if (!/^-?\d+$/.test(params.campaignId!)) return validationError('campaign_id')
+      const reason = startReasonOf(request.json)
+      if (isReply(reason)) return reason
+      const refused = statsGate(request)
+      if (refused) return refused
+      const index = campaigns.findIndex((c) => c.id === Number(params.campaignId))
+      const record = campaigns[index]
+      if (!record || !campaignFor(access, record)) {
+        return detail(404, `Campagne ${params.campaignId} inconnue`)
+      }
+      if (record.state !== 'preparation') return detail(409, 'Campagne déjà démarrée')
+      const startedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+      campaigns[index] = { ...record, state: 'started', started_at: startedAt }
+      request.history.set(record.id, [
+        ...(request.history.get(record.id) ?? []),
+        {
+          changed_at: startedAt,
+          field: 'state',
+          rule_code: null,
+          param: null,
+          old_value: 'preparation',
+          new_value: 'started',
+          reason,
+          author: callerOf(access),
+        },
+      ])
       return json(200, campaignFor(access, campaigns[index]!))
     },
     { allowed: ['projectManager', 'admin'] },

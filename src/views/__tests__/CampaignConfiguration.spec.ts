@@ -59,6 +59,10 @@ const PERDUE =
   "La réponse du serveur n'est pas arrivée : les changements ont peut-être été " +
   "enregistrés. Regardez l'historique avant de renvoyer."
 const RIEN = 'Rien à enregistrer.'
+// Ligne I, troisième branche (plan frontend-campagnes-demarrage.md, section 3) : une
+// campagne démarrée se règle, sauf son motif.
+const MOTIF_FIGE = 'Le motif ne change plus après le démarrage.'
+const ENTRE_TEMPS = 'La campagne a démarré entre-temps : son motif ne change plus.'
 const INTROUVABLE = 'Cette campagne est introuvable, ou ne vous est pas ouverte.'
 
 type Reponse = FakeReply | ((request: FakeRequest) => FakeReply | Promise<FakeReply>)
@@ -93,7 +97,14 @@ function serveur(
     return { status: reponse.status, body: corps ? JSON.parse(corps) : undefined }
   }
   const overrides: Record<string, (request: FakeRequest) => Promise<FakeReply>> = {}
-  for (const route of [DETAIL, REGLER, HISTORIQUE, CATALOGUE, `GET /campaigns/${DEMARREE}`]) {
+  for (const route of [
+    DETAIL,
+    REGLER,
+    HISTORIQUE,
+    CATALOGUE,
+    `GET /campaigns/${DEMARREE}`,
+    `PATCH /campaigns/${DEMARREE}`,
+  ]) {
     overrides[route] = async (request) => {
       demandes.push({ route, query: Object.fromEntries(request.query), json: request.json })
       const imposee = imposees[route]
@@ -209,19 +220,31 @@ describe('Configurer une campagne : qui, et par où', () => {
       expect(wrapper.find('main form').exists()).toBe(true)
     })
 
-    it(`témoin : ${acces}, une campagne démarrée n’a pas de lien pour la configurer`, async () => {
+    // Troisième branche : ce témoin prouvait qu'une campagne démarrée n'avait pas de lien.
+    // Démarrée, elle se règle désormais (contrat 0.82) : le lien s'y ouvre.
+    it(`${acces} : une campagne démarrée a son lien pour la configurer`, async () => {
       const { wrapper } = await ouvrir(`/campagnes/${DEMARREE}`, {}, acces)
-      expect(texte(wrapper)).not.toContain('Configurer la campagne')
+      const lien = wrapper.findAll('main a').find((a) => a.text() === 'Configurer la campagne')
+      expect(lien?.attributes('href')).toBe(`/campagnes/${DEMARREE}/configurer`)
     })
   }
 
-  it('arrivé par l’adresse sur une campagne démarrée : la phrase, un lien, rien ne part', async () => {
-    const { wrapper, demandes } = await ouvrir(`/campagnes/${DEMARREE}/configurer`)
-    expect(texte(wrapper)).toContain(DEJA_DEMARREE)
-    const liens = wrapper.findAll('main a').map((a) => a.attributes('href'))
-    expect(liens).toContain(`/campagnes/${DEMARREE}`)
-    expect(wrapper.find('main form').exists()).toBe(false)
-    expect(compte(demandes, `GET /campaigns/${DEMARREE}`)).toBe(1)
+  // Troisième branche : ce test prouvait qu'une campagne démarrée refusait le formulaire,
+  // sans rien envoyer. Elle se règle désormais ; ce qui ne doit toujours pas partir, c'est
+  // son motif, même identique (précision 6 d'architect).
+  it('une campagne démarrée : le formulaire, le motif en texte, jamais envoyé', async () => {
+    const { wrapper, demandes } = await ouvrir(`/campagnes/${DEMARREE}/configurer`, {
+      [`PATCH /campaigns/${DEMARREE}`]: NOTER,
+    })
+    expect(wrapper.find('main form').exists()).toBe(true)
+    expect(texte(wrapper)).toContain(MOTIF_FIGE)
+    expect(texte(wrapper)).toContain('LOT\\_DEMO\\_%')
+    const valeurs = wrapper.findAll('main input').map((i) => (i.element as HTMLInputElement).value)
+    expect(valeurs).not.toContain('LOT\\_DEMO\\_%')
+    await seuil(wrapper, TRK, 'spacing').setValue('9')
+    await enregistrer(wrapper)
+    const partis = demandes.filter((d) => d.route === `PATCH /campaigns/${DEMARREE}`)
+    expect(partis.map((d) => d.json)).toEqual([{ thresholds: { [TRK]: { spacing: 9 } } }])
   })
 
   it('témoin : l’opérateur n’atteint pas le formulaire, et rien ne part', async () => {
@@ -547,7 +570,10 @@ describe('Configurer une campagne : les refus', () => {
     expect(seuil(wrapper, TRK, 'spacing').element.value).toBe('8')
   })
 
-  it('un 409, campagne démarrée entre-temps : la relecture le dit, avec un lien', async () => {
+  // Troisième branche : ce test prouvait qu'un 409 suivi d'une relecture « démarrée » le
+  // disait, avec un lien. Démarrée, une campagne se règle encore : seul un motif changé
+  // reçoit ce 409, et l'écran le dit en figeant le motif.
+  it('un 409 sur un motif, campagne démarrée entre-temps : le motif devient du texte', async () => {
     let lectures = 0
     const { wrapper, demandes } = await ouvrir(CONFIGURER, {
       [REGLER]: { status: 409, body: { detail: 'Campagne déjà démarrée' } },
@@ -562,13 +588,12 @@ describe('Configurer une campagne : les refus', () => {
         return reponse
       },
     })
-    await seuil(wrapper, TRK, 'spacing').setValue('8')
+    await champ(wrapper, 'Motif des noms de lots').setValue('LOT\\_DEMO\\_C\\_%')
     await enregistrer(wrapper)
     expect(compte(demandes, DETAIL)).toBe(2)
-    expect(texte(wrapper)).toContain(DEJA_DEMARREE)
-    expect(wrapper.findAll('main a').map((a) => a.attributes('href'))).toContain(
-      `/campagnes/${EN_PREPARATION}`,
-    )
+    expect(texte(wrapper)).toContain(ENTRE_TEMPS)
+    const valeurs = wrapper.findAll('main input').map((i) => (i.element as HTMLInputElement).value)
+    expect(valeurs).not.toContain('LOT\\_DEMO\\_C\\_%')
   })
 
   // Défaut trouvé à la validation de 096eb31 (qa) : feu vert d'architect, « si la

@@ -149,6 +149,12 @@ export function createApi(client: ApiClient) {
     updateCampaign: (campaignId: number, body: CampaignUpdate) =>
       client.request<CampaignDetail>('PATCH', apiPath`/campaigns/${campaignId}`, { json: body }),
 
+    /** Contrat 0.82 : sans retour ; la raison, facultative, part seule si elle est donnée. */
+    startCampaign: (campaignId: number, reason?: string) =>
+      client.request<CampaignDetail>('POST', apiPath`/campaigns/${campaignId}/start`, {
+        ...(reason === undefined ? {} : { json: { reason } }),
+      }),
+
     listCampaignHistory: (campaignId: number, page: PageRequest, signal?: AbortSignal) =>
       client.request<CampaignHistory>('GET', apiPath`/campaigns/${campaignId}/history`, {
         query: { ...page },

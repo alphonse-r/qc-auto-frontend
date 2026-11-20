@@ -15,11 +15,17 @@ describe('la table des permissions', () => {
     expect(can('operator', 'campaign.editThresholds')).toBe(false)
   })
 
-  it('démarrer une campagne et régler les règles du développeur : admin seulement', () => {
-    for (const action of ['campaign.start', 'campaign.editDeveloperRules'] as const) {
-      expect(can('admin', action)).toBe(true)
-      expect(can('projectManager', action)).toBe(false)
-    }
+  it('régler les règles du développeur : admin seulement', () => {
+    expect(can('admin', 'campaign.editDeveloperRules')).toBe(true)
+    expect(can('projectManager', 'campaign.editDeveloperRules')).toBe(false)
+  })
+
+  // ADR 0006, contrat 0.82 : le project manager démarre les campagnes de ses projets. Ce
+  // test prouvait le démarrage réservé à l'admin ; l'opérateur, lui, ne démarre toujours
+  // rien (« l'opérateur n'a aucune action », plus bas).
+  it('démarrer une campagne : project manager et admin', () => {
+    expect(can('admin', 'campaign.start')).toBe(true)
+    expect(can('projectManager', 'campaign.start')).toBe(true)
   })
 
   it("l'opérateur n'a aucune action", () => {

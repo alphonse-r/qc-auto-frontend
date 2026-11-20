@@ -16,10 +16,15 @@ export function canSetRule(right: CampaignDetail['right'], rule: Rule): boolean 
   return right === 'gestionnaire' && rule.recipient !== 'Développeur'
 }
 
-/** Une campagne se configure à l'écran en préparation, par qui en a le droit (contrat 0.79). */
-export function canConfigure(campaign: Pick<CampaignDetail, 'state' | 'right'>): boolean {
-  return (
-    campaign.state === 'preparation' &&
-    (campaign.right === 'admin' || campaign.right === 'gestionnaire')
-  )
+/**
+ * Une campagne se règle à l'écran par qui en a le droit, en préparation comme démarrée
+ * (contrats 0.79 et 0.82) : démarrée, seul son motif est figé.
+ */
+export function canConfigure(campaign: Pick<CampaignDetail, 'right'>): boolean {
+  return campaign.right === 'admin' || campaign.right === 'gestionnaire'
+}
+
+/** Une campagne se démarre en préparation, par qui en a le droit (contrat 0.82). */
+export function canStart(campaign: Pick<CampaignDetail, 'state' | 'right'>): boolean {
+  return campaign.state === 'preparation' && canConfigure(campaign)
 }

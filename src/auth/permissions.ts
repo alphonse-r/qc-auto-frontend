@@ -39,8 +39,11 @@ export const PERMISSIONS = {
   'campaign.editThresholds': ['projectManager', 'admin'],
   /** E9 : les règles destinées au développeur, en lecture seule pour le project manager. */
   'campaign.editDeveloperRules': ['admin'],
-  /** E9 : passer une campagne de « en préparation » à « démarrée ». */
-  'campaign.start': ['admin'],
+  /**
+   * Démarrer une campagne en préparation : le project manager démarre les campagnes de ses
+   * projets, sans admin (ADR 0006 ; contrat 0.82). Le `right` du détail le confirme.
+   */
+  'campaign.start': ['projectManager', 'admin'],
   /**
    * Les statistiques d'une campagne, depuis E9 : l'admin, et le project manager pour ses
    * campagnes (contrat 0.67, ligne R) ; le serveur filtre ses chiffres.

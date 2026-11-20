@@ -386,10 +386,15 @@ export interface CampaignUpdate {
 /** Une ligne de l'historique d'une campagne (contrat 0.79). */
 export interface CampaignChange {
   changed_at: IsoDate
-  field: OpenString<'name' | 'dataset_pattern' | 'disabled_rule' | 'threshold'>
+  /** Contrat 0.82 : `state` pour un démarrage. */
+  field: OpenString<'name' | 'dataset_pattern' | 'disabled_rule' | 'threshold' | 'state'>
   rule_code: string | null
   param: string | null
-  /** Un texte (nom, motif), un booléen (règle écartée), un nombre ou null (seuil). */
+  /**
+   * Un texte (nom, motif, état), un booléen (règle écartée), un nombre ou null (seuil) ; pour
+   * une ligne `threshold` à `param` null (seuils remis en forme, contrat 0.83), n'importe
+   * quelle valeur JSON, à afficher comme du texte.
+   */
   old_value: unknown
   new_value: unknown
   reason: string | null
