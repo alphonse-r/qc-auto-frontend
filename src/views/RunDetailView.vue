@@ -22,6 +22,7 @@ import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { originLabel, ruleRan } from '@/labels'
 import { formatNumber, formatRange, plural } from '@/labels/format'
+import { lotRoute } from '@/router/lotLink'
 
 /**
  * E4 Détail d'un contrôle (maquette e4-detail-controle.html) : résumé, comparaison au
@@ -55,6 +56,14 @@ watch(offset, () => void entries.reload())
 
 const data = computed(() => run.data.value)
 const isSingleVideo = computed(() => data.value?.entry_id != null)
+
+/**
+ * Pour le project manager, `comparison` vaut null tant que la seconde branche de G n'est
+ * pas livrée (contrat 0.76) : null n'y veut pas dire « premier contrôle ». L'écran ne dit
+ * alors rien de la comparaison. Le jour où le contrat la passe à « existe », null voudra
+ * dire, comme pour l'admin, qu'il n'y a pas de précédent : ce cas particulier se retire.
+ */
+const comparisonWithheld = computed(() => session.access === 'projectManager')
 
 const descriptions = computed(
   () => new Map((catalogue.data.value ?? []).map((rule) => [rule.code, rule.description])),
@@ -101,7 +110,10 @@ function scopeLine(current: Run): string {
     v-if="data && !run.loading.value"
     :items="[
       { label: 'Lots', to: { name: 'lots' } },
-      { label: data.dataset, to: { name: 'lot', params: { dataset: data.dataset } } },
+      {
+        label: data.dataset,
+        to: lotRoute(session.access, data.dataset, data.platform_project_id),
+      },
       { label: `Contrôle n° ${data.run_id}` },
     ]"
   />
@@ -115,7 +127,10 @@ function scopeLine(current: Run): string {
 
   <template v-else-if="run.error.value">
     <template v-if="run.error.value.kind === 'notFound'">
-      <p>Ce contrôle n'existe pas ou n'existe plus.</p>
+      <!-- Pour le project manager, un contrôle qui n'est pas de ses projets répond comme un
+           inconnu : l'écran n'affirme pas qu'il n'existe pas (ADR 0005, S4). -->
+      <p v-if="session.access === 'admin'">Ce contrôle n'existe pas ou n'existe plus.</p>
+      <p v-else>Ce contrôle est introuvable, ou ne vous est pas ouvert.</p>
       <p><RouterLink :to="{ name: 'lots' }">Retour aux lots</RouterLink></p>
     </template>
     <template v-else-if="run.error.value.kind === 'forbidden'">
@@ -168,14 +183,16 @@ function scopeLine(current: Run): string {
       </div>
 
       <ComparisonBlock v-if="data.comparison" :comparison="data.comparison" />
-      <p v-else-if="data.comparison === null" class="help">
-        {{
-          isSingleVideo
-            ? 'Premier contrôle de cette vidéo : pas de comparaison.'
-            : 'Premier contrôle de ce lot : pas de comparaison.'
-        }}
-      </p>
-      <p v-else class="help">Comparaison visible au lancement du contrôle uniquement.</p>
+      <template v-else-if="!comparisonWithheld">
+        <p v-if="data.comparison === null" class="help">
+          {{
+            isSingleVideo
+              ? 'Premier contrôle de cette vidéo : pas de comparaison.'
+              : 'Premier contrôle de ce lot : pas de comparaison.'
+          }}
+        </p>
+        <p v-else class="help">Comparaison visible au lancement du contrôle uniquement.</p>
+      </template>
 
       <p class="scope-line">{{ scopeLine(data) }}</p>
 

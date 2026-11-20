@@ -10,13 +10,15 @@
  */
 import type { Transport } from '@/api/client'
 import { CAMPAIGN_EXPORT_TABLES, GLOBAL_EXPORT_TABLES } from '@/api/endpoints'
-import type { RunResult, Violation } from '@/api/types'
+import type { Run, RunResult, Violation } from '@/api/types'
 import type { AccessType } from '@/auth/access'
 import {
   CAMPAIGNS,
   campaignFor,
   campaignSummary,
   inProject,
+  PM_PLATFORM,
+  PM_PROJECTS,
   PROJECT_ID_PATTERN,
   projectsFor,
   type CampaignRecord,
@@ -125,12 +127,16 @@ export function idahAccountToken(email: string): string | undefined {
 
 /** Les routes qu'une session d'IDAH peut appeler, outre GET /auth/me (ligne E du backend). */
 /**
- * Les routes qu'une session d'IDAH lit en interrogeant IDAH : les campagnes (ligne F), les
- * statistiques (ligne R) et les projets (ligne U). Elles vérifient leurs paramètres (422)
+ * Les routes qu'une session d'IDAH lit en interrogeant IDAH : les contrôles (ligne G), les
+ * campagnes (ligne F), les statistiques (ligne R) et les projets (ligne U). Elles vérifient leurs paramètres (422)
  * avant d'interroger IDAH : la panne d'IDAH (502) et le refus du profil (403) passent par
  * leur gestionnaire, par `statsGate`.
  */
 const IDAH_ASKING_ROUTES = [
+  'GET /runs',
+  'GET /runs/:runId',
+  'GET /runs/:runId/entries',
+  'GET /runs/:runId/violations',
   'GET /campaigns',
   'GET /campaigns/:campaignId',
   'GET /projects',
@@ -256,6 +262,11 @@ function statsCampaign(campaignId: string, request: FakeRequest): CampaignRecord
     : detail(404, `Campagne ${campaignId} inconnue`)
 }
 
+/** L'identifiant d'un contrôle, validé comme le serveur : un entier, sinon 422. */
+function runIdError(runId: string): FakeReply | null {
+  return /^-?\d+$/.test(runId) ? null : validationError('run_id')
+}
+
 /** L'identifiant d'une campagne, validé comme le serveur : un entier, sinon 422. */
 function campaignIdError(campaignId: string): FakeReply | null {
   return /^-?\d+$/.test(campaignId) ? null : validationError('campaign_id')
@@ -325,15 +336,55 @@ function withLaunchedByFor<T extends { launched_by?: unknown }>(
   return access === 'admin' ? run : { ...run, launched_by: null }
 }
 
-/** Les alertes qu'un profil voit : le project manager ne voit pas celles du développeur (D4). */
+/**
+ * Ce que l'appelant voit d'un contrôle (contrat 0.75, ligne G) : l'admin, tout ; le project
+ * manager, les contrôles de ses projets, et rien d'un contrôle sans projet ou d'un autre
+ * projet, qu'il reçoit comme un contrôle inconnu.
+ */
+function runVisibleTo(
+  access: AccessType | null,
+  run: { platform: string | null; platform_project_id: string | null },
+): boolean {
+  if (access === 'admin') return true
+  if (access !== 'projectManager') return false
+  return run.platform === PM_PLATFORM && PM_PROJECTS.includes(run.platform_project_id ?? '')
+}
+
+/**
+ * Les codes qu'un profil voit : l'admin, tous ; le project manager, ni ceux du développeur
+ * (D4), ni ceux sortis du catalogue, comme dans ses statistiques (contrat 0.75).
+ */
+function codeVisibleTo(access: AccessType | null, code: string): boolean {
+  if (access === 'admin') return true
+  const rule = RULES.find((r) => r.code === code)
+  return rule !== undefined && rule.recipient !== 'Développeur'
+}
+
+/** Les alertes qu'un profil voit. */
 function visibleViolations(violations: Violation[], access: AccessType | null): Violation[] {
-  if (access === 'admin') {
-    return violations
-  }
-  const developerRules = new Set(
-    RULES.filter((r) => r.recipient === 'Développeur').map((r) => r.code),
+  return violations.filter((v) => codeVisibleTo(access, v.rule))
+}
+
+/**
+ * Le nombre d'alertes d'un contrôle pour l'appelant : celui du serveur, moins celles des
+ * règles qu'il ne voit pas. La liste, le journal, la somme des règles et la page d'alertes
+ * disent ainsi le même nombre (contrat 0.75).
+ */
+function runCountFor(access: AccessType | null, runId: number, violations: number): number {
+  const hidden = RUNS[runId]!.rules.filter((rule) => !codeVisibleTo(access, rule.code)).reduce(
+    (sum, rule) => sum + rule.violations,
+    0,
   )
-  return violations.filter((v) => !developerRules.has(v.rule))
+  return violations - hidden
+}
+
+/** Les notes fermées sans correction, comptées sans les alertes que l'appelant ne voit pas. */
+function notesFor(access: AccessType | null, run: Run): Run['notes'] {
+  if (access === 'admin' || !run.notes) return run.notes
+  const visible = visibleViolations(RUN_VIOLATIONS[run.run_id] ?? [], access)
+  return {
+    closed_without_fix: visible.filter((v) => v.note !== null && v.note.closed_without_fix).length,
+  }
 }
 
 /** Le résultat d'un contrôle lancé : un nouveau contrôle fictif, de la forme du contrat. */
@@ -443,13 +494,26 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/runs',
-    ({ query, access }) => {
+    // Contrat 0.75 (ligne G) : le project manager ne reçoit que les contrôles de ses projets,
+    // comptés sans les alertes du développeur ; `dataset` et `project` ne font que restreindre.
+    (request) => {
+      const { query, access } = request
       const page = pageOf(query)
       if (isReply(page)) return page
+      const project = projectOf(query)
+      if (isReply(project)) return project
+      const refused = statsGate(request)
+      if (refused) return refused
       const dataset = query.get('dataset')
-      const runs = RUN_SUMMARIES.filter((r) => !dataset || r.dataset === dataset).map((run) =>
-        withLaunchedByFor(run, access),
-      )
+      const runs = RUN_SUMMARIES.filter(
+        (r) =>
+          runVisibleTo(access, r) &&
+          (!dataset || r.dataset === dataset) &&
+          (project === null || (r.platform === PM_PLATFORM && r.platform_project_id === project)),
+      ).map((run) => ({
+        ...withLaunchedByFor(run, access),
+        violations: runCountFor(access, run.run_id, run.violations),
+      }))
       return json(200, {
         total: runs.length,
         ...page,
@@ -462,27 +526,27 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/runs/:runId',
-    ({ params, access }) => {
+    (request) => {
+      const { params, access } = request
+      const refused = runIdError(params.runId!) ?? statsGate(request)
+      if (refused) return refused
       const run = RUNS[Number(params.runId)]
-      if (!run) {
+      // Un contrôle qui n'est pas de ses projets répond comme un contrôle inconnu.
+      if (!run || !runVisibleTo(access, run)) {
         return detail(404, `Run ${params.runId} inconnu`)
       }
-      // Comme le serveur à l'étape 6 (D4) : pour un project manager, le journal et le total
-      // ne comptent que ce que son profil voit.
-      const developerRules = new Set(
-        RULES.filter((r) => r.recipient === 'Développeur').map((r) => r.code),
-      )
-      if (access === 'admin') {
-        return json(200, run)
-      }
-      const rules = run.rules.filter((rule) => !developerRules.has(rule.code))
-      const hidden = run.rules
-        .filter((rule) => developerRules.has(rule.code))
-        .reduce((sum, rule) => sum + rule.violations, 0)
+      // Comme le serveur (D4, contrat 0.75) : pour un project manager, le journal, le total
+      // et les notes ne comptent que ce que son profil voit. L'admin reçoit le contrôle tel
+      // quel : les filtres le laissent passer.
       return json(200, {
         ...withLaunchedByFor(run, access),
-        rules,
-        ...(run.violations === undefined ? {} : { violations: run.violations - hidden }),
+        rules: run.rules.filter((rule) => codeVisibleTo(access, rule.code)),
+        ...(run.violations === undefined
+          ? {}
+          : { violations: runCountFor(access, run.run_id, run.violations) }),
+        notes: notesFor(access, run),
+        // Pour lui, pas encore de comparaison : la seconde branche de G la recalculera.
+        ...(access === 'admin' ? {} : { comparison: null }),
       })
     },
     { allowed: ['projectManager', 'admin'] },
@@ -491,11 +555,24 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/runs/:runId/entries',
-    ({ params, query }) => {
+    (request) => {
+      const { params, query, access } = request
       const page = pageOf(query)
       if (isReply(page)) return page
-      const entries = RUN_ENTRIES[Number(params.runId)]
-      if (!entries) return detail(404, `Run ${params.runId} inconnu`)
+      const refused = runIdError(params.runId!) ?? statsGate(request)
+      if (refused) return refused
+      const runId = Number(params.runId)
+      const run = RUNS[runId]
+      if (!run || !runVisibleTo(access, run)) {
+        return detail(404, `Run ${params.runId} inconnu`)
+      }
+      // Pour lui, chaque vidéo compte sans les alertes qu'il ne voit pas ; le total, le
+      // nombre de vidéos, ne change pas (contrat 0.75).
+      const hidden = RUN_VIOLATIONS[runId]!.filter((v) => !codeVisibleTo(access, v.rule))
+      const entries = RUN_ENTRIES[runId]!.map((entry) => ({
+        ...entry,
+        violations: entry.violations - hidden.filter((v) => v.entry_id === entry.entry_id).length,
+      }))
       return json(200, {
         run_id: Number(params.runId),
         total: entries.length,
@@ -509,14 +586,19 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/runs/:runId/violations',
-    ({ params, query, access }) => {
+    (request) => {
+      const { params, query, access } = request
       const page = pageOf(query)
       if (isReply(page)) return page
       const rule = query.get('rule')
       const entryId = query.get('entry_id')
+      const refused = runIdError(params.runId!) ?? statsGate(request)
+      if (refused) return refused
       // Comme le serveur (contrat 0.30) : la pagination est vérifiée d'abord, puis un run
-      // inconnu répond 404. Un run qui existe sans alerte garde 200 et une liste vide.
-      if (!RUNS[Number(params.runId)]) {
+      // inconnu répond 404, comme un run qui n'est pas de ses projets (contrat 0.75). Un run
+      // qui existe sans alerte garde 200 et une liste vide.
+      const run = RUNS[Number(params.runId)]
+      if (!run || !runVisibleTo(access, run)) {
         return detail(404, `Run ${params.runId} inconnu`)
       }
       const all = visibleViolations(RUN_VIOLATIONS[Number(params.runId)] ?? [], access)
@@ -536,6 +618,8 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/datasets/:dataset/runs',
+    // Fermé au project manager, jeton fictif comme session d'IDAH (contrat 0.75) : un lot y
+    // est désigné par son nom, et deux projets peuvent avoir un lot de même nom.
     // Écart connu du contrat : un nom inconnu répond 200 avec une liste vide. Paginée
     // depuis le contrat 0.16, chaque run portant le nom de son lot.
     ({ params, query, access }) => {
@@ -553,7 +637,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         runs: runs.slice(page.offset, page.offset + page.limit),
       })
     },
-    { allowed: ['projectManager', 'admin'] },
+    { allowed: ['admin'] },
   ],
 
   [

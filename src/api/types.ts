@@ -146,6 +146,9 @@ export interface RunResult {
 /** GET /runs/{run_id} (section 3). */
 export interface Run extends WithLaunchedBy {
   run_id: number
+  /** Le projet du contrôle (contrat 0.75, ligne G) ; null pour un contrôle sans projet. */
+  platform: string | null
+  platform_project_id: string | null
   dataset: string
   campaign: string | null
   capabilities: string[]
@@ -232,6 +235,9 @@ export interface RunViolations extends Page {
 /** Un contrôle dans l'historique d'un lot. */
 export interface DatasetRun extends WithLaunchedBy {
   run_id: number
+  /** Le projet du contrôle (contrat 0.75, ligne G) ; null pour un contrôle sans projet. */
+  platform: string | null
+  platform_project_id: string | null
   /** Contrat 0.16 : la même ligne que dans GET /runs. À faire évoluer. */
   dataset?: string
   started_at: IsoDate
@@ -259,6 +265,9 @@ export interface DatasetRuns {
 /** Un contrôle de GET /runs (section 4, existe depuis le contrat 0.19). */
 export interface RunSummary extends WithLaunchedBy {
   run_id: number
+  /** Le projet du contrôle (contrat 0.75, ligne G) ; null pour un contrôle sans projet. */
+  platform: string | null
+  platform_project_id: string | null
   dataset: string
   campaign: string | null
   started_at: IsoDate

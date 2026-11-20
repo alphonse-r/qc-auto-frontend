@@ -13,7 +13,7 @@ import {
   UNREADABLE_REFERENTIAL_FILE_LOT,
   UNREADABLE_REFERENTIAL_LOT,
 } from '@/mocks/transport'
-import { fakeToken } from '@/mocks/session'
+import { FAKE_IDAH_TOKENS, fakeToken } from '@/mocks/session'
 import { createTestApi, TEST_API_BASE_URL } from '../../../tests/support/api'
 
 /** Les cas limites du faux serveur, pour qu'il refuse comme le vrai. */
@@ -93,6 +93,9 @@ describe('le faux serveur, qui a lancé un contrôle', () => {
       37: null,
       50: { identity: null, issuer: 'qc-auto', name: null },
       51: { identity: 'admin-local', issuer: 'qc-auto', name: null },
+      // Les contrôles des projets (ligne G), lancés depuis IDAH comme 43.
+      44: { identity: 'idah-42', issuer: 'idah', name: null },
+      45: { identity: 'idah-42', issuer: 'idah', name: null },
     })
     expect((await api.getRun(42)).launched_by?.name).toBe('Admin Démo')
     const history = await api.listDatasetRuns('LOT_DEMO_01', page)
@@ -104,12 +107,23 @@ describe('le faux serveur, qui a lancé un contrôle', () => {
     ])
   })
 
-  it("rend null au project manager, sur le détail d'un run et sur l'historique d'un lot", async () => {
+  // Ligne G (précision 4 d'architect) : l'historique par nom est fermé au project manager.
+  // Ce test prouvait aussi `launched_by` à null sur cet historique ; il ne le lit plus, et le
+  // test suivant fixe le refus. Le détail et la liste gardent la preuve.
+  it("rend null au project manager, sur le détail d'un run et sur la liste", async () => {
     const { api } = createTestApi('projectManager')
     expect((await api.getRun(42)).launched_by).toBeNull()
-    const history = await api.listDatasetRuns('LOT_DEMO_01', page)
-    expect(history.runs.every((run) => run.launched_by === null)).toBe(true)
     expect((await api.listRuns(page)).runs.every((run) => run.launched_by === null)).toBe(true)
+  })
+
+  it("ferme l'historique par nom au project manager, jeton fictif comme session d'IDAH", async () => {
+    const refus = { kind: 'forbidden', status: 403 }
+    const fictif = createTestApi('projectManager').api
+    await expect(fictif.listDatasetRuns('LOT_DEMO_01', page)).rejects.toMatchObject(refus)
+    const session = createTestApi(null, {}, { getToken: () => FAKE_IDAH_TOKENS.project_manager })
+    await expect(session.api.listDatasetRuns('LOT_DEMO_01', page)).rejects.toMatchObject(refus)
+    // Témoin dans le même test : l'admin le lit toujours.
+    expect((await createTestApi('admin').api.listDatasetRuns('LOT_DEMO_01', page)).total).toBe(3)
   })
 
   it("n'y met jamais d'e-mail", async () => {
