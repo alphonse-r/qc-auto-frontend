@@ -574,6 +574,24 @@ describe('Configurer une campagne : les refus', () => {
     )
   })
 
+  // Défaut trouvé à la validation de 096eb31 (qa) : feu vert d'architect, « si la
+  // relecture échoue, l'état d'erreur ordinaire ». La relecture en échec gardait l'ancien
+  // détail, et l'écran concluait au nom pris, peut-être à tort.
+  it.fails('un 409 dont la relecture échoue : l’état d’erreur, pas le nom pris', async () => {
+    let lectures = 0
+    const { wrapper } = await ouvrir(CONFIGURER, {
+      [REGLER]: { status: 409, body: { detail: 'Campagne déjà démarrée' } },
+      [DETAIL]: async () =>
+        lectures++ === 0 ? detailDuFaux() : { status: 503, body: { detail: 'Indisponible' } },
+    })
+    await seuil(wrapper, TRK, 'spacing').setValue('8')
+    await enregistrer(wrapper)
+    expect(lectures, 'la campagne est relue').toBe(2)
+    expect(texte(wrapper)).not.toContain(MESSAGE_409)
+    expect(texte(wrapper)).not.toContain(DEJA_DEMARREE)
+    expect(wrapper.find('main [role="alert"]').exists()).toBe(true)
+  })
+
   it('un 409, nom pris : sous « Nom », avec le focus', async () => {
     const { wrapper } = await ouvrir(CONFIGURER)
     await champ(wrapper, 'Nom').setValue('Campagne démo')
