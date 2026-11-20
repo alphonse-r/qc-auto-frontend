@@ -164,10 +164,14 @@ function focusFirstError(): void {
 /**
  * Le 404 du serveur : le projet est inconnu, ou n'est plus l'un des siens. La liste est
  * relue ; si elle ne le contient plus, le choix revient à vide, pour que l'écran n'envoie
- * que ce qu'il montre. La phrase est posée après, puisque changer le choix l'efface.
+ * que ce qu'il montre. La phrase est posée après, puisque changer le choix l'efface. Elle
+ * ne vaut que pour le projet envoyé : choisi pendant la relecture, un autre projet ne
+ * reçoit ni la phrase ni le focus (plan frontend-campagnes-configuration.md, section 4).
  */
 async function refuseProject(): Promise<void> {
+  const sent = projectId.value
   await projects.reload()
+  if (projectId.value !== sent) return
   const list = projects.data.value
   if (!isAdmin.value && !list!.some((p) => p.platform_project_id === projectId.value)) {
     projectId.value = ''

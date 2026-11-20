@@ -355,41 +355,38 @@ describe('Créer une campagne : l’envoi et les refus', () => {
   // Correction reportée par architect à la branche de la configuration (plan
   // frontend-campagnes-configuration.md, section 4) : la phrase du 404 ne vaut que pour le
   // projet envoyé. Choisi pendant la relecture, un autre projet ne la reçoit pas.
-  it.fails(
-    'un 404, puis un autre projet choisi pendant la relecture : ni phrase ni focus',
-    async () => {
-      const relue = tenue()
-      let lectures = 0
-      const page = (ids: string[]): FakeReply => ({
-        status: 200,
-        body: {
-          total: ids.length,
-          limit: 1000,
-          offset: 0,
-          projects: ids.map((id) => ({
-            platform: 'idah',
-            platform_project_id: id,
-            name: null,
-            campaigns_count: 0,
-          })),
-        },
-      })
-      const { wrapper } = await ouvrir(`${NOUVELLE}?projet=101`, {
-        [CREER]: { status: 404, body: { detail: 'Projet inconnu' } },
-        [PROJETS]: () => (lectures++ === 0 ? page(['101', '102']) : relue.handler()),
-      })
-      await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
-      await wrapper.find('main form').trigger('submit')
-      await flushPromises()
-      expect(lectures, 'la liste est relue').toBe(2)
-      await champ(wrapper, 'Projet').setValue('102')
-      relue.liberer(page(['101', '102']))
-      await flushPromises()
-      expect(champ(wrapper, 'Projet').element.value).toBe('102')
-      expect(texte(wrapper)).not.toContain(MESSAGE_404)
-      expect(document.activeElement).not.toBe(champ(wrapper, 'Projet').element)
-    },
-  )
+  it('un 404, puis un autre projet choisi pendant la relecture : ni phrase ni focus', async () => {
+    const relue = tenue()
+    let lectures = 0
+    const page = (ids: string[]): FakeReply => ({
+      status: 200,
+      body: {
+        total: ids.length,
+        limit: 1000,
+        offset: 0,
+        projects: ids.map((id) => ({
+          platform: 'idah',
+          platform_project_id: id,
+          name: null,
+          campaigns_count: 0,
+        })),
+      },
+    })
+    const { wrapper } = await ouvrir(`${NOUVELLE}?projet=101`, {
+      [CREER]: { status: 404, body: { detail: 'Projet inconnu' } },
+      [PROJETS]: () => (lectures++ === 0 ? page(['101', '102']) : relue.handler()),
+    })
+    await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
+    await wrapper.find('main form').trigger('submit')
+    await flushPromises()
+    expect(lectures, 'la liste est relue').toBe(2)
+    await champ(wrapper, 'Projet').setValue('102')
+    relue.liberer(page(['101', '102']))
+    await flushPromises()
+    expect(champ(wrapper, 'Projet').element.value).toBe('102')
+    expect(texte(wrapper)).not.toContain(MESSAGE_404)
+    expect(document.activeElement).not.toBe(champ(wrapper, 'Projet').element)
+  })
 
   it('un 404 à l’admin : l’identifiant tapé reste, même absent des suggestions relues', async () => {
     // Validation de 4afd9e5 (qa) : seul le choix du project manager revient à vide ; un
