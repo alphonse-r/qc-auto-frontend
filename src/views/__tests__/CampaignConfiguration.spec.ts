@@ -278,19 +278,16 @@ describe('Configurer une campagne : les champs', () => {
   // Défaut trouvé à la validation de 096eb31 (qa) : le serveur admet un seuil de 1e-7
   // (strictement positif). Écrit par String(), il s'affichait « 1e-7 », que la lecture
   // stricte refuse : plus aucun réglage ne partait, sans que la personne ait touché ce champ.
-  it.fails(
-    'un seuil enregistré sous le millionième s’écrit en entier, sans rien bloquer',
-    async () => {
-      const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER }, PM, (detail) => {
-        detail.thresholds = { [TRK]: { spacing: 1e-7, factor: 0.000000123 } }
-      })
-      expect(seuil(wrapper, TRK, 'spacing').element.value).toBe('0,0000001')
-      expect(seuil(wrapper, TRK, 'factor').element.value).toBe('0,000000123')
-      await champ(wrapper, 'Nom').setValue('Campagne démo C')
-      await enregistrer(wrapper)
-      expect(reglages(demandes)).toEqual([{ name: 'Campagne démo C' }])
-    },
-  )
+  it('un seuil enregistré sous le millionième s’écrit en entier, sans rien bloquer', async () => {
+    const { wrapper, demandes } = await ouvrir(CONFIGURER, { [REGLER]: NOTER }, PM, (detail) => {
+      detail.thresholds = { [TRK]: { spacing: 1e-7, factor: 0.000000123 } }
+    })
+    expect(seuil(wrapper, TRK, 'spacing').element.value).toBe('0,0000001')
+    expect(seuil(wrapper, TRK, 'factor').element.value).toBe('0,000000123')
+    await champ(wrapper, 'Nom').setValue('Campagne démo C')
+    await enregistrer(wrapper)
+    expect(reglages(demandes)).toEqual([{ name: 'Campagne démo C' }])
+  })
 
   it('un code hors catalogue déjà écarté : l’admin est prévenu qu’il sera retiré', async () => {
     const { wrapper } = await ouvrir(CONFIGURER, {}, 'admin', (detail) => {
@@ -577,7 +574,7 @@ describe('Configurer une campagne : les refus', () => {
   // Défaut trouvé à la validation de 096eb31 (qa) : feu vert d'architect, « si la
   // relecture échoue, l'état d'erreur ordinaire ». La relecture en échec gardait l'ancien
   // détail, et l'écran concluait au nom pris, peut-être à tort.
-  it.fails('un 409 dont la relecture échoue : l’état d’erreur, pas le nom pris', async () => {
+  it('un 409 dont la relecture échoue : l’état d’erreur, pas le nom pris', async () => {
     let lectures = 0
     const { wrapper } = await ouvrir(CONFIGURER, {
       [REGLER]: { status: 409, body: { detail: 'Campagne déjà démarrée' } },

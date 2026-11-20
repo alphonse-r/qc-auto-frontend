@@ -257,7 +257,7 @@ async function submit(): Promise<void> {
     if (error.kind === 'invalid') {
       formError.value = { message: MESSAGES.invalid }
     } else if (error.kind === 'conflict') {
-      await explainConflict()
+      await explainConflict(error.message, body.name !== undefined)
     } else if (error.kind === 'notFound') {
       gone.value = true
     } else if (error.kind === 'forbidden') {
@@ -276,10 +276,16 @@ async function submit(): Promise<void> {
  * Un 409 a deux causes : la campagne a démarré entre-temps, ou le nom est pris dans son
  * projet. L'écran relit la campagne pour savoir laquelle, sans lire la phrase du serveur.
  */
-async function explainConflict(): Promise<void> {
+async function explainConflict(message: string, namedSent: boolean): Promise<void> {
   await campaign.reload()
-  if (campaign.data.value?.state === 'started') {
+  // Une relecture en échec garde l'ancien détail : elle ne prouve rien.
+  if (campaign.error.value === null && campaign.data.value?.state === 'started') {
     startedMeanwhile.value = true
+    return
+  }
+  // « Nom pris » seulement si la demande portait un nom, et que la relecture a répondu.
+  if (campaign.error.value !== null || !namedSent) {
+    formError.value = { message }
     return
   }
   nameError.value = CAMPAIGN_FORM_MESSAGES.name.taken
@@ -300,8 +306,9 @@ const unknownRight = computed(
 )
 
 /** « par défaut : 1 », ou « par défaut : déduite du lot » quand le défaut est null. */
+/** La vraie valeur, en entier, sans l'arrondi de formatNumber (précision 5). */
 function defaultText(value: number | null): string {
-  return `par défaut : ${value === null ? 'déduite du lot' : formatNumber(value)}`
+  return `par défaut : ${value === null ? 'déduite du lot' : formatThreshold(value)}`
 }
 
 /** Un seuil enregistré, pour une règle que la personne ne règle pas. */

@@ -66,7 +66,22 @@ export function parseThreshold(text: string): number | null | undefined {
   return value > 0 && value <= 1_000_000 ? value : undefined
 }
 
-/** Un seuil enregistré, écrit à la française : « 1,5 ». */
+/**
+ * Un seuil, écrit à la française et en entier : « 1,5 », « 0,0000001 ». `String()` écrit
+ * en notation exponentielle sous le millionième (« 1e-7 »), que parseThreshold refuse :
+ * l'écriture décimale se reconstruit à partir de ses chiffres, et se relit à l'identique.
+ */
 export function formatThreshold(value: number): string {
-  return String(value).replace('.', ',')
+  const [mantissa, exponent] = String(value).split('e')
+  if (exponent === undefined) return mantissa!.replace('.', ',')
+  const [whole, fraction = ''] = mantissa!.split('.')
+  const digits = `${whole}${fraction}`
+  const point = whole!.length + Number(exponent)
+  const decimal =
+    point <= 0
+      ? `0.${'0'.repeat(-point)}${digits}`
+      : point >= digits.length
+        ? `${digits}${'0'.repeat(point - digits.length)}`
+        : `${digits.slice(0, point)}.${digits.slice(point)}`
+  return decimal.replace('.', ',')
 }

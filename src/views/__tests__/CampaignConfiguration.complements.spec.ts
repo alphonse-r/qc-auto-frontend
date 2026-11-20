@@ -6,6 +6,7 @@ import type { AccessType } from '@/auth/access'
 import { fakeToken } from '@/mocks/session'
 import { createFakeTransport, type FakeReply, type FakeTransportOptions } from '@/mocks/transport'
 import { TEST_API_BASE_URL } from '../../../tests/support/api'
+import { RULES } from '@/mocks/fixtures/rules'
 import { mountAs } from '../../../tests/support/mountAs'
 
 /**
@@ -119,6 +120,45 @@ describe("L'écran de configuration : compléments", () => {
     const { wrapper } = await open(CONFIGURE, 'projectManager')
     await field(wrapper, 'Nom').setValue('Campagne démo C')
     expect(wrapper.find('main').text()).toContain('1 modification non enregistrée.')
+  })
+})
+
+describe("L'écran de configuration : retouches de la revue d'architect (section 11)", () => {
+  it("l'aide « par défaut » dit la vraie valeur, en entier", async () => {
+    const rules = RULES.map((rule) =>
+      rule.code === 'TRK_KEYFRAME_SPACING'
+        ? {
+            ...rule,
+            params: [
+              { name: 'spacing', default: 1e-9 },
+              { name: 'factor', default: 2 * Math.PI },
+            ],
+          }
+        : rule,
+    )
+    const { wrapper } = await open(CONFIGURE, 'projectManager', {
+      'GET /rules': { status: 200, body: rules },
+    })
+    const text = wrapper.find('main').text()
+    expect(text).toContain('par défaut : 0,000000001')
+    expect(text).toContain(`par défaut : ${String(2 * Math.PI).replace('.', ',')}`)
+  })
+
+  it("un 409 sur une demande sans nom : l'état d'erreur ordinaire, pas le nom pris", async () => {
+    const { wrapper } = await open(CONFIGURE, 'projectManager', {
+      'PATCH /campaigns/11': {
+        status: 409,
+        body: { detail: 'Une campagne de ce nom existe déjà dans ce projet' },
+      },
+    })
+    await field(wrapper, 'spacing').setValue('8')
+    await wrapper.find('main form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('main [role="alert"]').exists()).toBe(true)
+    expect(field(wrapper, 'Nom').attributes('aria-invalid')).toBeUndefined()
+    expect(wrapper.find('main').text()).not.toContain(
+      'Cette campagne a démarré : cet écran ne règle que les campagnes en préparation.',
+    )
   })
 })
 
