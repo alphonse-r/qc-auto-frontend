@@ -521,6 +521,26 @@ describe("les refus de l'API locale", () => {
     expect(refused).toEqual({ kind: 'invalid', detail: null })
   })
 
+  it('POST /campaigns : 422 comme le faux, et rien de créé (contrat 0.80)', async () => {
+    // Décision du chef de projet : contre l'API locale, des refus seulement. Chaque corps
+    // ci-dessous est refusé avant toute écriture ; aucune campagne n'entre dans la base.
+    const before = (await real.listCampaigns({ limit: 1000, offset: 0 })).total
+    const bodies: unknown[] = [
+      { name: '', dataset_pattern: 'LOT_%', platform_project_id: null },
+      { name: 'Campagne refusée', dataset_pattern: 'LOT\\', platform_project_id: null },
+      { name: 'Campagne refusée', dataset_pattern: 'LOT_%' },
+      { name: 'Campagne refusée', dataset_pattern: 'LOT_%', platform_project_id: 101 },
+    ]
+    for (const json of bodies) {
+      const refused = await kindOf(clientWith(() => token).request('POST', '/campaigns', { json }))
+      expect(refused).toEqual(
+        await kindOf(createTestApi('admin').client.request('POST', '/campaigns', { json })),
+      )
+      expect(refused).toEqual({ kind: 'invalid', detail: null })
+    }
+    expect((await real.listCampaigns({ limit: 1000, offset: 0 })).total).toBe(before)
+  })
+
   it("422 pour un filtre mal formé, sans jamais lire la liste d'erreurs (input)", async () => {
     const refused = await kindOf(
       real.listRunViolations(fileRunId, { rule: 'pas un code' }, { limit: 50, offset: 0 }),
