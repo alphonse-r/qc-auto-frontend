@@ -46,7 +46,7 @@ const MESSAGE_422 =
 const MESSAGE_404 = "Ce projet ne vous est pas ouvert, ou n'existe plus. Choisissez-en un autre."
 const MESSAGE_409 = 'Une campagne de ce nom existe déjà dans ce projet.'
 const SANS_PROJET = "Vous n'êtes responsable d'aucun projet : aucune campagne ne peut être créée."
-const EN_PREPARATION = 'En préparation : cette campagne ne s’applique encore à aucun lot.'
+const EN_PREPARATION = "En préparation : cette campagne ne s'applique encore à aucun lot."
 const AIDE_PROJET = "L'identifiant du projet ne se modifie plus après la création."
 const PROJET_INCONNU = "Aucune campagne ne porte encore ce projet : vérifiez l'identifiant."
 
@@ -292,7 +292,7 @@ describe('Créer une campagne : avant l’envoi', () => {
 // --------------------------------------------------------------------------
 
 describe('Créer une campagne : l’envoi et les refus', () => {
-  it.fails('en 201, l’écran mène au détail de la campagne, en préparation', async () => {
+  it('en 201, l’écran mène au détail de la campagne, en préparation', async () => {
     const { wrapper, router } = await ouvrir(`${NOUVELLE}?projet=101`)
     await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
     await envoyer(wrapper)
@@ -473,7 +473,7 @@ describe('L’état d’une campagne', () => {
     expect(cellule(wrapper, 'Campagne démo B', 'État')).toBe('En préparation')
   })
 
-  it.fails('E9 en préparation : la phrase, et « Créée par » pour l’admin seulement', async () => {
+  it('E9 en préparation : la phrase, et « Créée par » pour l’admin seulement', async () => {
     const admin = await ouvrir('/campagnes/11', {}, 'admin')
     expect(texte(admin.wrapper)).toContain(EN_PREPARATION)
     expect(texte(admin.wrapper)).toContain('Créée par')
