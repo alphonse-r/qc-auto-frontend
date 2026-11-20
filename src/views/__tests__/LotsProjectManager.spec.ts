@@ -325,6 +325,8 @@ describe("L'écran d'un projet : « Derniers contrôles »", () => {
     const { wrapper } = await ouvrir('/projets/101', {
       'GET /campaigns': { status: 403, body: { detail: 'Droit insuffisant pour cette route' } },
     })
+    // Le refus est bien affiché : sans lui, le témoin passerait à vide (b505e77).
+    expect(texte(wrapper)).toContain('Cette page ne vous est pas ouverte.')
     expect(texte(wrapper)).not.toContain('Derniers contrôles')
   })
 })
