@@ -12,7 +12,13 @@
 import type { CampaignExportTable, GlobalExportTable } from '@/api/endpoints'
 import type { AnnotatorStats, DatasetStatsRow, OpenAlerts, Rule } from '@/api/types'
 import { RULES } from '@/mocks/fixtures/rules'
-import { ADMIN_STATS_VIEW, globalStats, serverOrder, type StatsView } from '@/mocks/fixtures/stats'
+import {
+  ADMIN_STATS_VIEW,
+  campaignStatsOf,
+  globalStats,
+  serverOrder,
+  type StatsView,
+} from '@/mocks/fixtures/stats'
 
 type Cell = string | number
 type Row = Cell[]
@@ -148,9 +154,10 @@ export function campaignExportCsv(
   table: CampaignExportTable,
   view: StatsView = ADMIN_STATS_VIEW,
 ): string {
-  if (table === 'annotators') return toCsv(annotatorsTable(view.annotators[campaignId]!))
-  if (table === 'datasets') return toCsv(datasetsTable(view.datasets[campaignId]!))
-  return toCsv(distribution(view.stats[campaignId]!.open_alerts, table))
+  const own = campaignStatsOf(view, campaignId)
+  if (table === 'annotators') return toCsv(annotatorsTable(own.annotators))
+  if (table === 'datasets') return toCsv(datasetsTable(own.datasets))
+  return toCsv(distribution(own.stats.open_alerts, table))
 }
 
 /**

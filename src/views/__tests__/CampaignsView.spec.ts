@@ -33,7 +33,7 @@ describe("E8 Campagnes, en lecture seule pour l'admin", () => {
   it('liste les campagnes avec leur motif, leurs comptes et leur date de création', async () => {
     const { wrapper } = await openList()
     expect(wrapper.find('main h1').text()).toBe('Campagnes')
-    expect(wrapper.find('[data-page-count]').text()).toBe('3 campagnes')
+    expect(wrapper.find('[data-page-count]').text()).toBe('4 campagnes')
     expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual([
       'Campagne',
       'Lots concernés (motif)',
@@ -44,6 +44,7 @@ describe("E8 Campagnes, en lecture seule pour l'admin", () => {
     const rows = wrapper.findAll('tbody tr').map((row) => row.findAll('td').map((td) => td.text()))
     expect(rows.map((cells) => cells.slice(0, 4))).toEqual([
       ['Campagne démo', 'LOT\\_DEMO\\_%', '1', '2'],
+      ['Campagne démo B', 'LOT\\_DEMO\\_B\\_%', '0', '0'],
       ['Campagne essai', "aucun motif, jamais déduite d'un nom de lot", '0', '0'],
       ['Campagne mal remplie', 'LOT\\_ESSAI\\_%', '2', '5'],
     ])
@@ -52,6 +53,7 @@ describe("E8 Campagnes, en lecture seule pour l'admin", () => {
     // remplie » (id 7).
     expect(wrapper.findAll('tbody a').map((a) => a.attributes('href'))).toEqual([
       '/campagnes/3',
+      '/campagnes/11',
       '/campagnes/9',
       '/campagnes/7',
     ])

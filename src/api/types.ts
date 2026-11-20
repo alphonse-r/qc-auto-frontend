@@ -352,6 +352,22 @@ export interface CampaignSummary {
   /** Le projet lié, comme dans le détail (contrat 0.70, ligne U) ; null sans projet. */
   platform: string | null
   platform_project_id: string | null
+  /** Contrat 0.78 : l'état, et la date du démarrage, null en préparation. */
+  state: CampaignState
+  started_at: IsoDate | null
+}
+
+/**
+ * L'état d'une campagne (contrat 0.78) : en préparation, elle ne s'applique à aucun lot ;
+ * démarrée, elle règle les contrôles de ses lots. Une autre valeur s'affiche telle quelle.
+ */
+export type CampaignState = OpenString<'preparation' | 'started'>
+
+/** POST /campaigns : le corps. `platform_project_id` part toujours, null compris (admin). */
+export interface CampaignCreate {
+  name: string
+  dataset_pattern: string
+  platform_project_id: string | null
 }
 
 /** GET /campaigns, paginée. */
@@ -389,6 +405,11 @@ export interface CampaignDetail {
    * devine jamais.
    */
   right: OpenString<'admin' | 'gestionnaire'>
+  /** Contrat 0.78 : l'état, et la date du démarrage, null en préparation. */
+  state: CampaignState
+  started_at: IsoDate | null
+  /** Qui l'a créée, rendu à l'admin seulement ; null sinon, et pour une campagne d'avant. */
+  created_by: LaunchedBy | null
 }
 
 /*

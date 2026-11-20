@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { CAMPAIGNS } from '@/mocks/fixtures/campaigns'
+import { CAMPAIGNS, isStarted } from '@/mocks/fixtures/campaigns'
 import {
   ADMIN_STATS_VIEW,
   CAMPAIGN_ANNOTATORS,
@@ -150,8 +150,10 @@ describe('le faux serveur, statistiques des campagnes', () => {
     ).rejects.toMatchObject({ kind: 'invalid' })
   })
 
-  it('a des statistiques et un tableau par annotateur pour chaque campagne fictive', () => {
-    for (const campaign of CAMPAIGNS) {
+  it('a des statistiques et un tableau par annotateur pour chaque campagne fictive démarrée', () => {
+    // Une campagne en préparation n'a réglé aucun contrôle : ses routes rendent des zéros
+    // (contrat 0.78, prouvé dans fakeCampaignsCreation.spec.ts).
+    for (const campaign of CAMPAIGNS.filter(isStarted)) {
       expect(CAMPAIGN_STATS[campaign.id], `campagne ${campaign.id}`).toBeDefined()
       expect(CAMPAIGN_ANNOTATORS[campaign.id], `campagne ${campaign.id}`).toBeDefined()
     }

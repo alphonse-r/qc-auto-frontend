@@ -3,6 +3,7 @@ import { ApiError, MESSAGES } from '@/api/errors'
 import { isProjectId } from '@/labels/project'
 import type {
   CampaignAnnotators,
+  CampaignCreate,
   CampaignDatasets,
   CampaignDetail,
   CampaignList,
@@ -137,6 +138,10 @@ export function createApi(client: ApiClient) {
 
     listDatasets: (page: PageRequest, signal?: AbortSignal) =>
       client.request<DatasetList>('GET', '/datasets', { query: { ...page }, signal }),
+
+    /** Contrat 0.78 : jamais renvoyée d'elle-même ; un second envoi répondrait 409. */
+    createCampaign: (body: CampaignCreate) =>
+      client.request<CampaignDetail>('POST', '/campaigns', { json: body }),
 
     listCampaigns: (page: PageRequest & ProjectFilter, signal?: AbortSignal) =>
       withProject(page.project, () =>

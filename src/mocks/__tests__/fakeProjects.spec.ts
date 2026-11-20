@@ -57,7 +57,8 @@ describe('le faux serveur, GET /projects', () => {
       const list = await api.listProjects(PAGE)
       expect(compareShape(list, CONTRACT_PROJECTS)).toEqual({ issues: [], extra: [] })
       expect(list.projects).toEqual([
-        { platform: 'idah', platform_project_id: '101', name: 'Projet démo A', campaigns_count: 1 },
+        // La « Campagne démo » et la « Campagne démo B », en préparation : elle compte aussi.
+        { platform: 'idah', platform_project_id: '101', name: 'Projet démo A', campaigns_count: 2 },
         { platform: 'idah', platform_project_id: '102', name: null, campaigns_count: 0 },
       ])
     })
@@ -66,7 +67,7 @@ describe('le faux serveur, GET /projects', () => {
   it("à l'admin : les projets d'au moins une campagne, toujours sans nom", async () => {
     const list = await admin.listProjects(PAGE)
     expect(list.projects.map((p) => [p.platform_project_id, p.name, p.campaigns_count])).toEqual([
-      ['101', null, 1],
+      ['101', null, 2],
       ['202', null, 1],
     ])
   })
@@ -127,6 +128,7 @@ describe('le faux serveur, le projet sur les lignes et le paramètre project', (
     const list = await admin.listCampaigns(PAGE)
     expect(list.campaigns.map((c) => [c.id, c.platform, c.platform_project_id])).toEqual([
       [3, 'idah', '101'],
+      [11, 'idah', '101'],
       [9, null, null],
       [7, 'idah', '202'],
     ])
@@ -144,7 +146,7 @@ describe('le faux serveur, le projet sur les lignes et le paramètre project', (
     it(`${who} : ses campagnes d'un projet ; un projet qui n'est pas à lui donne du vide, jamais un refus`, async () => {
       expect(
         (await api.listCampaigns({ ...PAGE, project: '101' })).campaigns.map((c) => c.id),
-      ).toEqual([3])
+      ).toEqual([3, 11])
       for (const project of ['102', '202', 'inconnu']) {
         expect(await api.listCampaigns({ ...PAGE, project }), project).toMatchObject({
           total: 0,
@@ -163,16 +165,18 @@ describe('le faux serveur, le projet sur les lignes et le paramètre project', (
 
   it("l'admin : les campagnes liées au projet, sans la ligne sans campagne, et rien de plus grand", async () => {
     const without = await admin.getStats(PERIOD, PAGE)
-    for (const [project, ids] of [
-      ['101', [3]],
-      ['202', [7]],
-      ['102', []],
+    // La liste porte aussi la campagne en préparation (11) ; GET /stats, les seules
+    // campagnes démarrées (contrat 0.78).
+    for (const [project, listed, rows] of [
+      ['101', [3, 11], [3]],
+      ['202', [7], [7]],
+      ['102', [], []],
     ] as const) {
       expect((await admin.listCampaigns({ ...PAGE, project })).campaigns.map((c) => c.id)).toEqual(
-        ids,
+        listed,
       )
       const filtered = await admin.getStats({ ...PERIOD, project }, PAGE)
-      expect(rowIds(filtered), project).toEqual(ids)
+      expect(rowIds(filtered), project).toEqual(rows)
       // Les sommes tiennent : l'ensemble est la somme des lignes rendues.
       expect(filtered.open_alerts.total, project).toBe(
         filtered.campaigns.reduce((sum, row) => sum + row.open_alerts, 0),

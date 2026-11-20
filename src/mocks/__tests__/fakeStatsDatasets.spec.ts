@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { CampaignDatasets, DatasetStatsRow } from '@/api/types'
-import { CAMPAIGNS } from '@/mocks/fixtures/campaigns'
+import { CAMPAIGNS, isStarted } from '@/mocks/fixtures/campaigns'
 import {
   ADMIN_STATS_VIEW,
   CAMPAIGN_DATASETS,
@@ -63,8 +63,8 @@ describe('le faux serveur, GET /campaigns/{campaign_id}/stats/datasets', () => {
     }
   })
 
-  it('a un tableau par lot pour chaque campagne fictive, dont la somme égale ses chiffres', () => {
-    for (const campaign of CAMPAIGNS) {
+  it('a un tableau par lot pour chaque campagne fictive démarrée, dont la somme égale ses chiffres', () => {
+    for (const campaign of CAMPAIGNS.filter(isStarted)) {
       expect(CAMPAIGN_DATASETS[campaign.id], `campagne ${campaign.id}`).toBeDefined()
       const rows = CAMPAIGN_DATASETS[campaign.id]!
       const stats = CAMPAIGN_STATS[campaign.id]!
