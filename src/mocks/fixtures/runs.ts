@@ -25,6 +25,7 @@ const ENTRY_4 = '0190a0b1-0000-7000-8000-000000000004'
 const ENTRY_5 = '0190a0b1-0000-7000-8000-000000000005'
 const ENTRY_6 = '0190a0b1-0000-7000-8000-000000000006'
 const ENTRY_7 = '0190a0b1-0000-7000-8000-000000000007'
+const ENTRY_8 = '0190a0b1-0000-7000-8000-000000000008'
 
 /**
  * Qui a lancé chaque run, tel qu'un admin le reçoit (contrat 0.20) : un compte admin avec
@@ -330,6 +331,41 @@ RUNS[44] = {
   notes: { closed_without_fix: 1 },
 }
 
+// Un lot du même nom que celui du contrôle 44, mais dans l'autre projet du project manager
+// fictif (101) : pour lui, « ce nom de lot existe dans plusieurs de vos projets », et
+// jamais le précédent du 44 (contrat 0.77). Sans alerte.
+RUNS[46] = {
+  run_id: 46,
+  platform: 'idah',
+  platform_project_id: '101',
+  launched_by: LAUNCHED_BY[43],
+  scope: { entries_total: 1, entries_controlled: 1, entries_by_stage: { review: 1 } },
+  warnings: [],
+  dataset: 'LOT_PILOTE_01',
+  campaign: null,
+  capabilities: ['MEDIA_DIMENSIONS', 'REFERENTIAL'],
+  tracks: 6,
+  keyframes: 90,
+  origin: 'idah',
+  started_at: '2026-11-08T10:00:00+00:00',
+  entry_id: ENTRY_8,
+  rules: [
+    {
+      code: 'TRK_KEYFRAME_SPACING',
+      status: 'EXECUTED',
+      violations: 0,
+      reason: null,
+      duration_ms: 0.5,
+      severity: 'MEDIUM',
+      recipient: 'Annotateur',
+    },
+  ],
+  violations: 0,
+  comparison: null,
+  media: 'video_demo_202.mp4',
+  notes: null,
+}
+
 // Un contrôle d'un projet qui n'est pas celui du project manager fictif (202) : pour lui,
 // un contrôle inconnu. Réglé par la campagne de ce projet.
 RUNS[45] = {
@@ -383,6 +419,7 @@ export const RUN_ENTRIES: Record<number, RunEntry[]> = {
   51: [{ entry_id: 'demo_court_01', media: 'video_demo_101.mp4', violations: 0 }],
   44: [{ entry_id: ENTRY_6, media: 'video_demo_201.mp4', violations: 2 }],
   45: [{ entry_id: ENTRY_7, media: 'video_demo_301.mp4', violations: 0 }],
+  46: [{ entry_id: ENTRY_8, media: 'video_demo_202.mp4', violations: 0 }],
 }
 
 /** GET /runs/{run_id}/violations, par identifiant de contrôle, triées par règle, vidéo, image. */
@@ -557,6 +594,7 @@ export const RUN_VIOLATIONS: Record<number, Violation[]> = {
     },
   ],
   45: [],
+  46: [],
 }
 
 /** GET /datasets/{dataset}/runs, par nom de lot, du plus récent au plus ancien. */
@@ -642,6 +680,18 @@ export const DATASET_RUNS: Record<string, DatasetRuns> = {
         violations: 2,
         entry_id: ENTRY_6,
         media: 'video_demo_201.mp4',
+        campaign: null,
+      },
+      {
+        run_id: 46,
+        platform: 'idah',
+        platform_project_id: '101',
+        launched_by: LAUNCHED_BY[43],
+        started_at: '2026-11-08T10:00:00+00:00',
+        origin: 'idah',
+        violations: 0,
+        entry_id: ENTRY_8,
+        media: 'video_demo_202.mp4',
         campaign: null,
       },
     ],
@@ -760,6 +810,19 @@ export const RUN_SUMMARIES: RunSummary[] = [
     violations: 0,
     entry_id: ENTRY_7,
     media: 'video_demo_301.mp4',
+  },
+  {
+    run_id: 46,
+    platform: 'idah',
+    platform_project_id: '101',
+    launched_by: LAUNCHED_BY[43],
+    dataset: 'LOT_PILOTE_01',
+    campaign: null,
+    started_at: '2026-11-08T10:00:00+00:00',
+    origin: 'idah',
+    violations: 0,
+    entry_id: ENTRY_8,
+    media: 'video_demo_202.mp4',
   },
 ]
 

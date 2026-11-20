@@ -29,8 +29,11 @@ async function runIds(client: ApiClient, query: Record<string, string>): Promise
   return list.runs.map((run) => run.run_id)
 }
 
-/** Ses contrôles : 42 et 43 dans le projet 101, 44 dans le projet 102. */
-const OWN_RUNS = [43, 42, 44]
+/**
+ * Ses contrôles : 42, 43 et 46 dans le projet 101, 44 dans le projet 102. 44 et 46 portent
+ * le même nom de lot, LOT_PILOTE_01, dans ses deux projets.
+ */
+const OWN_RUNS = [43, 42, 44, 46]
 
 /** Sans projet (37, ancien ; 50 et 51, des fichiers), d'un autre projet (45), inconnu (999). */
 const CLOSED_RUNS = [37, 50, 51, 45, 999]
@@ -47,6 +50,7 @@ describe("le faux serveur, les contrôles de l'admin", () => {
       [51, null, null],
       [44, 'idah', '102'],
       [45, 'idah', '202'],
+      [46, 'idah', '101'],
     ])
     expect(await runIds(client, { project: '102' })).toEqual([44])
     expect(await runIds(client, { project: '999' })).toEqual([])
@@ -71,23 +75,26 @@ describe('le faux serveur, les contrôles du project manager', () => {
     it(`${who} : ses contrôles seuls, le compte comme la page, sans lanceur`, async () => {
       const list = await api.listRuns(PAGE)
       expect(list.runs.map((run) => run.run_id)).toEqual(OWN_RUNS)
-      expect(list.total).toBe(3)
+      expect(list.total).toBe(4)
       expect(list.runs.every((run) => run.launched_by === null)).toBe(true)
       // 42 perd l'alerte du développeur ; 44, celle de la règle sortie du catalogue.
-      expect(list.runs.map((run) => run.violations)).toEqual([1, 6, 1])
+      expect(list.runs.map((run) => run.violations)).toEqual([1, 6, 1, 0])
       const paged = await api.listRuns({ limit: 1, offset: 2 })
-      expect([paged.total, paged.runs.map((run) => run.run_id)]).toEqual([3, [44]])
+      expect([paged.total, paged.runs.map((run) => run.run_id)]).toEqual([4, [44]])
     })
 
     it(`${who} : project et dataset ne font que restreindre`, async () => {
-      expect(await runIds(client, { project: '101' })).toEqual([43, 42])
+      expect(await runIds(client, { project: '101' })).toEqual([43, 42, 46])
       expect(await runIds(client, { project: '102' })).toEqual([44])
       // Le projet d'un autre : une liste vide, jamais un refus.
       expect(await runIds(client, { project: '202' })).toEqual([])
       expect(await runIds(client, { dataset: 'LOT_DEMO_01' })).toEqual([43, 42])
       expect(await runIds(client, { project: '101', dataset: 'LOT_DEMO_01' })).toEqual([43, 42])
       expect(await runIds(client, { project: '102', dataset: 'LOT_DEMO_01' })).toEqual([])
-      // Un lot qui n'a que des contrôles d'un autre projet, ou sans projet.
+      // Un nom de lot dans ses deux projets : chaque projet garde le sien.
+      expect(await runIds(client, { dataset: 'LOT_PILOTE_01' })).toEqual([44, 46])
+      expect(await runIds(client, { project: '101', dataset: 'LOT_PILOTE_01' })).toEqual([46])
+      expect(await runIds(client, { project: '102', dataset: 'LOT_PILOTE_01' })).toEqual([44]) // Un lot qui n'a que des contrôles d'un autre projet, ou sans projet.
       expect(await runIds(client, { dataset: 'LOT_ESSAI_01' })).toEqual([])
       expect(await runIds(client, { dataset: 'LOT_DEMO_02' })).toEqual([])
     })

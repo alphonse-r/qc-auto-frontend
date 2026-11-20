@@ -101,8 +101,13 @@ async function traces42(): Promise<string[]> {
 describe('E2 Lots pour le project manager', () => {
   it('témoin : ses seuls contrôles, du plus récent au plus ancien, comptés sans ce qu’il ne voit pas', async () => {
     const { wrapper } = await ouvrir('/lots')
-    expect(controles(wrapper)).toEqual(['/controles/43', '/controles/42', '/controles/44'])
-    expect(colonne(wrapper, 'Alertes')).toEqual(['1', '6', '1'])
+    expect(controles(wrapper)).toEqual([
+      '/controles/43',
+      '/controles/42',
+      '/controles/44',
+      '/controles/46',
+    ])
+    expect(colonne(wrapper, 'Alertes')).toEqual(['1', '6', '1', '0'])
   })
 
   it('la colonne « Projet » : ses contrôles viennent de plusieurs projets', async () => {
@@ -129,6 +134,7 @@ describe('E2 Lots pour le project manager', () => {
       '/lots/LOT_DEMO_01?projet=101',
       '/lots/LOT_DEMO_01?projet=101',
       '/lots/LOT_PILOTE_01?projet=102',
+      '/lots/LOT_PILOTE_01?projet=101',
     ])
   })
 
@@ -157,6 +163,7 @@ describe('E2 Lots pour le project manager', () => {
       'Projet démo A',
       'Projet démo A',
       'identifiant 102',
+      'Projet démo A',
     ])
   })
 
