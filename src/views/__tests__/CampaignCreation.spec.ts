@@ -194,6 +194,15 @@ describe('Créer une campagne : les champs', () => {
     })
   }
 
+  // Validation de e9949d7 (qa) : un projet de l'adresse qui n'est pas le sien n'est pas
+  // seulement absent de la liste, il ne part pas non plus.
+  it('témoin : un ?projet= qui n’est pas le sien ne part jamais', async () => {
+    const { wrapper, demandes } = await ouvrir(`${NOUVELLE}?projet=202`, { [CREER]: NOTER })
+    await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
+    await envoyer(wrapper)
+    expect(creations(demandes)).toEqual([])
+  })
+
   it('l’admin tape un identifiant ou coche « Sans projet », averti que le lien ne change plus', async () => {
     const { wrapper } = await ouvrir(NOUVELLE, {}, 'admin')
     expect(champ(wrapper, 'Projet').element.tagName).toBe('INPUT')
@@ -389,6 +398,26 @@ describe('Créer une campagne : l’envoi et les refus', () => {
     await envoyer(wrapper)
     expect(texte(wrapper)).toMatch(/peut-être été créée/)
     expect(wrapper.findAll('main a').map((a) => a.attributes('href'))).toContain('/campagnes')
+  })
+
+  // Validation de e9949d7 (qa) : dans l'autre sens, une panne puis un 409 ; l'état d'erreur
+  // de la panne ne reste pas à côté du refus du nom.
+  it('témoin : une panne puis un 409, un seul message', async () => {
+    let appels = 0
+    const { wrapper } = await ouvrir(`${NOUVELLE}?projet=101`, {
+      [CREER]: () => {
+        appels += 1
+        return appels === 1
+          ? { status: 503, body: { detail: 'Indisponible' } }
+          : { status: 409, body: { detail: 'Une campagne de ce nom existe déjà dans ce projet' } }
+      },
+    })
+    await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
+    await envoyer(wrapper)
+    expect(wrapper.find('main [role="alert"]').exists()).toBe(true)
+    await envoyer(wrapper)
+    expect(texte(wrapper)).toContain(MESSAGE_409)
+    expect(wrapper.find('main [role="alert"]').exists()).toBe(false)
   })
 
   it('chaque envoi efface le refus précédent ; un 409 corrigé mène au détail', async () => {
