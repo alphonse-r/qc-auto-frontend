@@ -248,6 +248,35 @@ describe('Démarrer une campagne : ce que la page fait relire', () => {
     expect(section.text()).not.toContain('Campagne démo B')
   })
 
+  // Validation de cf57793 (qa) : un mutant qui montrait aussi les campagnes du projet
+  // encore en préparation survivait, les données fictives n'en ayant pas d'autre.
+  it('témoin : une autre campagne du projet en préparation n’est pas listée', async () => {
+    const autre = {
+      id: 12,
+      name: 'Campagne préparée QA',
+      dataset_pattern: 'LOT\\_PREPA\\_QA\\_%',
+      platform: 'idah',
+      platform_project_id: '101',
+      state: 'preparation',
+      started_at: null,
+    }
+    const { wrapper } = await ouvrir(DEMARRER, {
+      [LISTE]: async (request) => {
+        const faux = createFakeTransport({ baseUrl: TEST_API_BASE_URL })
+        const reponse = await faux(`${TEST_API_BASE_URL}/campaigns?${request.query}`, {
+          headers: { Authorization: `Bearer ${fakeToken(PM)}` },
+        })
+        const page = (await reponse.json()) as { campaigns: Record<string, unknown>[] }
+        const modele = page.campaigns[0]!
+        page.campaigns.push({ ...modele, ...autre })
+        return { status: 200, body: page }
+      },
+    })
+    const section = zone(wrapper, 'Campagnes démarrées du même projet')
+    expect(section.text()).toContain('Campagne démo')
+    expect(section.text()).not.toContain('Campagne préparée QA')
+  })
+
   it('aucune autre campagne démarrée dans le projet : la page le dit', async () => {
     const { wrapper } = await ouvrir(DEMARRER, {
       [LISTE]: { status: 200, body: { total: 0, limit: 1000, offset: 0, campaigns: [] } },
@@ -425,6 +454,15 @@ describe('Régler des seuils enregistrés sous une forme inattendue', () => {
     expect(champ(wrapper, 'factor', regle(wrapper, TRK)).element.value).toBe('')
   })
 
+  // Validation de cf57793 (qa) : un mutant qui ne montrait que les textes survivait. Un
+  // booléen enregistré à la main n'est pas non plus la valeur par défaut.
+  it('témoin : un booléen à la place d’un nombre se montre tel quel', async () => {
+    const { wrapper } = await malRemplie((detail) => {
+      detail.thresholds = { [TRK]: { factor: true } }
+    })
+    expect(regle(wrapper, TRK).text()).toMatch(/enregistré : «\s?true\s?», forme inattendue/)
+  })
+
   it('ne rien taper n’envoie rien', async () => {
     const { wrapper, demandes } = await malRemplie()
     await envoyer(wrapper)
@@ -521,5 +559,23 @@ describe('L’historique : le démarrage et les seuils remis en forme', () => {
     expect(section.text()).toContain('Seuils remis en forme')
     expect(section.text()).toContain('<b>x</b>')
     expect(section.find('b').exists()).toBe(false)
+  })
+})
+
+// --------------------------------------------------------------------------
+// Une campagne démarrée, renommée en un nom déjà pris
+// --------------------------------------------------------------------------
+
+describe('Régler une campagne démarrée : le 409 d’un nom', () => {
+  // Validation de cf57793 (qa) : un mutant qui concluait au démarrage entre-temps dès que
+  // la relecture disait « démarrée », sans regarder si le motif était parti, survivait.
+  // Une campagne démarrée se renomme ; un nom déjà pris reste un nom pris.
+  it('témoin : une démarrée renommée en un nom pris : le nom pris, pas le motif figé', async () => {
+    const { wrapper, demandes } = await ouvrir(`/campagnes/${DEMARREE}/configurer`)
+    await champ(wrapper, 'Nom').setValue('Campagne démo B')
+    await envoyer(wrapper)
+    expect(de(demandes, `PATCH /campaigns/${DEMARREE}`)).toHaveLength(1)
+    expect(texte(wrapper)).toContain('Une campagne de ce nom existe déjà dans ce projet.')
+    expect(texte(wrapper)).not.toContain('La campagne a démarré entre-temps')
   })
 })
