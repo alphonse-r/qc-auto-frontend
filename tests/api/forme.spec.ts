@@ -541,6 +541,35 @@ describe("les refus de l'API locale", () => {
     expect((await real.listCampaigns({ limit: 1000, offset: 0 })).total).toBe(before)
   })
 
+  it("GET /campaigns/{campaign_id}/history, et PATCH en 422 seulement : rien d'écrit (contrat 0.79)", async () => {
+    const page = { limit: 50, offset: 0 }
+    const first = (await real.listCampaigns(page)).campaigns[0]
+    expect(first, 'une campagne en base').toBeDefined()
+    const before = await real.listCampaignHistory(first!.id, page)
+    expectSameShape('campaign/history', before, await fake.listCampaignHistory(11, page))
+    // Décision du chef de projet : contre l'API locale, des refus seulement. Chaque corps
+    // est refusé avant toute écriture ; l'historique et la campagne ne changent pas.
+    const detail = await real.getCampaign(first!.id)
+    const bodies: unknown[] = [
+      {},
+      { reason: 'Seule' },
+      { name: 'Campagne refusée', platform_project_id: '102' },
+      { disabled_rules: ['REGLE_INCONNUE_QA'] },
+      { thresholds: { REGLE_INCONNUE_QA: {} } },
+      { thresholds: { TRK_KEYFRAME_SPACING: { spacing: 0 } } },
+    ]
+    for (const json of bodies) {
+      const path = `/campaigns/${first!.id}`
+      const refused = await kindOf(clientWith(() => token).request('PATCH', path, { json }))
+      expect(refused).toEqual(
+        await kindOf(createTestApi('admin').client.request('PATCH', '/campaigns/11', { json })),
+      )
+      expect(refused).toEqual({ kind: 'invalid', detail: null })
+    }
+    expect((await real.listCampaignHistory(first!.id, page)).total).toBe(before.total)
+    expect(await real.getCampaign(first!.id)).toEqual(detail)
+  })
+
   it("422 pour un filtre mal formé, sans jamais lire la liste d'erreurs (input)", async () => {
     const refused = await kindOf(
       real.listRunViolations(fileRunId, { rule: 'pas un code' }, { limit: 50, offset: 0 }),
