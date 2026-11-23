@@ -109,50 +109,41 @@ function nombreux(total: number): Reponse {
 // --------------------------------------------------------------------------
 
 describe('L’écran d’un projet : « Lots du projet »', () => {
-  it.fails(
-    'pour lui : la zone vient après « Derniers contrôles », une page du projet',
-    async () => {
-      const { wrapper, demandes } = await ouvrir('/projets/101')
-      expect(wrapper.findAll('main h2').map((h) => h.text())).toEqual([
-        'Campagnes du projet',
-        'Derniers contrôles',
-        TITRE_DE_LA_ZONE,
-      ])
-      expect(de(demandes, LOTS).map((d) => d.query)).toEqual([
-        expect.objectContaining({ project: '101', limit: '50', offset: '0' }),
-      ])
-    },
-  )
+  it('pour lui : la zone vient après « Derniers contrôles », une page du projet', async () => {
+    const { wrapper, demandes } = await ouvrir('/projets/101')
+    expect(wrapper.findAll('main h2').map((h) => h.text())).toEqual([
+      'Campagnes du projet',
+      'Derniers contrôles',
+      TITRE_DE_LA_ZONE,
+    ])
+    expect(de(demandes, LOTS).map((d) => d.query)).toEqual([
+      expect.objectContaining({ project: '101', limit: '50', offset: '0' }),
+    ])
+  })
 
-  it.fails(
-    'pour lui : chaque lot, son nom et son statut ; « nom illisible » et « – »',
-    async () => {
-      const { wrapper } = await ouvrir('/projets/101')
-      const textes = rangees(wrapper).map((r) => r.text())
-      expect(textes).toHaveLength(3)
-      expect(textes[0]).toContain('LOT_DEMO_01')
-      expect(textes[0]).toContain('En cours')
-      expect(textes[1]).toContain('LOT_DEMO_02')
-      expect(textes[1]).toContain('Terminé')
-      expect(textes[2]).toContain(NOM_ILLISIBLE)
-      expect(textes[2]).toContain(TIRET)
-    },
-  )
+  it('pour lui : chaque lot, son nom et son statut ; « nom illisible » et « – »', async () => {
+    const { wrapper } = await ouvrir('/projets/101')
+    const textes = rangees(wrapper).map((r) => r.text())
+    expect(textes).toHaveLength(3)
+    expect(textes[0]).toContain('LOT_DEMO_01')
+    expect(textes[0]).toContain('En cours')
+    expect(textes[1]).toContain('LOT_DEMO_02')
+    expect(textes[1]).toContain('Terminé')
+    expect(textes[2]).toContain(NOM_ILLISIBLE)
+    expect(textes[2]).toContain(TIRET)
+  })
 
-  it.fails(
-    'pour lui : le lien vers l’historique porte le projet ; un lot sans nom n’en a pas',
-    async () => {
-      const { wrapper } = await ouvrir('/projets/101')
-      expect(liensDesLots(wrapper)).toEqual([
-        '/lots/LOT_DEMO_01?projet=101',
-        '/lots/LOT_DEMO_02?projet=101',
-      ])
-      expect(rangees(wrapper)[2]!.findAll('a')).toEqual([])
-      expect(lots(wrapper).html()).not.toMatch(/\/lots\/(null|undefined)/)
-    },
-  )
+  it('pour lui : le lien vers l’historique porte le projet ; un lot sans nom n’en a pas', async () => {
+    const { wrapper } = await ouvrir('/projets/101')
+    expect(liensDesLots(wrapper)).toEqual([
+      '/lots/LOT_DEMO_01?projet=101',
+      '/lots/LOT_DEMO_02?projet=101',
+    ])
+    expect(rangees(wrapper)[2]!.findAll('a')).toEqual([])
+    expect(lots(wrapper).html()).not.toMatch(/\/lots\/(null|undefined)/)
+  })
 
-  it.fails('pour l’admin : les lots du projet, le lien par le nom seul', async () => {
+  it('pour l’admin : les lots du projet, le lien par le nom seul', async () => {
     const { wrapper, demandes } = await ouvrir('/projets/101', {}, 'admin')
     expect(liensDesLots(wrapper)).toEqual(['/lots/LOT_DEMO_01', '/lots/LOT_DEMO_02'])
     expect(rangees(wrapper)).toHaveLength(3)
@@ -161,7 +152,7 @@ describe('L’écran d’un projet : « Lots du projet »', () => {
     ])
   })
 
-  it.fails('les trois statuts d’IDAH, et « – » pour toute autre valeur', async () => {
+  it('les trois statuts d’IDAH, et « – » pour toute autre valeur', async () => {
     const statuts = ['pending', 'in_progress', 'completed', null, 'archived', 'Completed', 3]
     const { wrapper } = await ouvrir('/projets/101', {
       [LOTS]: page(statuts.map((s, i) => lot(i, `LOT_STATUT_${i}`, s))),
@@ -175,17 +166,17 @@ describe('L’écran d’un projet : « Lots du projet »', () => {
     }
   })
 
-  it.fails('la phrase du statut, lu dans IDAH, qui ne change rien aux contrôles', async () => {
+  it('la phrase du statut, lu dans IDAH, qui ne change rien aux contrôles', async () => {
     const { wrapper } = await ouvrir('/projets/101')
     expect(lots(wrapper).text()).toContain(PHRASE_DU_STATUT)
   })
 
-  it.fails('vide : « Aucun lot dans ce projet pour l’instant. »', async () => {
+  it('vide : « Aucun lot dans ce projet pour l’instant. »', async () => {
     const { wrapper } = await ouvrir('/projets/101', { [LOTS]: page([]) })
     expect(lots(wrapper).text()).toContain(VIDE)
   })
 
-  it.fails('un nom d’IDAH s’affiche comme du texte', async () => {
+  it('un nom d’IDAH s’affiche comme du texte', async () => {
     const piege = '<img src=x onerror=alert(1)>'
     const { wrapper } = await ouvrir('/projets/101', { [LOTS]: page([lot(1, piege, 'pending')]) })
     expect(lots(wrapper).text()).toContain(piege)
@@ -224,26 +215,23 @@ describe('« Lots du projet » échoue seule (précision 2)', () => {
     [503, { status: 503, body: { detail: IDAH_INJOIGNABLE } }, IDAH_INJOIGNABLE],
     [403, FORBIDDEN_REPLY, ''],
   ] as const) {
-    it.fails(
-      `en ${statut} : son état d’erreur, les campagnes et les contrôles restent`,
-      async () => {
-        const { wrapper, demandes } = await ouvrir('/projets/101', { [LOTS]: reponse })
-        expect(lots(wrapper).find('[role="alert"]').exists()).toBe(true)
-        expect(lots(wrapper).find('[role="alert"]').text()).toContain(phrase)
-        expect(texte(wrapper)).not.toContain(ECRAN_REFUSE)
-        expect(zone(wrapper, 'Campagnes du projet').text()).toContain('Campagne démo')
-        expect(
-          zone(wrapper, 'Derniers contrôles')
-            .findAll('a')
-            .map((a) => a.attributes('href')),
-        ).toContain('/controles/43')
-        await flushPromises()
-        expect(de(demandes, LOTS)).toHaveLength(1)
-      },
-    )
+    it(`en ${statut} : son état d’erreur, les campagnes et les contrôles restent`, async () => {
+      const { wrapper, demandes } = await ouvrir('/projets/101', { [LOTS]: reponse })
+      expect(lots(wrapper).find('[role="alert"]').exists()).toBe(true)
+      expect(lots(wrapper).find('[role="alert"]').text()).toContain(phrase)
+      expect(texte(wrapper)).not.toContain(ECRAN_REFUSE)
+      expect(zone(wrapper, 'Campagnes du projet').text()).toContain('Campagne démo')
+      expect(
+        zone(wrapper, 'Derniers contrôles')
+          .findAll('a')
+          .map((a) => a.attributes('href')),
+      ).toContain('/controles/43')
+      await flushPromises()
+      expect(de(demandes, LOTS)).toHaveLength(1)
+    })
   }
 
-  it.fails('« Réessayer » redemande les lots seuls, à la main', async () => {
+  it('« Réessayer » redemande les lots seuls, à la main', async () => {
     const { wrapper, demandes } = await ouvrir('/projets/101', {
       [LOTS]: { status: 503, body: { detail: IDAH_INJOIGNABLE } },
     })
@@ -266,7 +254,7 @@ describe('« Lots du projet » échoue seule (précision 2)', () => {
 // --------------------------------------------------------------------------
 
 describe('« Lots du projet » : sa pagination propre (précision 3)', () => {
-  it.fails('par 50 : « Suivant » mène à ?page_lots=2, sans recharger le reste', async () => {
+  it('par 50 : « Suivant » mène à ?page_lots=2, sans recharger le reste', async () => {
     const { wrapper, router, demandes } = await ouvrir('/projets/101', { [LOTS]: nombreux(120) })
     expect(rangees(wrapper)).toHaveLength(50)
     expect(lots(wrapper).text()).toMatch(/120/)
@@ -286,20 +274,17 @@ describe('« Lots du projet » : sa pagination propre (précision 3)', () => {
     expect(de(demandes, RUNS)).toHaveLength(controles)
   })
 
-  it.fails(
-    'arrivé par ?page_lots=2 : la deuxième page des lots, la première des campagnes',
-    async () => {
-      const { demandes } = await ouvrir('/projets/101?page_lots=2', { [LOTS]: nombreux(120) })
-      expect(de(demandes, LOTS).map((d) => d.query)).toEqual([
-        expect.objectContaining({ offset: '50' }),
-      ])
-      expect(de(demandes, CAMPAGNES).map((d) => d.query)).toEqual([
-        expect.objectContaining({ offset: '0' }),
-      ])
-    },
-  )
+  it('arrivé par ?page_lots=2 : la deuxième page des lots, la première des campagnes', async () => {
+    const { demandes } = await ouvrir('/projets/101?page_lots=2', { [LOTS]: nombreux(120) })
+    expect(de(demandes, LOTS).map((d) => d.query)).toEqual([
+      expect.objectContaining({ offset: '50' }),
+    ])
+    expect(de(demandes, CAMPAGNES).map((d) => d.query)).toEqual([
+      expect.objectContaining({ offset: '0' }),
+    ])
+  })
 
-  it.fails('?page= des campagnes ne recharge pas les lots', async () => {
+  it('?page= des campagnes ne recharge pas les lots', async () => {
     const { router, demandes } = await ouvrir('/projets/101', { [LOTS]: nombreux(120) })
     expect(de(demandes, LOTS)).toHaveLength(1)
     const campagnes = de(demandes, CAMPAGNES).length
@@ -314,7 +299,7 @@ describe('« Lots du projet » : sa pagination propre (précision 3)', () => {
 // --------------------------------------------------------------------------
 
 describe('« Lots du projet » : d’un projet à un autre (précision 3)', () => {
-  it.fails('en réussite : les lots du nouveau, rien du précédent', async () => {
+  it('en réussite : les lots du nouveau, rien du précédent', async () => {
     const { wrapper, router } = await ouvrir('/projets/101')
     expect(texte(wrapper)).toContain('LOT_DEMO_02')
     await aller(router, '/projets/102')
@@ -327,7 +312,7 @@ describe('« Lots du projet » : d’un projet à un autre (précision 3)', () =
     expect(texte(wrapper)).not.toContain(NOM_ILLISIBLE)
   })
 
-  it.fails('le second répond 503 : son état d’erreur, aucun lot du premier', async () => {
+  it('le second répond 503 : son état d’erreur, aucun lot du premier', async () => {
     const { wrapper, router } = await ouvrir('/projets/101', {
       [LOTS]: (request) =>
         request.query.get('project') === '102'
@@ -341,21 +326,18 @@ describe('« Lots du projet » : d’un projet à un autre (précision 3)', () =
     expect(liensDesLots(wrapper)).toEqual([])
   })
 
-  it.fails(
-    'la réponse du premier arrive après le 503 du second : elle ne s’affiche pas',
-    async () => {
-      const premier = tenue()
-      const { wrapper, router } = await ouvrir('/projets/101', {
-        [LOTS]: (request) =>
-          request.query.get('project') === '101'
-            ? premier.handler()
-            : { status: 503, body: { detail: IDAH_INJOIGNABLE } },
-      })
-      await aller(router, '/projets/102')
-      premier.liberer(page([lot(1, 'LOT_EN_RETARD', 'completed')]))
-      await flushPromises()
-      expect(lots(wrapper).find('[role="alert"]').text()).toContain(IDAH_INJOIGNABLE)
-      expect(texte(wrapper)).not.toContain('LOT_EN_RETARD')
-    },
-  )
+  it('la réponse du premier arrive après le 503 du second : elle ne s’affiche pas', async () => {
+    const premier = tenue()
+    const { wrapper, router } = await ouvrir('/projets/101', {
+      [LOTS]: (request) =>
+        request.query.get('project') === '101'
+          ? premier.handler()
+          : { status: 503, body: { detail: IDAH_INJOIGNABLE } },
+    })
+    await aller(router, '/projets/102')
+    premier.liberer(page([lot(1, 'LOT_EN_RETARD', 'completed')]))
+    await flushPromises()
+    expect(lots(wrapper).find('[role="alert"]').text()).toContain(IDAH_INJOIGNABLE)
+    expect(texte(wrapper)).not.toContain('LOT_EN_RETARD')
+  })
 })

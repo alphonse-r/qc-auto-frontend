@@ -50,6 +50,30 @@ const campaigns = useResource((signal) =>
 )
 /** Les derniers contrôles du projet : les dix plus récents. */
 const RECENT_RUNS = 10
+/**
+ * Les lots du projet, lus dans IDAH à la demande, avec leur statut (contrat 0.90 ; plan
+ * frontend-lots-d-un-projet.md). Leur pagination, `?page_lots=`, est la leur : changer de
+ * page de lots ne relit pas les campagnes, et l'inverse non plus. La zone échoue seule.
+ */
+const { offset: lotsOffset, goTo: goToLots } = usePageOffset('page_lots')
+const projectLots = useResource((signal) =>
+  api.listDatasets(
+    { limit: PAGE_SIZE, offset: lotsOffset.value, project: projectId.value },
+    signal,
+  ),
+)
+watch(lotsOffset, () => void projectLots.reload())
+
+/** Le statut d'un lot dans IDAH, en français ; « – » pour null ou une autre valeur. */
+const LOT_STATUS: Record<string, string> = {
+  pending: 'En attente',
+  in_progress: 'En cours',
+  completed: 'Terminé',
+}
+function lotStatusText(status: string | null): string {
+  return (status !== null && LOT_STATUS[status]) || '–'
+}
+
 const recentRuns = useResource((signal) =>
   api.listRuns({ limit: RECENT_RUNS, offset: 0, project: projectId.value }, undefined, signal),
 )
@@ -69,6 +93,7 @@ onMounted(() => {
   }
   void campaigns.reload()
   void recentRuns.reload()
+  void projectLots.reload()
 })
 watch(offset, () => void campaigns.reload())
 
@@ -187,5 +212,63 @@ const refused = computed(() => campaigns.error.value?.kind === 'forbidden')
         </template>
       </template>
     </section>
+
+    <section aria-labelledby="project-lots-title">
+      <h2 id="project-lots-title">Lots du projet</h2>
+      <p class="help">Statut lu dans IDAH à l'instant : il ne change rien aux contrôles.</p>
+      <LoadingState v-if="projectLots.loading.value" label="Chargement des lots…" />
+      <ErrorState
+        v-else-if="projectLots.error.value"
+        :message="projectLots.error.value.message"
+        :retryable="projectLots.error.value.retryable"
+        @retry="projectLots.reload"
+      />
+      <template v-else-if="projectLots.data.value">
+        <EmptyState v-if="projectLots.data.value.total === 0">
+          Aucun lot dans ce projet pour l'instant.
+        </EmptyState>
+        <template v-else>
+          <TableScroll label="Tableau des lots du projet">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Lot</th>
+                  <th scope="col">Statut dans IDAH</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="lot in projectLots.data.value.datasets" :key="lot.dataset_id">
+                  <td>
+                    <!-- Le lien passe par le nom : un nom illisible n'a pas de lien. -->
+                    <RouterLink
+                      v-if="lot.name !== null"
+                      :to="lotRoute(session.access, lot.name, projectId)"
+                      class="api-text"
+                      >{{ lot.name }}</RouterLink
+                    >
+                    <span v-else>nom illisible</span>
+                  </td>
+                  <td>{{ lotStatusText(lot.status) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </TableScroll>
+          <PaginationBar
+            :offset="projectLots.data.value.offset"
+            :limit="projectLots.data.value.limit"
+            :count="projectLots.data.value.datasets.length"
+            :total="projectLots.data.value.total"
+            @change="goToLots"
+          />
+        </template>
+      </template>
+    </section>
   </template>
 </template>
+
+<style scoped>
+.help {
+  font-size: var(--font-size-min);
+  color: var(--color-text-muted);
+}
+</style>
