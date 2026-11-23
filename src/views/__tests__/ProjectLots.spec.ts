@@ -166,6 +166,19 @@ describe('L’écran d’un projet : « Lots du projet »', () => {
     }
   })
 
+  // Trouvé par architect à la revue de c44d527 : le statut se lisait dans un objet ordinaire,
+  // dont les noms hérités rendaient le texte d'une fonction ou « [object Object] ». Test à
+  // part, pour que le précédent garde sa preuve ; la marque se retire avec le correctif.
+  it.fails('un statut qui nomme ce qu’un objet hérite : « – », rien d’autre', async () => {
+    const statuts = ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']
+    const { wrapper } = await ouvrir('/projets/101', {
+      [LOTS]: page(statuts.map((s, i) => lot(i, `LOT_HERITE_${i}`, s))),
+    })
+    const statutsAffiches = rangees(wrapper).map((r) => r.findAll('td').at(-1)?.text())
+    expect(statutsAffiches).toEqual(statuts.map(() => TIRET))
+    expect(lots(wrapper).text()).not.toMatch(/function|native code|\[object|\{\}/)
+  })
+
   it('la phrase du statut, lu dans IDAH, qui ne change rien aux contrôles', async () => {
     const { wrapper } = await ouvrir('/projets/101')
     expect(lots(wrapper).text()).toContain(PHRASE_DU_STATUT)
