@@ -150,6 +150,7 @@ export function idahAccountToken(email: string): string | undefined {
  * leur gestionnaire, par `statsGate`.
  */
 const IDAH_ASKING_ROUTES = [
+  'GET /datasets',
   'POST /campaigns',
   'POST /campaigns/:campaignId/start',
   'PATCH /campaigns/:campaignId',
@@ -1002,10 +1003,27 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/datasets',
-    ({ query }) => {
+    // Contrat 0.89 : les lots accessibles dans IDAH, avec leur statut lu à la demande.
+    // `project` ne fait que restreindre : un projet qui n'est pas le sien rend une liste vide.
+    // Le project manager ne reçoit que les lots de ses projets.
+    (request) => {
+      const { query, access } = request
       const page = pageOf(query)
       if (isReply(page)) return page
-      return json(200, { ...page, datasets: DATASETS.slice(page.offset, page.offset + page.limit) })
+      const project = projectOf(query)
+      if (isReply(project)) return project
+      const refused = statsGate(request)
+      if (refused) return refused
+      const datasets = DATASETS.filter(
+        (d) =>
+          (access === 'admin' || PM_PROJECTS.includes(d.project_id)) &&
+          (project === null || d.project_id === project),
+      )
+      return json(200, {
+        total: datasets.length,
+        ...page,
+        datasets: datasets.slice(page.offset, page.offset + page.limit),
+      })
     },
     { allowed: ['projectManager', 'admin'] },
   ],

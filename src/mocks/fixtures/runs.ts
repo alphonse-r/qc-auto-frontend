@@ -897,17 +897,45 @@ export const MY_VIOLATIONS: MyViolation[] = [
 ]
 
 /** GET /datasets : les lots accessibles, sans total. */
+/**
+ * GET /datasets (contrat 0.89) : les lots d'IDAH, chacun avec son projet et son statut lu
+ * dans IDAH. Les quatre statuts, dont null ; un lot au nom illisible ; un lot du projet
+ * d'un autre project manager (202), que le nôtre ne voit pas.
+ */
 export const DATASETS: DatasetList['datasets'] = [
   {
     dataset_id: '0190a0b1-0000-7000-8000-0000000000d1',
     name: 'LOT_DEMO_01',
-    project_id: '0190a0b1-0000-7000-8000-0000000000f1',
-    project: 'Projet démo',
+    project_id: '101',
+    project: 'Projet démo A',
+    status: 'in_progress',
   },
   {
     dataset_id: '0190a0b1-0000-7000-8000-0000000000d2',
     name: 'LOT_DEMO_02',
-    project_id: '0190a0b1-0000-7000-8000-0000000000f1',
-    project: 'Projet démo',
+    project_id: '101',
+    project: 'Projet démo A',
+    status: 'completed',
+  },
+  {
+    dataset_id: '0190a0b1-0000-7000-8000-0000000000d3',
+    name: null,
+    project_id: '101',
+    project: 'Projet démo A',
+    status: null,
+  },
+  {
+    dataset_id: '0190a0b1-0000-7000-8000-0000000000d4',
+    name: 'LOT_PILOTE_01',
+    project_id: '102',
+    project: null,
+    status: 'pending',
+  },
+  {
+    dataset_id: '0190a0b1-0000-7000-8000-0000000000d5',
+    name: 'LOT_ESSAI_01',
+    project_id: '202',
+    project: 'Projet démo C',
+    status: 'completed',
   },
 ]

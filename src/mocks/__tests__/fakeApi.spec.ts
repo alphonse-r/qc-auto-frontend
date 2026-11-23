@@ -32,7 +32,7 @@ describe('le faux serveur, à travers le vrai client', () => {
       ),
     ).toEqual([43, 42, 37])
     expect((await api.listRuns(PAGE)).runs).toHaveLength(8)
-    expect((await api.listDatasets(PAGE)).datasets).toHaveLength(2)
+    expect((await api.listDatasets(PAGE)).datasets).toHaveLength(5)
     expect((await api.getMe()).right).toBe('admin')
   })
 
