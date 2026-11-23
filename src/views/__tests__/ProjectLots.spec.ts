@@ -169,7 +169,7 @@ describe('L’écran d’un projet : « Lots du projet »', () => {
   // Trouvé par architect à la revue de c44d527 : le statut se lisait dans un objet ordinaire,
   // dont les noms hérités rendaient le texte d'une fonction ou « [object Object] ». Test à
   // part, pour que le précédent garde sa preuve ; la marque se retire avec le correctif.
-  it.fails('un statut qui nomme ce qu’un objet hérite : « – », rien d’autre', async () => {
+  it('un statut qui nomme ce qu’un objet hérite : « – », rien d’autre', async () => {
     const statuts = ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']
     const { wrapper } = await ouvrir('/projets/101', {
       [LOTS]: page(statuts.map((s, i) => lot(i, `LOT_HERITE_${i}`, s))),

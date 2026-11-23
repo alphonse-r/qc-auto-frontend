@@ -71,7 +71,8 @@ const LOT_STATUS: Record<string, string> = {
   completed: 'Terminé',
 }
 function lotStatusText(status: string | null): string {
-  return (status !== null && LOT_STATUS[status]) || '–'
+  // Les seules entrées posées ici : « constructor » ou « __proto__ » ne lisent pas l'objet.
+  return status !== null && Object.hasOwn(LOT_STATUS, status) ? LOT_STATUS[status]! : '–'
 }
 
 const recentRuns = useResource((signal) =>
