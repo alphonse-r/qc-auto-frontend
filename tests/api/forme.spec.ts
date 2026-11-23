@@ -592,6 +592,15 @@ describe("les refus de l'API locale", () => {
     expect((await real.listCampaignHistory(first!.id, page)).total).toBe(before)
   })
 
+  it('GET /datasets en 422 seulement : un projet mal formé, refusé avant IDAH (contrat 0.90)', async () => {
+    // La route appelle IDAH : sans l'accord du propriétaire, le test ne s'y essaie que par
+    // un refus que le serveur rend avant toute question à IDAH.
+    const path = '/datasets?project=a%20b&limit=50&offset=0'
+    const refused = await kindOf(clientWith(() => token).request('GET', path))
+    expect(refused).toEqual(await kindOf(createTestApi('admin').client.request('GET', path)))
+    expect(refused).toEqual({ kind: 'invalid', detail: null })
+  })
+
   it("422 pour un filtre mal formé, sans jamais lire la liste d'erreurs (input)", async () => {
     const refused = await kindOf(
       real.listRunViolations(fileRunId, { rule: 'pas un code' }, { limit: 50, offset: 0 }),
