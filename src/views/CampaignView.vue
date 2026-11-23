@@ -254,11 +254,4 @@ code,
   padding: 8px 12px;
   border-radius: var(--radius);
 }
-.warning-block {
-  border: 1px solid var(--color-border);
-  border-left: 4px solid var(--color-error-text);
-  background: var(--color-warning-background);
-  padding: 8px 12px;
-  border-radius: var(--radius);
-}
 </style>
