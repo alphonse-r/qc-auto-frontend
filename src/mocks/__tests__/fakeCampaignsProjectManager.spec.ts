@@ -17,7 +17,6 @@ const CONTRACT_CAMPAIGN = {
   name: 'Campagne démo',
   dataset_pattern: 'LOT\\_DEMO\\_%',
   created_at: '2026-11-01T08:00:00Z',
-  referential_status: 'declared',
   disabled_rules: ['GEO_OUT_OF_BOUNDS'],
   thresholds: null,
   platform: 'idah',

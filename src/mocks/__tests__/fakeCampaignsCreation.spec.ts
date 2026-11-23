@@ -62,7 +62,6 @@ describe('le faux serveur, créer une campagne', () => {
         started_at: null,
         created_by: null,
         right: 'gestionnaire',
-        referential_status: 'none',
         disabled_rules: [],
         thresholds: {},
       })

@@ -3,7 +3,7 @@
  * d'une campagne réelle. Elles couvrent les cas limites que la table, remplie à la main,
  * peut vraiment porter : un motif à null, des seuils vides, un code inconnu du catalogue,
  * un seuil inconnu, une valeur qui n'est pas un nombre, une règle dont la valeur n'est pas
- * un objet, un référentiel illisible.
+ * un objet.
  *
  * Le lien à un projet (contrat 0.65, ligne F) : la « Campagne démo » est liée au projet du
  * project manager fictif, la « Campagne mal remplie » à un autre projet, la « Campagne
@@ -113,7 +113,6 @@ export const CAMPAIGNS: CampaignRecord[] = [
     name: 'Campagne démo',
     dataset_pattern: 'LOT\\_DEMO\\_%',
     created_at: '2026-11-01T08:00:00Z',
-    referential_status: 'declared',
     disabled_rules: ['GEO_OUT_OF_BOUNDS'],
     thresholds: { TRK_KEYFRAME_SPACING: { spacing: 5, factor: 2 } },
     platform: 'idah',
@@ -126,7 +125,6 @@ export const CAMPAIGNS: CampaignRecord[] = [
     name: 'Campagne essai',
     dataset_pattern: null,
     created_at: '2026-11-05T14:30:00Z',
-    referential_status: 'none',
     disabled_rules: [],
     thresholds: {},
     // Sans projet : seul l'admin la lit.
@@ -138,8 +136,6 @@ export const CAMPAIGNS: CampaignRecord[] = [
     name: 'Campagne mal remplie',
     dataset_pattern: 'LOT\\_ESSAI\\_%',
     created_at: '2026-11-08T09:15:00Z',
-    // Un référentiel mal rempli à la main : le contrôle de ses lots échoue (contrat 0.36).
-    referential_status: 'unreadable',
     disabled_rules: ['CODE_INCONNU_DEMO', 'GRP_LABEL_CONFLICT'],
     thresholds: {
       // Un seuil connu, un seuil inconnu, une valeur qui n'est pas un nombre.
@@ -159,7 +155,6 @@ export const CAMPAIGNS: CampaignRecord[] = [
     name: 'Campagne démo B',
     dataset_pattern: 'LOT\\_DEMO\\_B\\_%',
     created_at: '2026-11-20T09:30:00Z',
-    referential_status: 'none',
     // Réglée deux fois depuis sa création : voir CAMPAIGN_HISTORY.
     disabled_rules: ['GEO_OUT_OF_BOUNDS'],
     thresholds: { TRK_KEYFRAME_SPACING: { spacing: 6 } },

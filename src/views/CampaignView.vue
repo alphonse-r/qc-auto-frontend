@@ -14,7 +14,7 @@ import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
 import { useResource } from '@/composables/useResource'
-import { campaignName, linkedProjectText, referentialLabel, thresholdRows } from '@/labels/campaign'
+import { campaignName, linkedProjectText, thresholdRows } from '@/labels/campaign'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
@@ -58,10 +58,6 @@ const disabledRules = computed(() =>
 /** Le titre : le nom, un repli s'il est vide, ou le numéro tant que la campagne charge. */
 const title = computed(() =>
   campaign.data.value ? campaignName(campaign.data.value) : `Campagne n° ${campaignId.value}`,
-)
-
-const referential = computed(() =>
-  referentialLabel(campaign.data.value?.referential_status ?? 'none'),
 )
 
 const thresholds = computed(() =>
@@ -122,12 +118,7 @@ const thresholds = computed(() =>
           linkedProjectText(campaign.data.value.platform, campaign.data.value.platform_project_id)
         }}
       </li>
-      <li v-if="!referential.warning">{{ referential.text }}</li>
     </ul>
-    <!-- Un référentiel illisible bloque le contrôle des lots : dit en toutes lettres (contrat 0.36). -->
-    <p v-if="referential.warning" class="warning-block">
-      <span aria-hidden="true">⚠ </span>{{ referential.text }}
-    </p>
     <!-- Qui en a le droit la règle, et la démarre en préparation (contrats 0.79 et 0.82). -->
     <template v-if="canConfigure(campaign.data.value)">
       <p>
@@ -260,13 +251,6 @@ code,
 .notice {
   border: 1px solid var(--color-border);
   border-left: 4px solid var(--color-action);
-  padding: 8px 12px;
-  border-radius: var(--radius);
-}
-.warning-block {
-  border: 1px solid var(--color-border);
-  border-left: 4px solid var(--color-error-text);
-  background: var(--color-warning-background);
   padding: 8px 12px;
   border-radius: var(--radius);
 }

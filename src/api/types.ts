@@ -424,12 +424,6 @@ export interface CampaignDetail {
   name: string
   dataset_pattern: string | null
   created_at: IsoDate
-  /**
-   * Ce que le moteur lit du référentiel de secours (contrat 0.36) : `none`, `declared`, ou
-   * `unreadable` (la colonne porte autre chose, et le contrôle des lots de la campagne échoue
-   * tant qu'elle n'est pas corrigée en base). Une autre valeur s'affiche telle quelle.
-   */
-  referential_status: OpenString<'none' | 'declared' | 'unreadable'>
   /** Les codes des règles désactivées, tels qu'enregistrés (un code peut être inconnu). */
   disabled_rules: string[]
   /**
