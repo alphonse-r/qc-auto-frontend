@@ -138,8 +138,10 @@ export function createApi(client: ApiClient) {
         signal,
       }),
 
-    listDatasets: (page: PageRequest, signal?: AbortSignal) =>
-      client.request<DatasetList>('GET', '/datasets', { query: { ...page }, signal }),
+    listDatasets: (page: PageRequest & ProjectFilter, signal?: AbortSignal) =>
+      withProject(page.project, () =>
+        client.request<DatasetList>('GET', '/datasets', { query: { ...page }, signal }),
+      ),
 
     /** Contrat 0.78 : jamais renvoyée d'elle-même ; un second envoi répondrait 409. */
     createCampaign: (body: CampaignCreate) =>

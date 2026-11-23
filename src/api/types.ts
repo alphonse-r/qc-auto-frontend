@@ -308,15 +308,19 @@ export interface MyViolations extends Page {
 /** Un lot accessible dans IDAH (GET /datasets, section 4, à créer). */
 export interface Dataset {
   dataset_id: string
-  name: string
+  /** null quand IDAH donne un texte illisible (contrat 0.89). */
+  name: string | null
   project_id: string
-  project: string
+  project: string | null
+  /**
+   * Le statut du lot dans IDAH, lu à cette demande, jamais gardé ni décidé par QC-auto
+   * (contrat 0.89) ; null si IDAH ne le donne pas ou donne autre chose.
+   */
+  status: OpenString<'pending' | 'in_progress' | 'completed'> | null
 }
 
-/** GET /datasets : pas de total, IDAH n'en donne pas. */
-export interface DatasetList {
-  limit: number
-  offset: number
+/** GET /datasets : la route lit toute la liste dans IDAH, puis trie et découpe (contrat 0.89). */
+export interface DatasetList extends Page {
   datasets: Dataset[]
 }
 

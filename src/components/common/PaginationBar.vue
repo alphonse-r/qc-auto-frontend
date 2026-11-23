@@ -8,7 +8,7 @@ import BaseButton from '@/components/base/BaseButton.vue'
  * La pagination d'un tableau (regles.md, section 4) : « 1 à 50 sur 312 », Précédent,
  * Suivant. Le nombre est annoncé aux lecteurs d'écran quand il change.
  *
- * Sans `total` (GET /datasets n'en donne pas), la page suivante existe tant qu'une page
+ * Sans `total` (une liste qui n'en donnerait pas), la page suivante existe tant qu'une page
  * revient pleine : `count` est le nombre de lignes de la page affichée.
  */
 const props = defineProps<{ offset: number; limit: number; count: number; total: number | null }>()
