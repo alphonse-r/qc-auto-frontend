@@ -1057,7 +1057,6 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         name: body.name,
         dataset_pattern: body.dataset_pattern,
         created_at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
-        referential_status: 'none',
         disabled_rules: [],
         thresholds: {},
         platform: project === null ? null : PM_PLATFORM,

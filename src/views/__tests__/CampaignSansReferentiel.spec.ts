@@ -62,14 +62,14 @@ function expectSansReferentiel(wrapper: Wrapper) {
 }
 
 describe('E9 sans référentiel', () => {
-  it.fails('la campagne du faux serveur : rien du référentiel', async () => {
+  it('la campagne du faux serveur : rien du référentiel', async () => {
     const { wrapper } = await ouvrir()
     expect(ecranDeLaCampagne(wrapper)).not.toMatch(/r[ée]f[ée]rentiel/i)
     expectSansReferentiel(wrapper)
   })
 
   for (const statut of ['declared', 'none', 'unreadable', 'inconnu_demo']) {
-    it.fails(`referential_status encore reçu (${statut}) : rien du référentiel`, async () => {
+    it(`referential_status encore reçu (${statut}) : rien du référentiel`, async () => {
       const { wrapper } = await ouvrir(avecReferentiel(statut))
       expect(ecranDeLaCampagne(wrapper)).not.toMatch(/r[ée]f[ée]rentiel/i)
       expectSansReferentiel(wrapper)

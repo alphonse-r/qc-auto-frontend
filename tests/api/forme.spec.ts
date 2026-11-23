@@ -247,9 +247,6 @@ describe("la forme des réponses de l'API locale", () => {
     for (const summary of list.campaigns) {
       const detail = await real.getCampaign(summary.id)
       expectSameShape('campaign', detail, example)
-      expect(['none', 'declared', 'unreadable'], 'referential_status (contrat 0.36)').toContain(
-        detail.referential_status,
-      )
       // Les comptes de la liste suivent la règle du faux serveur (contrat 0.34).
       expect(summary.disabled_rules_count, 'disabled_rules_count').toBe(
         detail.disabled_rules.length,

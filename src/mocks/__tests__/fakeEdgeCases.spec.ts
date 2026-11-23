@@ -266,9 +266,8 @@ describe('le faux serveur, référentiel de campagne illisible', () => {
     ).rejects.toMatchObject({ kind: 'invalid', detail: null })
   })
 
-  it('désigne un lot de la campagne n° 7, illisible, sans interpréter son motif', () => {
+  it('désigne un lot de la campagne n° 7, sans interpréter son motif', () => {
     const campaign = CAMPAIGNS.find((candidate) => candidate.id === 7)!
-    expect(campaign.referential_status).toBe('unreadable')
     // Comparaison littérale : le motif tel qu'écrit, puis sa partie fixe, « LOT_ESSAI_ ».
     expect(campaign.dataset_pattern).toBe('LOT\\_ESSAI\\_%')
     expect(UNREADABLE_REFERENTIAL_LOT.startsWith('LOT_ESSAI_')).toBe(true)
@@ -299,9 +298,8 @@ describe('le faux serveur, fichier de référentiel illisible', () => {
     ).rejects.toMatchObject({ kind: 'invalid', detail: null })
   })
 
-  it('désigne un lot de la campagne n° 3, déclarée, dont un autre lot passe', async () => {
+  it('désigne un lot de la campagne n° 3, dont un autre lot passe', async () => {
     const campaign = CAMPAIGNS.find((candidate) => candidate.id === 3)!
-    expect(campaign.referential_status).toBe('declared')
     // Comparaison littérale : le motif tel qu'écrit, puis sa partie fixe, « LOT_DEMO_ ».
     expect(campaign.dataset_pattern).toBe('LOT\\_DEMO\\_%')
     expect(UNREADABLE_REFERENTIAL_FILE_LOT.startsWith('LOT_DEMO_')).toBe(true)
