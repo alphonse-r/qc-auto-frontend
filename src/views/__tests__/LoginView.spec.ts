@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
+import { defineComponent, h } from 'vue'
 import { createMemoryHistory } from 'vue-router'
 
 import App from '@/App.vue'
@@ -9,6 +10,7 @@ import { SESSION_FLOW_KEY, type SessionFlow } from '@/auth/sessionFlow'
 import { TOKEN_STORAGE_KEY } from '@/auth/token'
 import { FAKE_RATE_LIMITED_EMAIL, FAKE_UNREACHABLE_EMAIL } from '@/mocks/session'
 import { createAppRouter } from '@/router'
+import NotificationStack from '@/components/common/NotificationStack.vue'
 import LoginView from '@/views/LoginView.vue'
 import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
 
@@ -49,9 +51,13 @@ describe("E1 Connexion, avant l'étape 3 (compte QC-auto seulement)", () => {
     )
   })
 
-  it("montre l'en-tête sans menu ni « Se déconnecter » tant que personne n'est connecté", async () => {
+  it('ne montre aucune barre de navigation : le nom du produit est dans la carte', async () => {
     const { wrapper } = await openLogin()
-    expect(wrapper.find('header').text()).toBe('QC-auto')
+    expect(wrapper.find('header').exists()).toBe(false)
+    expect(wrapper.find('nav[aria-label="Navigation principale"]').exists()).toBe(false)
+    expect(wrapper.find('main').text()).toMatch(/^QC-auto\s*Connexion/)
+    // L'image du panneau est le fond IngeData entier, servi par l'application.
+    expect(wrapper.find('main img').attributes('src')).toBe('/connexion-ingedata.webp')
   })
 
   it("signale un champ vide sous le champ, sans appeler l'API", async () => {
@@ -125,7 +131,9 @@ describe("E1 Connexion, avant l'étape 3 (compte QC-auto seulement)", () => {
       expire: async () => {},
       signOut: async () => {},
     }
-    const wrapper = mount(LoginView, {
+    // L'écran seul, avec la pile de bulles où s'affichent ses échecs.
+    const Page = defineComponent({ render: () => [h(LoginView), h(NotificationStack)] })
+    const wrapper = mount(Page, {
       attachTo: document.body,
       global: { plugins: [pinia, router], provide: { [SESSION_FLOW_KEY as symbol]: broken } },
     })
@@ -154,7 +162,8 @@ describe("E1 Connexion, avant l'étape 3 (compte QC-auto seulement)", () => {
     )
     expect((password.element as HTMLInputElement).value).toBe('un mot de passe')
     expect(wrapper.find('form button').attributes('disabled')).toBeUndefined()
-    expect(wrapper.find('[role="alert"] button').exists()).toBe(false)
+    // Pas de « Réessayer » : la bulle n'a que sa croix de fermeture.
+    expect(wrapper.findAll('[role="alert"] button').map((b) => b.text())).not.toContain('Réessayer')
   })
 
   it('joue le 429 et la panne avec les e-mails réservés des données fictives', async () => {

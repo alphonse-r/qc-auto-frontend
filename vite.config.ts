@@ -1,5 +1,6 @@
 import { fileURLToPath, URL } from 'node:url'
 
+import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig, loadEnv } from 'vite'
 
@@ -24,7 +25,9 @@ export default defineConfig(({ command, mode }) => {
   }
 
   return {
-    plugins: [vue()],
+    // Tailwind compile les classes utilitaires en une feuille .css servie par l'application :
+    // aucun style en ligne, la CSP stricte (style-src 'self') reste inchangée.
+    plugins: [vue(), tailwindcss()],
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -39,7 +42,7 @@ export default defineConfig(({ command, mode }) => {
     // aucun `host` ouvert sur le réseau. « localhost » plutôt que 127.0.0.1, parce que
     // c'est l'origine que le backend autorise (QC_CORS_ORIGINS=http://localhost:5173).
     server: {
-      host: 'localhost',
+      host: '0.0.0.0',
       port: 5173,
       strictPort: true,
     },

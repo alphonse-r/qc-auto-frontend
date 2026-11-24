@@ -36,4 +36,26 @@ describe('BaseField', () => {
     await wrapper.find('input').setValue('admin.demo@exemple.test')
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['admin.demo@exemple.test'])
   })
+
+  it('révèle un mot de passe par un interrupteur placé après le champ, puis le masque', async () => {
+    const wrapper = mount(BaseField, {
+      props: { modelValue: 'secret', label: 'Mot de passe', type: 'password', revealable: true },
+    })
+    const [field, toggle] = wrapper.findAll('input')
+    expect(field!.attributes('type')).toBe('password')
+    expect(toggle!.attributes('type')).toBe('checkbox')
+    expect(toggle!.attributes('role')).toBe('switch')
+    expect(toggle!.attributes('aria-label')).toBe('Afficher le mot de passe')
+    await toggle!.setValue(true)
+    expect(field!.attributes('type')).toBe('text')
+    await toggle!.setValue(false)
+    expect(field!.attributes('type')).toBe('password')
+  })
+
+  it("ne propose l'interrupteur que pour un mot de passe", () => {
+    const wrapper = mount(BaseField, {
+      props: { modelValue: '', label: 'E-mail', type: 'email', revealable: true },
+    })
+    expect(wrapper.findAll('input')).toHaveLength(1)
+  })
 })

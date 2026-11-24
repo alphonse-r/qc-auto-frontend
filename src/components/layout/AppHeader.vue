@@ -2,26 +2,30 @@
 import { computed } from 'vue'
 import { RouterLink, useRoute, type RouteMeta } from 'vue-router'
 
-import type { AccessType } from '@/auth/access'
+import { ACCESS_LABELS, type AccessType } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
 import { useSessionFlow } from '@/auth/sessionFlow'
-import BaseButton from '@/components/base/BaseButton.vue'
+import AppIcon from '@/components/base/AppIcon.vue'
+import type { IconName } from '@/components/base/icons'
 
 interface NavLink {
   label: string
   name: string
   section: NonNullable<RouteMeta['section']>
+  icon: IconName
 }
 
 /** Le menu de chaque type d'accès (regles.md, section 10). */
 const NAVIGATION: Record<AccessType, NavLink[]> = {
-  operator: [{ label: 'Mes alertes', name: 'my-violations', section: 'my-violations' }],
+  operator: [
+    { label: 'Mes alertes', name: 'my-violations', section: 'my-violations', icon: 'inbox' },
+  ],
   // Les campagnes du project manager attendent D1 : il ne les voit pas encore.
-  projectManager: [{ label: 'Lots', name: 'lots', section: 'lots' }],
+  projectManager: [{ label: 'Lots', name: 'lots', section: 'lots', icon: 'layers' }],
   admin: [
-    { label: 'Lots', name: 'lots', section: 'lots' },
-    { label: 'Campagnes', name: 'campaigns', section: 'campaigns' },
-    { label: 'Lancer un contrôle', name: 'launch', section: 'launch' },
+    { label: 'Lots', name: 'lots', section: 'lots', icon: 'layers' },
+    { label: 'Campagnes', name: 'campaigns', section: 'campaigns', icon: 'folder' },
+    { label: 'Lancer un contrôle', name: 'launch', section: 'launch', icon: 'play' },
   ],
 }
 
@@ -39,6 +43,22 @@ function ariaCurrent(link: NavLink): 'page' | 'true' | undefined {
   return route.meta.section === link.section ? 'true' : undefined
 }
 
+/**
+ * Les initiales de l'avatar : celles du nom, sinon la première lettre du type d'accès.
+ * Jamais tirées de l'e-mail (regles.md, section 4). Décoratives : le nom est écrit à côté.
+ */
+const initials = computed(() => {
+  const name = session.me?.name?.trim()
+  if (name) {
+    return name
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join('')
+  }
+  return session.access ? ACCESS_LABELS[session.access].charAt(0) : ''
+})
+
 /** Se déconnecter : oublier le jeton, sans appel à l'API (ADR 0004). */
 async function signOut(): Promise<void> {
   await flow.signOut()
@@ -46,66 +66,65 @@ async function signOut(): Promise<void> {
 </script>
 
 <template>
-  <header class="app-header">
-    <span class="app-name">QC-auto</span>
-    <nav v-if="links.length > 0" aria-label="Navigation principale">
-      <RouterLink
-        v-for="link in links"
-        :key="link.name"
-        v-slot="{ href, navigate }"
-        :to="{ name: link.name }"
-        custom
+  <header class="app-header sticky top-0 z-30 border-b border-slate-200 bg-white">
+    <div
+      class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-8"
+    >
+      <!-- Le logo IngeData, puis le nom du produit. Le logo est servi par l'application (CSP). -->
+      <span class="app-name flex items-center gap-3 py-1.5">
+        <img
+          src="/logo-ingedata.png"
+          alt="IngeData"
+          width="329"
+          height="96"
+          class="h-8 w-auto"
+          decoding="async"
+        />
+        <span class="h-6 w-px bg-slate-200" aria-hidden="true"></span>
+        <span class="text-[15px] font-semibold tracking-tight text-slate-900">QC-auto</span>
+      </span>
+
+      <nav
+        v-if="links.length > 0"
+        aria-label="Navigation principale"
+        class="order-last -mx-1 w-full overflow-x-auto sm:order-none sm:mx-0 sm:w-auto"
       >
-        <a :href="href" :aria-current="ariaCurrent(link)" @click="navigate">{{ link.label }}</a>
-      </RouterLink>
-    </nav>
-    <span v-if="session.me" class="me">
-      <span data-test="display-name">{{ session.displayName }}</span>
-      <BaseButton @click="signOut">Se déconnecter</BaseButton>
-    </span>
+        <ul class="flex items-center gap-1 px-1 sm:px-0">
+          <li v-for="link in links" :key="link.name">
+            <RouterLink v-slot="{ href, navigate }" :to="{ name: link.name }" custom>
+              <a
+                :href="href"
+                :aria-current="ariaCurrent(link)"
+                class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap no-underline transition-colors"
+                :class="
+                  ariaCurrent(link)
+                    ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-100'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                "
+                @click="navigate"
+                ><AppIcon :name="link.icon" class="size-4" />{{ link.label }}</a
+              >
+            </RouterLink>
+          </li>
+        </ul>
+      </nav>
+
+      <div v-if="session.me" class="me ms-auto flex items-center gap-3">
+        <span
+          class="hidden size-9 place-items-center rounded-full bg-brand-600 text-xs font-semibold text-white sm:grid"
+          aria-hidden="true"
+          data-test="avatar"
+          >{{ initials }}</span
+        >
+        <span data-test="display-name" class="text-sm leading-tight font-medium text-slate-700">{{
+          session.displayName
+        }}</span>
+        <button type="button" class="btn btn-ghost btn-sm text-slate-600" @click="signOut">
+          <AppIcon name="log-out" class="size-4" /><span class="sr-only sm:not-sr-only"
+            >Se déconnecter</span
+          >
+        </button>
+      </div>
+    </div>
   </header>
 </template>
-
-<style scoped>
-.app-header {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 24px;
-  padding: 10px 20px;
-  background: var(--color-header-background);
-  color: var(--color-header-text);
-}
-
-.app-name {
-  font-weight: 700;
-}
-
-nav a {
-  color: var(--color-header-text);
-  margin-right: 16px;
-  text-decoration: none;
-}
-
-nav a[aria-current] {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-/*
- * Sur le fond sombre de l'en-tête, le contour bleu du focus est presque invisible (1,96:1).
- * Tout ce qui reçoit le focus ici, liens et bouton « Se déconnecter », prend la couleur du
- * texte de l'en-tête (16,3:1), au-dessus du minimum de 3:1 (regles.md, section 9).
- */
-.app-header :deep(:focus-visible) {
-  outline-color: var(--color-header-text);
-}
-
-.me {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--font-size-small);
-}
-</style>

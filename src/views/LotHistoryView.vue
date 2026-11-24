@@ -3,15 +3,17 @@ import { computed, onMounted, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useApi } from '@/api'
-import type { DatasetRun } from '@/api/types'
-import { landingLabel, landingRoute } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
+import AppIcon from '@/components/base/AppIcon.vue'
+import AlertsTrend from '@/components/common/AlertsTrend.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import DateTime from '@/components/common/DateTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
+import ForbiddenNotice from '@/components/common/ForbiddenNotice.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import LaunchedBy from '@/components/common/LaunchedBy.vue'
+import ScopeLabel from '@/components/common/ScopeLabel.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
 import { useResource } from '@/composables/useResource'
 import { originLabel } from '@/labels'
@@ -114,10 +116,6 @@ const subtitle = computed(() => {
   return [campaign.value, `${count}, du plus récent au plus ancien.`].filter(Boolean).join(' · ')
 })
 
-function scopeOf(run: DatasetRun): string {
-  return run.entry_id === null ? 'lot entier' : run.media ? `une vidéo · ${run.media}` : 'une vidéo'
-}
-
 const SCOPE_CHOICES: { value: Scope; label: string }[] = [
   { value: 'all', label: 'Tous les contrôles' },
   { value: 'lot', label: 'Lot entier' },
@@ -127,33 +125,32 @@ const SCOPE_CHOICES: { value: Scope; label: string }[] = [
 
 <template>
   <BreadcrumbNav :items="[{ label: 'Lots', to: { name: 'lots' } }, { label: dataset }]" />
-  <div class="heading">
-    <div>
-      <h1 tabindex="-1">{{ dataset }}</h1>
-      <p v-if="runs.length > 0" class="subtitle" aria-live="polite">
-        {{ subtitle }}
-      </p>
+  <div class="page-header">
+    <div class="flex min-w-0 items-start gap-4">
+      <span class="icon-tile mt-0.5 hidden sm:grid"><AppIcon name="layers" class="size-5" /></span>
+      <div class="min-w-0">
+        <h1 tabindex="-1" class="page-title">{{ dataset }}</h1>
+        <p v-if="runs.length > 0" class="subtitle" aria-live="polite">
+          {{ subtitle }}
+        </p>
+      </div>
     </div>
     <RouterLink
       v-if="session.allows('run.launch')"
       :to="{ name: 'launch', query: { source: 'dataset', lot: dataset } }"
       class="action-link"
     >
-      Contrôler ce lot
+      <AppIcon name="play" class="size-4" />Contrôler ce lot
     </RouterLink>
   </div>
 
   <LoadingState v-if="history.loading.value" label="Chargement de l'historique…" />
 
   <template v-else-if="history.error.value">
-    <template v-if="history.error.value.kind === 'forbidden'">
-      <p>Vous n'avez pas accès à ce lot.</p>
-      <p v-if="session.access">
-        <RouterLink :to="landingRoute(session.access)">{{
-          landingLabel(session.access)
-        }}</RouterLink>
-      </p>
-    </template>
+    <ForbiddenNotice
+      v-if="history.error.value.kind === 'forbidden'"
+      message="Vous n'avez pas accès à ce lot."
+    />
     <ErrorState
       v-else
       :message="history.error.value.message"
@@ -163,121 +160,130 @@ const SCOPE_CHOICES: { value: Scope; label: string }[] = [
   </template>
 
   <template v-else-if="history.data.value">
-    <EmptyState v-if="runs.length === 0">
+    <EmptyState v-if="runs.length === 0" icon="search">
       Aucun contrôle enregistré pour « {{ dataset }} ». Vérifiez le nom du lot : il doit être exact.
     </EmptyState>
 
     <template v-else>
-      <div v-if="partial" class="notice" role="status">
-        <p>
-          Seuls les {{ formatNumber(runs.length) }} contrôles les plus récents sont affichés, sur
-          {{ formatNumber(total) }} au total.
-        </p>
-        <p>
-          Le choix de la portée n'est pas proposé : il ne porterait que sur une partie de
-          l'historique.
+      <!-- Le dessin des nombres du tableau, qui reste la source : caché aux lecteurs d'écran. -->
+      <div v-if="shown.length > 1" class="card mb-6 p-5" aria-hidden="true">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <p class="section-title">Alertes par contrôle</p>
+          <p class="flex items-center gap-3 text-xs text-slate-500">
+            <span class="inline-flex items-center gap-1.5"
+              ><span class="size-2.5 rounded-sm bg-brand-300"></span>avec alertes</span
+            >
+            <span class="inline-flex items-center gap-1.5"
+              ><span class="size-2.5 rounded-sm bg-emerald-400"></span>sans alerte</span
+            >
+            <span class="inline-flex items-center gap-1.5"
+              ><span class="size-2.5 rounded-sm bg-brand-600"></span>le plus récent</span
+            >
+          </p>
+        </div>
+        <AlertsTrend :runs="shown" />
+        <p class="mt-2 text-xs text-slate-500">
+          Du plus ancien au plus récent ; au plus les 30 derniers contrôles affichés.
         </p>
       </div>
-      <fieldset v-else class="scope">
-        <legend>Portée</legend>
-        <label v-for="choice in SCOPE_CHOICES" :key="choice.value">
-          <input v-model="scope" type="radio" name="portee" :value="choice.value" />
-          {{ choice.label }}
-        </label>
-      </fieldset>
 
-      <EmptyState v-if="shown.length === 0">
-        {{
-          appliedScope === 'video'
-            ? "Aucun contrôle d'une vidéo sur ce lot."
-            : 'Aucun contrôle du lot entier sur ce lot.'
-        }}
-        <template #action>
-          <button type="button" class="link-button" @click="scope = 'all'">
-            Voir tous les contrôles
-          </button>
-        </template>
-      </EmptyState>
+      <div class="card overflow-hidden">
+        <div class="card-header">
+          <h2 class="section-title">Contrôles</h2>
+          <fieldset v-if="!partial" class="scope">
+            <legend class="visually-hidden">Portée</legend>
+            <div class="segmented">
+              <label v-for="choice in SCOPE_CHOICES" :key="choice.value" class="segment">
+                <input
+                  v-model="scope"
+                  class="visually-hidden"
+                  type="radio"
+                  name="portee"
+                  :value="choice.value"
+                />
+                {{ choice.label }}
+              </label>
+            </div>
+          </fieldset>
+        </div>
 
-      <TableScroll v-else label="Tableau des contrôles du lot">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th scope="col">Contrôle</th>
-              <th scope="col">Date</th>
-              <th scope="col">Portée</th>
-              <th scope="col">Origine</th>
-              <th scope="col" class="num">Alertes</th>
-              <th v-if="showLauncher" scope="col">Lancé par</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="run in shown" :key="run.run_id">
-              <td>
-                <RouterLink :to="{ name: 'run', params: { runId: run.run_id } }"
-                  >n° {{ run.run_id }}</RouterLink
-                >
-              </td>
-              <td><DateTime :value="run.started_at" /></td>
-              <td>{{ scopeOf(run) }}</td>
-              <td>{{ originLabel(run.origin).text }}</td>
-              <td class="num">{{ formatNumber(run.violations) }}</td>
-              <td v-if="showLauncher"><LaunchedBy :value="run.launched_by" /></td>
-            </tr>
-          </tbody>
-        </table>
-      </TableScroll>
+        <div v-if="partial" class="notice callout callout-info m-5" role="status">
+          <AppIcon name="info" class="callout-icon text-sky-600" />
+          <div class="space-y-1">
+            <p>
+              Seuls les {{ formatNumber(runs.length) }} contrôles les plus récents sont affichés,
+              sur {{ formatNumber(total) }} au total.
+            </p>
+            <p>
+              Le choix de la portée n'est pas proposé : il ne porterait que sur une partie de
+              l'historique.
+            </p>
+          </div>
+        </div>
 
-      <p class="help">La comparaison de chaque contrôle au précédent s'affiche dans son détail.</p>
+        <div v-if="shown.length === 0" class="card-body">
+          <EmptyState icon="filter">
+            {{
+              appliedScope === 'video'
+                ? "Aucun contrôle d'une vidéo sur ce lot."
+                : 'Aucun contrôle du lot entier sur ce lot.'
+            }}
+            <template #action>
+              <button type="button" class="link-button" @click="scope = 'all'">
+                Voir tous les contrôles
+              </button>
+            </template>
+          </EmptyState>
+        </div>
+
+        <TableScroll v-else label="Tableau des contrôles du lot">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Contrôle</th>
+                <th scope="col">Date</th>
+                <th scope="col">Portée</th>
+                <th scope="col">Origine</th>
+                <th scope="col" class="num">Alertes</th>
+                <th v-if="showLauncher" scope="col">Lancé par</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="run in shown" :key="run.run_id">
+                <td class="whitespace-nowrap">
+                  <RouterLink
+                    :to="{ name: 'run', params: { runId: run.run_id } }"
+                    class="font-semibold"
+                    >n° {{ run.run_id }}</RouterLink
+                  >
+                </td>
+                <td class="whitespace-nowrap"><DateTime :value="run.started_at" /></td>
+                <td><ScopeLabel :entry-id="run.entry_id" :media="run.media" /></td>
+                <td class="whitespace-nowrap text-slate-600">
+                  {{ originLabel(run.origin).text }}
+                </td>
+                <td class="num">
+                  <span
+                    class="inline-flex min-w-8 justify-center rounded-full px-2 py-0.5 text-sm font-semibold tabular-nums"
+                    :class="
+                      run.violations > 0
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 ring-inset'
+                    "
+                    >{{ formatNumber(run.violations) }}</span
+                  >
+                </td>
+                <td v-if="showLauncher"><LaunchedBy :value="run.launched_by" /></td>
+              </tr>
+            </tbody>
+          </table>
+        </TableScroll>
+
+        <p class="help card-footer flex items-center gap-2 text-[13px] text-slate-500">
+          <AppIcon name="info" class="size-4 shrink-0 text-slate-400" />La comparaison de chaque
+          contrôle au précédent s'affiche dans son détail.
+        </p>
+      </div>
     </template>
   </template>
 </template>
-
-<style scoped>
-.heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-}
-
-.scope {
-  border: 0;
-  padding: 0;
-  margin: 0 0 12px;
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.scope legend {
-  font-weight: 600;
-  font-size: var(--font-size-small);
-  margin-bottom: 4px;
-}
-
-.link-button {
-  font: inherit;
-  color: var(--color-action);
-  background: none;
-  border: 0;
-  padding: 0;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.help {
-  font-size: var(--font-size-min);
-  color: var(--color-text-muted);
-}
-.notice {
-  border: 1px solid var(--color-border);
-  border-left: 4px solid var(--color-action);
-  padding: 8px 12px;
-  border-radius: var(--radius);
-}
-
-.notice p {
-  margin: 0;
-}
-</style>

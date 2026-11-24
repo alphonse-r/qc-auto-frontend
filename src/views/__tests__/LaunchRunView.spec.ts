@@ -269,6 +269,29 @@ describe('E7 Lancer un contrôle', () => {
     expect(link.attributes('href')).toBe('/lots')
   })
 
+  it("montre le temps écoulé pendant l'attente, sans l'annoncer", async () => {
+    vi.useFakeTimers()
+    const { wrapper } = await openLaunch('/lancer?lot=LOT_DEMO_01', { fake: { delayMs: 120_000 } })
+    await wrapper.find('main form').trigger('submit')
+    await vi.advanceTimersByTimeAsync(65_000)
+    const elapsed = wrapper.find('main form [aria-hidden="true"].tabular-nums')
+    expect(elapsed.text()).toBe('1:05')
+    await vi.advanceTimersByTimeAsync(60_000)
+    await flushPromises()
+    expect(wrapper.find('.success').exists()).toBe(true)
+  })
+
+  it('nomme le fichier choisi, avec sa taille', async () => {
+    const { wrapper } = await openLaunch('/lancer?source=upload')
+    const input = wrapper.find('input[type="file"]')
+    Object.defineProperty(input.element, 'files', {
+      value: [new File(['x'.repeat(2048)], 'lot_demo.upd')],
+    })
+    await input.trigger('change')
+    expect(wrapper.find('.upload').text()).toContain('lot_demo.upd')
+    expect(wrapper.find('.upload').text()).toContain('2 ko')
+  })
+
   it('oublie le fichier quand le choix est annulé dans le sélecteur', async () => {
     const { wrapper } = await openLaunch('/lancer?source=upload')
     const input = wrapper.find('input[type="file"]')

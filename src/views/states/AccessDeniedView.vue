@@ -10,6 +10,7 @@ import {
   type AccessType,
 } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
+import AppIcon from '@/components/base/AppIcon.vue'
 
 /**
  * « Accès refusé » (maquette etats-communs.html). Affiché à l'adresse demandée, à la place
@@ -48,15 +49,45 @@ const landing = computed(() => {
 </script>
 
 <template>
-  <h1 v-if="heading" tabindex="-1">Accès refusé</h1>
-  <p v-if="phrase">Cette page est réservée {{ phrase }}.</p>
-  <p v-else>Cette page ne vous est pas ouverte.</p>
-  <template v-if="session.access">
-    <p>
-      Votre accès : <strong>{{ ACCESS_LABELS[session.access] }}</strong>.
-    </p>
-    <p v-if="landing">
-      <RouterLink :to="landing.to">{{ landing.label }}</RouterLink>
-    </p>
-  </template>
+  <!-- Refus décidé par la route : l'écran entier, avec son titre. -->
+  <div v-if="heading" class="mx-auto max-w-lg py-12 text-center">
+    <span
+      class="mx-auto grid size-14 place-items-center rounded-2xl bg-yellow-50 text-yellow-600 ring-1 ring-yellow-100"
+    >
+      <AppIcon name="lock" class="size-7" />
+    </span>
+    <h1 tabindex="-1" class="page-title mt-5">Accès refusé</h1>
+    <p v-if="phrase" class="mt-2 text-slate-600">Cette page est réservée {{ phrase }}.</p>
+    <p v-else class="mt-2 text-slate-600">Cette page ne vous est pas ouverte.</p>
+    <template v-if="session.access">
+      <p class="mt-1 text-slate-600">
+        Votre accès :
+        <strong class="font-semibold text-slate-900">{{ ACCESS_LABELS[session.access] }}</strong>.
+      </p>
+      <p v-if="landing" class="mt-7">
+        <RouterLink :to="landing.to" class="action-link"
+          >{{ landing.label }}<AppIcon name="arrow-right" class="size-4"
+        /></RouterLink>
+      </p>
+    </template>
+  </div>
+
+  <!-- Refus venu du serveur (403) : sous le titre que l'écran garde. -->
+  <div v-else class="callout callout-warning my-4 items-start">
+    <AppIcon name="lock" class="callout-icon text-yellow-600" />
+    <div class="space-y-1">
+      <p v-if="phrase" class="font-medium">Cette page est réservée {{ phrase }}.</p>
+      <p v-else class="font-medium">Cette page ne vous est pas ouverte.</p>
+      <template v-if="session.access">
+        <p>
+          Votre accès : <strong class="font-semibold">{{ ACCESS_LABELS[session.access] }}</strong>.
+        </p>
+        <p v-if="landing" class="pt-1">
+          <RouterLink :to="landing.to" class="font-semibold text-slate-900">{{
+            landing.label
+          }}</RouterLink>
+        </p>
+      </template>
+    </div>
+  </div>
 </template>

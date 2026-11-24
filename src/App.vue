@@ -5,8 +5,11 @@ import { RouterView, useRoute, useRouter } from 'vue-router'
 import { canView } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
 import { useSessionFlow } from '@/auth/sessionFlow'
+import AppIcon from '@/components/base/AppIcon.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
+import DotGrid from '@/components/layout/DotGrid.vue'
+import NotificationStack from '@/components/common/NotificationStack.vue'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 import { tabTitle } from '@/router'
 import AccessNotPlannedView from '@/views/states/AccessNotPlannedView.vue'
@@ -80,15 +83,30 @@ async function retryStartup(): Promise<void> {
 
 <template>
   <a class="skip-link" href="#contenu" @click.prevent="skipToContent">Aller au contenu</a>
-  <AppHeader />
-  <main id="contenu" ref="content" class="content" tabindex="-1">
+  <!-- La page de connexion n'a pas de barre : le nom du produit est dans sa carte. -->
+  <AppHeader v-if="!isPublic" />
+  <main
+    id="contenu"
+    ref="content"
+    class="content mx-auto w-full px-4 pt-8 pb-16 focus:outline-none sm:px-6 lg:px-8"
+    :class="isPublic ? 'max-w-[90rem]' : 'max-w-7xl'"
+    tabindex="-1"
+  >
     <template v-if="contentState === 'startup-error' && session.startupError">
-      <h1 tabindex="-1">Service indisponible</h1>
-      <ErrorState
-        :message="session.startupError.message"
-        :retryable="session.startupError.retryable"
-        @retry="retryStartup"
-      />
+      <div class="mx-auto max-w-xl py-10 text-center">
+        <span
+          class="mx-auto grid size-14 place-items-center rounded-2xl bg-red-50 text-red-600 ring-1 ring-red-100"
+        >
+          <AppIcon name="server" class="size-7" />
+        </span>
+        <h1 tabindex="-1" class="page-title mt-5">Service indisponible</h1>
+        <ErrorState
+          class="text-left"
+          :message="session.startupError.message"
+          :retryable="session.startupError.retryable"
+          @retry="retryStartup"
+        />
+      </div>
     </template>
     <AccessNotPlannedView v-else-if="contentState === 'not-planned'" />
     <AccessDeniedView v-else-if="contentState === 'denied'" :allowed="route.meta.access" />
@@ -102,4 +120,22 @@ async function retryStartup(): Promise<void> {
       <component :is="Component" :key="viewRoute.path" />
     </RouterView>
   </main>
+  <!-- Les messages d'erreur : en bulles, en haut à droite, qui disparaissent d'elles-mêmes. -->
+  <NotificationStack />
+  <!--
+    Le fond de l'application : une grille de points fixe, derrière tout le contenu (les cartes
+    sont opaques, elle se voit dans les marges). Figée : ni apparition, ni réaction au pointeur,
+    ni onde au clic ; elle n'est redessinée qu'au changement de taille de la fenêtre. Discrète :
+    gris ardoise à demi-opacité. Décorative.
+  -->
+  <DotGrid
+    class="pointer-events-none fixed inset-0 -z-10"
+    base-color="#cbd5e1"
+    :dot-size="3"
+    :gap="22"
+    :opacity="0.5"
+    :intro="false"
+    :mouse-interaction="false"
+    :click-shock="false"
+  />
 </template>

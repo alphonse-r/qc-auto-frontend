@@ -4,13 +4,14 @@ import { RouterLink, useRoute } from 'vue-router'
 
 import { useApi } from '@/api'
 import type { Run, RunRule } from '@/api/types'
-import { landingLabel, landingRoute } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
+import AppIcon from '@/components/base/AppIcon.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import ComparisonBlock from '@/components/common/ComparisonBlock.vue'
 import DateTime from '@/components/common/DateTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
+import ForbiddenNotice from '@/components/common/ForbiddenNotice.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import RecipientBadge from '@/components/common/RecipientBadge.vue'
@@ -54,6 +55,8 @@ onMounted(reloadAll)
 watch(offset, () => void entries.reload())
 
 const data = computed(() => run.data.value)
+/** Le contrôle est chargé, sans erreur : son contexte et ses chiffres s'affichent. */
+const ready = computed(() => !run.loading.value && !run.error.value && run.data.value !== null)
 const isSingleVideo = computed(() => data.value?.entry_id != null)
 
 const descriptions = computed(
@@ -98,34 +101,76 @@ function scopeLine(current: Run): string {
 
 <template>
   <BreadcrumbNav
-    v-if="data && !run.loading.value"
+    v-if="ready && data"
     :items="[
       { label: 'Lots', to: { name: 'lots' } },
       { label: data.dataset, to: { name: 'lot', params: { dataset: data.dataset } } },
       { label: `Contrôle n° ${data.run_id}` },
     ]"
   />
-  <!-- Le titre est là dès l'arrivée : après une navigation, le focus va sur lui. -->
-  <h1 tabindex="-1">
-    Contrôle n° {{ runId
-    }}<template v-if="data && !run.loading.value"> · {{ data.dataset }}</template>
-  </h1>
+  <div class="page-header">
+    <div class="min-w-0">
+      <!-- Le titre est là dès l'arrivée : après une navigation, le focus va sur lui. -->
+      <h1 tabindex="-1" class="page-title">
+        Contrôle n° {{ runId
+        }}<template v-if="data && !run.loading.value"> · {{ data.dataset }}</template>
+      </h1>
+      <template v-if="ready && data">
+        <p class="subtitle flex flex-wrap items-center gap-2">
+          <span class="chip"
+            ><AppIcon :name="isSingleVideo ? 'film' : 'layers'" class="size-3.5 text-slate-500" />{{
+              isSingleVideo ? 'Une vidéo' : 'Lot entier'
+            }}</span
+          ><span class="visually-hidden">{{ ' · ' }}</span
+          ><span class="chip"
+            ><AppIcon name="calendar" class="size-3.5 text-slate-500" /><DateTime
+              :value="data.started_at" /></span
+          ><span class="visually-hidden">{{ ' · ' }}</span
+          ><span class="chip"
+            ><AppIcon name="terminal" class="size-3.5 text-slate-500" />{{
+              `origine ${originLabel(data.origin).text}`
+            }}</span
+          ><template v-if="data.campaign"
+            ><span class="visually-hidden">{{ ' · ' }}</span
+            ><span class="chip"
+              ><AppIcon name="folder" class="size-3.5 text-slate-500" />{{ data.campaign }}</span
+            ></template
+          >
+        </p>
+        <!-- « Lancé par » : l'admin seulement, entre le sous-titre et les chiffres (maquette lance-par.html). -->
+        <LaunchedBy
+          v-if="session.allows('run.launchedBy')"
+          :value="data.launched_by"
+          variant="sentence"
+        />
+      </template>
+    </div>
+    <RouterLink
+      v-if="ready && data && totalOf(data) > 0"
+      :to="{ name: 'run-violations', params: { runId: data.run_id } }"
+      class="action-link"
+    >
+      {{
+        totalOf(data) === 1
+          ? "Voir l'alerte"
+          : `Voir les ${plural(totalOf(data), 'alerte', 'alertes')}`
+      }}<AppIcon name="arrow-right" class="size-4" />
+    </RouterLink>
+  </div>
 
   <LoadingState v-if="run.loading.value" label="Chargement du contrôle…" />
 
   <template v-else-if="run.error.value">
-    <template v-if="run.error.value.kind === 'notFound'">
-      <p>Ce contrôle n'existe pas ou n'existe plus.</p>
-      <p><RouterLink :to="{ name: 'lots' }">Retour aux lots</RouterLink></p>
-    </template>
-    <template v-else-if="run.error.value.kind === 'forbidden'">
-      <p>Vous n'avez pas accès à ce contrôle.</p>
-      <p v-if="session.access">
-        <RouterLink :to="landingRoute(session.access)">{{
-          landingLabel(session.access)
-        }}</RouterLink>
-      </p>
-    </template>
+    <EmptyState v-if="run.error.value.kind === 'notFound'" icon="search">
+      Ce contrôle n'existe pas ou n'existe plus.
+      <template #action>
+        <RouterLink :to="{ name: 'lots' }" class="font-semibold">Retour aux lots</RouterLink>
+      </template>
+    </EmptyState>
+    <ForbiddenNotice
+      v-else-if="run.error.value.kind === 'forbidden'"
+      message="Vous n'avez pas accès à ce contrôle."
+    />
     <ErrorState
       v-else
       :message="run.error.value.message"
@@ -135,78 +180,98 @@ function scopeLine(current: Run): string {
   </template>
 
   <template v-else-if="data">
-    <p class="subtitle">
-      {{ isSingleVideo ? 'Une vidéo' : 'Lot entier' }} · <DateTime :value="data.started_at" /> ·
-      origine {{ originLabel(data.origin).text
-      }}<template v-if="data.campaign"> · {{ data.campaign }}</template>
-    </p>
-    <!-- « Lancé par » : l'admin seulement, entre le sous-titre et les chiffres (maquette lance-par.html). -->
-    <LaunchedBy
-      v-if="session.allows('run.launchedBy')"
-      :value="data.launched_by"
-      variant="sentence"
-    />
-
-    <section aria-labelledby="summary-title" class="summary">
+    <section aria-labelledby="summary-title" class="summary space-y-4">
       <h2 id="summary-title" class="visually-hidden">Résumé</h2>
-      <div class="figures">
-        <p class="figure">
-          <span class="value">{{ formatNumber(totalOf(data)) }}</span>
-          <span class="caption">{{ totalOf(data) < 2 ? 'alerte' : 'alertes' }}</span>
-        </p>
-        <p v-if="data.notes && data.notes.closed_without_fix > 0" class="figure warning">
-          <span class="value"
-            ><span aria-hidden="true">⚠ </span
-            >{{ formatNumber(data.notes.closed_without_fix) }}</span
+      <div class="grid gap-4 lg:grid-cols-3">
+        <div class="figures grid content-start gap-4 sm:grid-cols-2 lg:grid-cols-1">
+          <p class="figure card flex items-center gap-4 p-5">
+            <span class="icon-tile"><AppIcon name="alert" class="size-5" /></span
+            ><span class="flex flex-col"
+              ><span
+                class="value text-3xl font-semibold tracking-tight text-slate-900 tabular-nums"
+                >{{ formatNumber(totalOf(data)) }}</span
+              ><span class="caption text-sm text-slate-500">{{
+                totalOf(data) < 2 ? 'alerte' : 'alertes'
+              }}</span></span
+            >
+          </p>
+          <p
+            v-if="data.notes && data.notes.closed_without_fix > 0"
+            class="figure warning card flex items-center gap-4 p-5"
           >
-          <span class="caption">{{
-            data.notes.closed_without_fix < 2
-              ? 'note fermée sans correction'
-              : 'notes fermées sans correction'
-          }}</span>
-        </p>
+            <span class="icon-tile bg-red-50 text-red-600 ring-red-100"
+              ><AppIcon name="message" class="size-5" /></span
+            ><span class="flex flex-col"
+              ><span class="value text-3xl font-semibold tracking-tight text-red-700 tabular-nums"
+                ><span aria-hidden="true">⚠ </span
+                >{{ formatNumber(data.notes.closed_without_fix) }}</span
+              ><span class="caption text-sm text-slate-500">{{
+                data.notes.closed_without_fix < 2
+                  ? 'note fermée sans correction'
+                  : 'notes fermées sans correction'
+              }}</span></span
+            >
+          </p>
+        </div>
+
+        <div class="lg:col-span-2">
+          <ComparisonBlock v-if="data.comparison" :comparison="data.comparison" />
+          <div v-else class="card flex h-full items-center gap-3 p-5">
+            <AppIcon name="history" class="size-5 shrink-0 text-slate-400" />
+            <p v-if="data.comparison === null" class="help text-sm text-slate-600">
+              {{
+                isSingleVideo
+                  ? 'Premier contrôle de cette vidéo : pas de comparaison.'
+                  : 'Premier contrôle de ce lot : pas de comparaison.'
+              }}
+            </p>
+            <p v-else class="help text-sm text-slate-600">
+              Comparaison visible au lancement du contrôle uniquement.
+            </p>
+          </div>
+        </div>
       </div>
 
-      <ComparisonBlock v-if="data.comparison" :comparison="data.comparison" />
-      <p v-else-if="data.comparison === null" class="help">
-        {{
-          isSingleVideo
-            ? 'Premier contrôle de cette vidéo : pas de comparaison.'
-            : 'Premier contrôle de ce lot : pas de comparaison.'
-        }}
+      <p class="scope-line flex items-start gap-2 text-sm text-slate-500">
+        <AppIcon name="target" class="mt-0.5 size-4 shrink-0 text-slate-400" />{{ scopeLine(data) }}
       </p>
-      <p v-else class="help">Comparaison visible au lancement du contrôle uniquement.</p>
 
-      <p class="scope-line">{{ scopeLine(data) }}</p>
-
-      <div v-if="data.warnings && data.warnings.length > 0" class="warnings">
-        <h3>Avertissements du contrôle</h3>
-        <p v-for="(warning, index) in data.warnings" :key="index" class="api-text">{{ warning }}</p>
+      <div
+        v-if="data.warnings && data.warnings.length > 0"
+        class="warnings callout callout-warning items-start"
+      >
+        <AppIcon name="alert" class="callout-icon text-yellow-600" />
+        <div>
+          <h3 class="font-semibold">Avertissements du contrôle</h3>
+          <p v-for="(warning, index) in data.warnings" :key="index" class="api-text mt-1">
+            {{ warning }}
+          </p>
+        </div>
       </div>
 
-      <p v-if="totalOf(data) > 0">
-        <RouterLink :to="{ name: 'run-violations', params: { runId: data.run_id } }">
-          {{
-            totalOf(data) === 1
-              ? "Voir l'alerte"
-              : `Voir les ${plural(totalOf(data), 'alerte', 'alertes')}`
-          }}
-        </RouterLink>
-      </p>
-      <EmptyState v-else-if="nothingChecked(data)">
-        Ce contrôle n'a rien vérifié : toutes les règles ont été écartées.
-      </EmptyState>
-      <EmptyState v-else>
-        Aucune alerte sur ce contrôle. Toutes les règles exécutées n'ont rien trouvé.
-      </EmptyState>
+      <template v-if="totalOf(data) === 0">
+        <EmptyState v-if="nothingChecked(data)" icon="ban">
+          Ce contrôle n'a rien vérifié : toutes les règles ont été écartées.
+        </EmptyState>
+        <EmptyState v-else icon="check-circle">
+          Aucune alerte sur ce contrôle. Toutes les règles exécutées n'ont rien trouvé.
+        </EmptyState>
+      </template>
     </section>
 
-    <section aria-labelledby="rules-title">
-      <h2 id="rules-title">Règles</h2>
+    <section aria-labelledby="rules-title" class="card mt-8 overflow-hidden">
+      <div class="card-header">
+        <h2 id="rules-title" class="section-title">Règles</h2>
+        <span class="text-sm text-slate-500">{{
+          plural(data.rules.length, 'règle', 'règles')
+        }}</span>
+      </div>
+      <!-- Le journal s'affiche sans le catalogue : l'erreur ne part qu'en bulle. -->
       <ErrorState
         v-if="catalogue.error.value"
         :message="catalogue.error.value.message"
         :retryable="catalogue.error.value.retryable"
+        :placeholder="false"
         @retry="catalogue.reload"
       />
       <TableScroll label="Tableau des règles">
@@ -222,13 +287,15 @@ function scopeLine(current: Run): string {
           </thead>
           <tbody>
             <tr v-for="rule in orderedRules(data)" :key="rule.code">
-              <td>
-                <span v-if="descriptions.get(rule.code)" class="description api-text">{{
-                  descriptions.get(rule.code)
-                }}</span>
+              <td class="min-w-64">
+                <span
+                  v-if="descriptions.get(rule.code)"
+                  class="description api-text block font-medium text-slate-800"
+                  >{{ descriptions.get(rule.code) }}</span
+                >
                 <RouterLink
                   v-if="ruleRan(rule.status) && rule.violations > 0"
-                  class="mono"
+                  class="mono mt-0.5 inline-block"
                   :to="{
                     name: 'run-violations',
                     params: { runId: data.run_id },
@@ -236,10 +303,12 @@ function scopeLine(current: Run): string {
                   }"
                   >{{ rule.code }}</RouterLink
                 >
-                <span v-else class="mono">{{ rule.code }}</span>
+                <span v-else class="mono mt-0.5 inline-block text-slate-500">{{ rule.code }}</span>
               </td>
               <td><RuleStatusLabel :status="rule.status" :reason="rule.reason" /></td>
-              <td class="num">{{ ruleRan(rule.status) ? formatNumber(rule.violations) : '–' }}</td>
+              <td class="num font-semibold text-slate-900 tabular-nums">
+                {{ ruleRan(rule.status) ? formatNumber(rule.violations) : '–' }}
+              </td>
               <td><SeverityBadge :value="rule.severity" /></td>
               <td><RecipientBadge :value="rule.recipient" /></td>
             </tr>
@@ -248,41 +317,51 @@ function scopeLine(current: Run): string {
       </TableScroll>
     </section>
 
-    <section aria-labelledby="videos-title">
+    <section aria-labelledby="videos-title" class="card mt-8 overflow-hidden">
       <template v-if="isSingleVideo">
-        <h2 id="videos-title">Vidéo visée</h2>
-        <p>{{ data.media ?? data.entry_id }}</p>
+        <div class="card-header">
+          <h2 id="videos-title" class="section-title">Vidéo visée</h2>
+        </div>
+        <p class="card-body flex items-center gap-3">
+          <span class="icon-tile size-9"><AppIcon name="film" class="size-[18px]" /></span
+          ><span class="font-mono text-sm break-words">{{ data.media ?? data.entry_id }}</span>
+        </p>
       </template>
       <template v-else>
-        <h2 id="videos-title">
-          Vidéos<template v-if="entries.data.value">
-            ({{ formatNumber(entries.data.value.total) }})</template
+        <div class="card-header">
+          <h2 id="videos-title" class="section-title">
+            Vidéos<template v-if="entries.data.value">
+              ({{ formatNumber(entries.data.value.total) }})</template
+            >
+          </h2>
+          <!-- Cible du focus après un changement de page (focusPageCount) : elle reste affichée pendant le chargement. -->
+          <p
+            v-if="entries.data.value && entries.data.value.total > entries.data.value.limit"
+            class="page-count text-sm text-slate-500 tabular-nums"
+            aria-live="polite"
+            data-page-count
+            tabindex="-1"
           >
-        </h2>
-        <!-- Cible du focus après un changement de page (focusPageCount) : elle reste affichée pendant le chargement. -->
-        <p
-          v-if="entries.data.value && entries.data.value.total > entries.data.value.limit"
-          class="page-count"
-          aria-live="polite"
-          data-page-count
-          tabindex="-1"
-        >
-          Vidéos
-          {{
-            formatRange(
-              entries.data.value.offset,
-              entries.data.value.entries.length,
-              entries.data.value.total,
-            )
-          }}
-        </p>
-        <LoadingState v-if="entries.loading.value" label="Chargement des vidéos…" />
-        <ErrorState
-          v-else-if="entries.error.value"
-          :message="entries.error.value.message"
-          :retryable="entries.error.value.retryable"
-          @retry="entries.reload"
-        />
+            Vidéos
+            {{
+              formatRange(
+                entries.data.value.offset,
+                entries.data.value.entries.length,
+                entries.data.value.total,
+              )
+            }}
+          </p>
+        </div>
+        <div v-if="entries.loading.value" class="px-5">
+          <LoadingState label="Chargement des vidéos…" />
+        </div>
+        <div v-else-if="entries.error.value" class="px-5">
+          <ErrorState
+            :message="entries.error.value.message"
+            :retryable="entries.error.value.retryable"
+            @retry="entries.reload"
+          />
+        </div>
         <template v-else-if="entries.data.value">
           <TableScroll label="Tableau des vidéos">
             <table class="data-table">
@@ -297,6 +376,7 @@ function scopeLine(current: Run): string {
                   <td>
                     <RouterLink
                       v-if="entry.violations > 0"
+                      class="font-mono text-[13px] break-words"
                       :to="{
                         name: 'run-violations',
                         params: { runId: data.run_id },
@@ -304,94 +384,41 @@ function scopeLine(current: Run): string {
                       }"
                       >{{ entry.media ?? entry.entry_id }}</RouterLink
                     >
-                    <span v-else>{{ entry.media ?? entry.entry_id }}</span>
+                    <span v-else class="font-mono text-[13px] break-words text-slate-600">{{
+                      entry.media ?? entry.entry_id
+                    }}</span>
                   </td>
-                  <td class="num">{{ formatNumber(entry.violations) }}</td>
+                  <td class="num">
+                    <span
+                      class="inline-flex min-w-8 justify-center rounded-full px-2 py-0.5 text-sm font-semibold tabular-nums"
+                      :class="
+                        entry.violations > 0
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 ring-inset'
+                      "
+                      >{{ formatNumber(entry.violations) }}</span
+                    >
+                  </td>
                 </tr>
               </tbody>
             </table>
           </TableScroll>
-          <PaginationBar
-            :offset="entries.data.value.offset"
-            :limit="entries.data.value.limit"
-            :count="entries.data.value.entries.length"
-            :total="entries.data.value.total"
-            @change="goTo"
-          />
-          <p class="help">
-            Les alertes qui portent sur tout le lot ne sont comptées sur aucune vidéo : la somme des
-            vidéos peut être inférieure au total.
-          </p>
+          <div class="card-footer">
+            <PaginationBar
+              :offset="entries.data.value.offset"
+              :limit="entries.data.value.limit"
+              :count="entries.data.value.entries.length"
+              :total="entries.data.value.total"
+              @change="goTo"
+            />
+            <p class="help flex items-start gap-2 pb-1 text-[13px] text-slate-500">
+              <AppIcon name="info" class="mt-0.5 size-4 shrink-0 text-slate-400" />Les alertes qui
+              portent sur tout le lot ne sont comptées sur aucune vidéo : la somme des vidéos peut
+              être inférieure au total.
+            </p>
+          </div>
         </template>
       </template>
     </section>
   </template>
 </template>
-
-<style scoped>
-.figures {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin: 12px 0;
-}
-
-.figure {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--color-border-light);
-  border-radius: 6px;
-  padding: 10px 14px;
-  min-width: 150px;
-  margin: 0;
-}
-
-.value {
-  font-size: 26px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.caption {
-  font-size: var(--font-size-min);
-  color: var(--color-text-muted);
-}
-
-.warning .value {
-  color: var(--color-error-text);
-}
-
-.warnings {
-  border: 1px solid var(--color-border);
-  border-left: 4px solid var(--color-error-text);
-  background: var(--color-warning-background);
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  margin: 12px 0;
-}
-
-.warnings h3 {
-  font-size: var(--font-size-base);
-  margin: 0 0 4px;
-}
-
-.warnings p {
-  margin: 4px 0;
-}
-
-.description {
-  display: block;
-  font-size: var(--font-size-min);
-  color: var(--color-text-muted);
-}
-
-.help,
-.scope-line {
-  font-size: var(--font-size-small);
-  color: var(--color-text-muted);
-}
-.page-count {
-  font-size: var(--font-size-small);
-  margin: 6px 0;
-}
-</style>

@@ -1,0 +1,378 @@
+/*
+ * La feuille de toute l'application : Tailwind CSS v4, compilé au build en un fichier .css
+ * servi par l'application. Aucun style en ligne, aucun bloc <style> injecté, aucune image
+ * en data: (la CSP stricte, securite/en-tetes.json, les bloquerait). Les icônes et les
+ * graphiques sont du SVG dans les gabarits.
+ *
+ * - @theme : les jetons (couleurs, polices, ombres) ;
+ * - @layer base : les éléments natifs (focus toujours visible, regles.md section 9) ;
+ * - @layer components : les quelques classes partagées par les écrans (carte, encadré,
+ *   tableau, contrôle segmenté…). Le reste est écrit en classes utilitaires dans les
+ *   gabarits.
+ *
+ * Une couleur porteuse de sens va toujours avec un texte et un symbole (regles.md,
+ * section 3). Contrastes visés : AA (4,5:1 pour le texte, 3:1 pour le focus).
+ */
+@import 'tailwindcss';
+
+/*
+ * Montserrat Black (900), pour le seul nom du produit sur la page de connexion : la police
+ * du système n'a pas de graisse plus épaisse que le gras. Servie par l'application (la CSP
+ * n'autorise que font-src 'self'), alphabet latin seulement : 18 Ko, téléchargés seulement
+ * sur la page qui l'affiche. Paquet @fontsource/montserrat, licence OFL.
+ */
+@font-face {
+  font-family: 'Montserrat';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 900;
+  src: url('@fontsource/montserrat/files/montserrat-latin-900-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme {
+  --font-sans:
+    'Inter var', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  /* Le nom du produit, en très gras (voir @font-face plus haut). */
+  --font-marque: Montserrat, var(--font-sans);
+  --font-mono: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace;
+
+  /*
+   * La couleur de la marque : le bleu IngeData (#0064ff, celui du logo), et ses nuances.
+   * brand-600 : 4,9:1 sur blanc ; brand-700 (liens) : 6,7:1. Ni violet, ni orange, ni
+   * dégradé dans l'interface (choix du propriétaire).
+   */
+  --color-brand-50: #eef5ff;
+  --color-brand-100: #d9e8ff;
+  --color-brand-200: #bad5ff;
+  --color-brand-300: #8bb9ff;
+  --color-brand-400: #5596ff;
+  --color-brand-500: #2b7bff;
+  --color-brand-600: #0064ff;
+  --color-brand-700: #0052d4;
+  --color-brand-800: #0844a6;
+  --color-brand-900: #0d3a82;
+
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.06);
+  --shadow-float: 0 10px 30px -12px rgb(15 23 42 / 0.25), 0 4px 10px -6px rgb(15 23 42 / 0.1);
+
+  --animate-progress: progress 1.4s ease-in-out infinite;
+  --animate-fade-in: fade-in 0.25s ease-out both;
+  /* La barre de temps d'une notification : même durée que DUREE_DES_NOTIFICATIONS_MS. */
+  --animate-toast: toast-timer 8s linear forwards;
+
+  @keyframes progress {
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(250%);
+    }
+  }
+
+  @keyframes toast-timer {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply min-h-screen bg-slate-50 font-sans text-[15px] leading-relaxed text-slate-800 antialiased;
+  }
+
+  /* Le focus n'est jamais supprimé (regles.md, section 9) : 2 px, décalé de 2 px. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+
+  /*
+   * Un élément qui ne reçoit le focus que par le code (tabindex="-1" : le titre après une
+   * navigation, la zone principale, la ligne de compte d'un tableau, le titre d'un résultat)
+   * n'est pas une commande : le focus y sert au lecteur d'écran et de point de départ à la
+   * tabulation, pas à l'œil. Aucun contour, même quand le navigateur le juge « visible » :
+   * Chrome le fait après une touche du clavier, F5 ou Ctrl+R compris, d'où des titres
+   * encadrés de bleu après un rechargement. Les commandes gardent leur contour.
+   */
+  [tabindex='-1']:focus {
+    outline: none;
+  }
+
+  a {
+    @apply text-brand-700 underline-offset-2 hover:text-brand-800;
+  }
+
+  button:not(:disabled),
+  summary,
+  label:has(> input:not(:disabled)) {
+    cursor: pointer;
+  }
+
+  code,
+  kbd,
+  samp {
+    @apply font-mono text-[0.85em];
+  }
+
+  ::selection {
+    @apply bg-brand-100 text-brand-900;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@layer components {
+  /* --- Accessibilité ------------------------------------------------------------------ */
+
+  /* Masqué à l'écran, lu par les lecteurs d'écran. */
+  .visually-hidden {
+    @apply sr-only;
+  }
+
+  /* « Aller au contenu » : premier élément de chaque page, visible quand il a le focus. */
+  .skip-link {
+    @apply fixed top-3 left-3 z-50 -translate-y-24 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-brand-700 shadow-float ring-1 ring-slate-200 transition focus:translate-y-0;
+  }
+
+  /* --- Texte --------------------------------------------------------------------------- */
+
+  /* Texte reçu de l'API : les retours à la ligne sont conservés, jamais interprétés. */
+  .api-text {
+    white-space: pre-line;
+  }
+
+  /* Chiffres alignés dans les tableaux (regles.md, section 5). */
+  .num {
+    @apply text-right tabular-nums;
+  }
+
+  .mono {
+    @apply font-mono text-[0.85em];
+  }
+
+  /* --- En-tête de page ----------------------------------------------------------------- */
+
+  .page-header {
+    @apply mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between;
+  }
+
+  .page-title {
+    @apply text-2xl font-semibold tracking-tight text-balance break-words text-slate-900 sm:text-[1.7rem];
+  }
+
+  .subtitle {
+    @apply mt-1.5 text-[15px] text-slate-600;
+  }
+
+  .section-title {
+    @apply text-base font-semibold tracking-tight text-slate-900;
+  }
+
+  .eyebrow {
+    @apply text-xs font-semibold tracking-wider text-slate-500 uppercase;
+  }
+
+  /* --- Surfaces ------------------------------------------------------------------------ */
+
+  .card {
+    @apply rounded-2xl bg-white shadow-card ring-1 ring-slate-200/80;
+  }
+
+  .card-header {
+    @apply flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4;
+  }
+
+  .card-body {
+    @apply px-5 py-5;
+  }
+
+  .card-footer {
+    @apply border-t border-slate-100 px-5 py-3;
+  }
+
+  /* Une petite icône dans un carré teinté : en-tête de carte, indicateur. */
+  .icon-tile {
+    @apply grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100;
+  }
+
+  /* --- Encadrés (information, avertissement, erreur, réussite) -------------------------- */
+
+  .callout {
+    @apply flex gap-3 rounded-xl border px-4 py-3 text-sm leading-relaxed;
+  }
+
+  .callout-info {
+    @apply border-sky-200 bg-sky-50 text-sky-900;
+  }
+
+  .callout-warning {
+    @apply border-yellow-300 bg-yellow-50 text-slate-800;
+  }
+
+  .callout-danger {
+    @apply border-red-200 bg-red-50 text-red-900;
+  }
+
+  .callout-success {
+    @apply border-emerald-200 bg-emerald-50 text-emerald-900;
+  }
+
+  .callout-icon {
+    @apply mt-0.5 size-5 shrink-0;
+  }
+
+  /* --- Liens et boutons (les variantes de bouton sont des @utility, plus bas) --------- */
+
+  /* Un lien qui a l'apparence d'un bouton principal (« Lancer un contrôle »). */
+  .action-link {
+    @apply btn btn-primary;
+  }
+
+  /* Un bouton qui a l'apparence d'un lien (« Tout effacer », « Copier »). */
+  .link-button {
+    @apply inline-flex items-center gap-1 rounded font-medium text-brand-700 underline-offset-2 hover:text-brand-800 hover:underline;
+  }
+
+  /* --- Puces et badges ----------------------------------------------------------------- */
+
+  .chip {
+    @apply inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-[13px] font-medium text-slate-700 ring-1 ring-slate-200 ring-inset;
+  }
+
+  .code-chip {
+    @apply inline-block max-w-full rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[12.5px] break-words text-slate-700 ring-1 ring-slate-200 ring-inset;
+  }
+
+  /* --- Formulaires --------------------------------------------------------------------- */
+
+  .field-label {
+    @apply mb-1.5 block text-sm font-medium text-slate-700;
+  }
+
+  .input,
+  .select {
+    @apply block w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-[15px] text-slate-900 shadow-sm ring-1 ring-slate-300 transition ring-inset placeholder:text-slate-400 hover:ring-slate-400 focus:ring-2 focus:ring-brand-600 focus:outline-none aria-invalid:ring-2 aria-invalid:ring-red-500;
+  }
+
+  .select {
+    @apply appearance-none pr-10;
+  }
+
+  .field-help {
+    @apply mt-1.5 text-[13px] text-slate-500;
+  }
+
+  .field-error {
+    @apply mt-1.5 flex items-start gap-1.5 text-[13px] font-medium text-red-700;
+  }
+
+  /*
+   * Contrôle segmenté, sur de vrais boutons radio : le navigateur en garde le clavier (les
+   * flèches parcourent les options) et l'annonce. Le bouton est masqué à l'écran ; son
+   * libellé porte l'état et le focus.
+   */
+  .segmented {
+    @apply inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-slate-100 p-1 ring-1 ring-slate-200 ring-inset;
+  }
+
+  .segment {
+    @apply relative inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium text-slate-600 transition hover:text-slate-900 has-checked:bg-white has-checked:text-slate-900 has-checked:shadow-sm has-checked:ring-1 has-checked:ring-slate-200 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600;
+  }
+
+  /*
+   * Carte à choisir, sur un vrai bouton radio masqué à l'écran : le libellé entier se
+   * clique, les flèches parcourent les cartes, le focus se voit sur la carte. Le gabarit
+   * ajoute la classe `group` (un marqueur, que @apply ne reprend pas) pour `.radio-dot`.
+   */
+  .radio-card {
+    @apply relative flex items-start gap-3 rounded-xl bg-white p-4 text-left ring-1 ring-slate-200 transition ring-inset hover:ring-slate-300 has-checked:bg-brand-50/50 has-checked:ring-2 has-checked:ring-brand-600 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600 has-disabled:cursor-not-allowed has-disabled:opacity-60;
+  }
+
+  /* Le rond du bouton radio, dessiné : plein quand la carte est choisie. */
+  .radio-dot {
+    @apply mt-0.5 size-4 shrink-0 rounded-full border border-slate-300 bg-white transition-all group-has-checked:border-[5px] group-has-checked:border-brand-600;
+  }
+
+  /* --- Tableaux ------------------------------------------------------------------------ */
+
+  .data-table {
+    @apply w-full border-separate border-spacing-0 text-left text-sm;
+  }
+
+  .data-table thead th {
+    @apply border-b border-slate-200 bg-slate-50/80 px-4 py-3 text-xs font-semibold tracking-wide whitespace-nowrap text-slate-500 uppercase first:pl-5 last:pr-5;
+  }
+
+  .data-table tbody td {
+    @apply border-b border-slate-100 px-4 py-3.5 align-top text-slate-700 first:pl-5 last:pr-5;
+  }
+
+  .data-table tbody tr {
+    @apply transition-colors hover:bg-slate-50/70;
+  }
+
+  .data-table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+
+  .data-table th.num,
+  .data-table td.num {
+    @apply text-right;
+  }
+
+  /* --- Squelette de chargement ---------------------------------------------------------- */
+
+  .skeleton {
+    @apply rounded-md bg-slate-200/70 motion-safe:animate-pulse;
+  }
+}
+
+/*
+ * Les boutons : des utilitaires (@utility), pour être repris par @apply (`.action-link`) et
+ * combinés aux variantes (hover:, sm:…). BaseButton et les liens d'action s'en servent.
+ */
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap no-underline transition-colors duration-150 select-none disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-progress aria-disabled:opacity-80;
+}
+
+@utility btn-sm {
+  @apply rounded-lg px-3 py-1.5 text-[13px];
+}
+
+@utility btn-primary {
+  @apply bg-brand-600 text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 hover:text-white active:bg-brand-800;
+}
+
+@utility btn-secondary {
+  @apply bg-white text-slate-800 shadow-sm ring-1 ring-slate-300 ring-inset hover:bg-slate-50 hover:text-slate-900;
+}
+
+@utility btn-ghost {
+  @apply text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+}
