@@ -1,2 +1,5 @@
 # Écrit par npm : on ne le reformate pas.
 package-lock.json
+
+# Texte de licence d’un tiers (React Bits) : gardé tel quel, jamais reformaté.
+src/components/layout/dotGridEngine.LICENSE.md

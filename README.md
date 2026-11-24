@@ -21,10 +21,33 @@ d'accès sont prévus : opérateur, project manager et admin.
 
 ## État
 
-Le socle est posé : Vue 3, TypeScript, Vite, Vue Router, Pinia, Vitest. Les écrans
-arrivent tâche par tâche, d'après les maquettes de l'équipe. Il n'y a pas de bibliothèque
-de composants : les composants sont écrits ici, sur les éléments natifs du navigateur,
-avec du CSS simple.
+Le socle est posé : Vue 3, TypeScript, Vite, Vue Router, Pinia, Vitest, Tailwind CSS. Les
+écrans arrivent tâche par tâche, d'après les maquettes de l'équipe. Il n'y a pas de
+bibliothèque de composants : les composants sont écrits ici, sur les éléments natifs du
+navigateur, stylés avec Tailwind CSS v4.
+
+- Charte : la couleur de marque est le bleu IngeData (`#0064ff`, celui du logo), avec du gris
+  ardoise ; vert, jaune et rouge seulement pour un état (réussite, avertissement, erreur).
+  Ni orange, ni violet, ni dégradé. Le logo de l'en-tête est `public/logo-ingedata.png`, tiré
+  de « IngeData Logo Horizontal Blue » (recadré, fond transparent). Le panneau de l'écran de
+  connexion montre `public/connexion-ingedata.webp`, tiré de « IngeData vitual meeting
+  background generic 1 » (carré recadré sous le logo, 1100 px, 21 Ko au lieu de 7,4 Mo).
+- Police : celle du système pour toute l'interface. Seul le nom du produit, sur l'écran de
+  connexion, est en Montserrat Black (paquet `@fontsource/montserrat`, licence OFL), servie
+  par l'application : la police du système n'a pas de graisse plus épaisse que le gras.
+- Fond de l'application : une grille de points fixe en WebGL 2
+  (`src/components/layout/DotGrid.vue`), portage en Vue du composant DotGrid de React Bits
+  (licence MIT + Commons Clause, texte dans `dotGridEngine.LICENSE.md`). Figée (ni
+  apparition, ni réaction au pointeur, ni onde au clic), gris ardoise à demi-opacité ;
+  absente sans WebGL 2 (dont jsdom, pour les tests).
+- Tailwind est compilé au build en une feuille `.css` servie par l'application : aucun style
+  en ligne, aucun bloc `<style>` injecté, la CSP stricte reste inchangée. Les jetons (couleurs,
+  polices, ombres) et les quelques classes partagées (carte, encadré, tableau, contrôle
+  segmenté…) sont dans `src/styles/app.css` ; le reste s'écrit en classes dans les gabarits.
+- Les icônes sont du SVG dessiné ici (`src/components/base/icons.ts`), toujours décoratives.
+  Les graphiques donnent leurs longueurs en attributs SVG, jamais en `style`.
+- Une classe utilisée comme repère par les tests (`.subtitle`, `.notice`…) ne doit pas porter
+  le nom d'un utilitaire Tailwind (`fixed`, `hidden`, `block`…) : il s'appliquerait.
 
 Tant que l'authentification du backend n'est pas livrée, l'interface se développe sur des
 données fictives conformes au contrat d'API, et l'API n'écoute que sur `127.0.0.1`.
@@ -94,16 +117,45 @@ Seul l'admin se connecte aujourd'hui pour de vrai.
 `POST /runs/dataset` et `POST /runs/entry` lisent IDAH : on ne les appelle pas contre
 l'API locale, ni par l'écran ni par le test.
 
+#### Sur un poste sans le dossier de l'équipe
+
+Sans `../infra` ni `../worktrees`, l'API se lance depuis le dépôt voisin
+`../QC-auto-backend` (branche `feat/branchement-frontend` tant qu'elle n'est pas
+fusionnée), sur `127.0.0.1:8010`. Une fois par poste, côté backend :
+
+1. `.env` d'après `.env.example`, avec `QC_CORS_ORIGINS=http://localhost:5173`,
+   `QC_DATA_DIR` (le dossier du lot fictif) et `QC_JETON_SECRET` (voir son README,
+   « Se connecter depuis l'interface web ») ;
+2. les migrations appliquées à la base, `010_frontend` comprise ;
+3. le compte `admin.demo@exemple.test`, créé par `tools/compte_admin.py`, son mot de
+   passe dans un fichier hors des dépôts (par exemple `../secrets/admin_demo_password`) ;
+4. une campagne dont le motif correspond au lot fictif, sans quoi un contrôle est refusé.
+
+Puis :
+
+```bash
+cd ../QC-auto-backend && uv run --env-file .env uvicorn qc_auto.api:app --host 127.0.0.1 --port 8010 --reload
+npm run dev:api          # ici, ouvrir http://localhost:5173 (pas 127.0.0.1 : le CORS le refuse)
+QC_API_MOT_DE_PASSE_FICHIER=../secrets/admin_demo_password \
+QC_API_LOT_FICTIF=../lots-fictifs/LOT_SYNTHETIQUE.upd npm run test:api
+```
+
+Écart connu : les routes que le backend avait avant l'interface (`GET /rules`, le journal
+d'un contrôle, ses vidéos, ses alertes, l'historique d'un lot) restent ouvertes sans jeton,
+parce qu'IDAH les appelle sans compte de QC-auto ; le test « 401 sans jeton » échoue donc.
+`GET /runs`, les campagnes et `GET /auth/me` exigent un compte.
+
 ### Organisation
 
 ```
 src/
   api/          types des réponses de l'API (d'après docs/api/contrat.md)
   auth/         types d'accès, permissions, session, garde de navigation
-  components/   base/ (bouton…), common/ (états d'écran), layout/ (en-tête)
+  components/   base/ (bouton, champ, icônes), common/ (états d'écran, badges, indicateurs),
+                layout/ (en-tête)
   mocks/        données fictives, chargées seulement avec VITE_API_MOCK=true
   router/       les écrans, leur adresse et à qui ils sont ouverts
-  styles/       jetons de couleur et styles de base
+  styles/       app.css : thème Tailwind (jetons) et classes partagées
   views/        un écran par fichier
 tests/          aides de test (mountAs) et réglages de Vitest
 ```

@@ -33,4 +33,10 @@ describe('les badges (regles.md, sections 3 et 4)', () => {
     const executed = mount(RuleStatusLabel, { props: { status: 'EXECUTED', reason: 'ignoré' } })
     expect(executed.text()).toBe('✓ Exécutée')
   })
+
+  it('affichent un état de règle inconnu tel quel, sans symbole ni motif', () => {
+    const unknown = mount(RuleStatusLabel, { props: { status: 'PAUSED', reason: 'en attente' } })
+    expect(unknown.text()).toBe('PAUSEDen attente')
+    expect(unknown.find('.status').classes()).toContain('status--unknown')
+  })
 })

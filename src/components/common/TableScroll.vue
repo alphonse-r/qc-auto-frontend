@@ -41,7 +41,7 @@ onBeforeUnmount(() => observer?.disconnect())
 <template>
   <div
     ref="region"
-    class="table-scroll"
+    class="table-scroll max-w-full overflow-x-auto focus-visible:rounded-xl"
     role="region"
     :aria-label="label"
     :tabindex="scrollable ? 0 : undefined"
@@ -49,10 +49,3 @@ onBeforeUnmount(() => observer?.disconnect())
     <slot />
   </div>
 </template>
-
-<style scoped>
-.table-scroll {
-  overflow-x: auto;
-  max-width: 100%;
-}
-</style>

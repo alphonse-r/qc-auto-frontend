@@ -25,6 +25,16 @@ const label = computed(() => {
   return { ...base, text: `Note ${base.text.charAt(0).toLowerCase()}${base.text.slice(1)}` }
 })
 
+const TONES: Record<string, string> = {
+  open: 'bg-brand-50 text-brand-800 ring-brand-200',
+  resolved: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
+  deleted: 'bg-slate-100 text-slate-600 ring-slate-300',
+  closed: 'bg-red-50 text-red-800 ring-red-200',
+}
+const tone = computed(
+  () => TONES[label.value.tone] ?? 'bg-transparent text-slate-500 ring-transparent font-normal',
+)
+
 const CHECKED_FORMAT = new Intl.DateTimeFormat('fr-FR', {
   day: 'numeric',
   month: 'short',
@@ -43,58 +53,13 @@ const checkedAt = computed(() => {
 </script>
 
 <template>
-  <span class="note" :class="`note--${label.tone}`">
-    <span aria-hidden="true">{{ `${label.symbol} ` }}</span>{{ label.text }}
+  <span
+    class="note inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ring-1 ring-inset"
+    :class="[`note--${label.tone}`, tone]"
+  >
+    <span aria-hidden="true" class="me-1">{{ `${label.symbol} ` }}</span>{{ label.text }}
   </span>
-  <span v-if="checkedAt" class="checked">
+  <span v-if="checkedAt" class="checked mt-1 block text-xs text-slate-500">
     vue le <time :datetime="checkedAt.iso" :title="checkedAt.iso">{{ checkedAt.text }}</time>
   </span>
 </template>
-
-<style scoped>
-.note {
-  display: inline-block;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  padding: 0 6px;
-  font-size: var(--font-size-min);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.note--open {
-  color: #1f4e8c;
-  background: #e8f0fb;
-  border-color: #a9c4ea;
-}
-
-.note--resolved {
-  color: var(--color-success-text);
-  background: var(--color-success-background);
-  border-color: #9fd0ae;
-}
-
-.note--deleted {
-  color: var(--color-text-muted);
-  background: #eef0f3;
-  border-color: var(--color-border);
-}
-
-.note--closed {
-  color: var(--color-error-text);
-  background: var(--color-error-background);
-  border-color: #ef9f80;
-}
-
-.note--none,
-.note--unknown {
-  color: var(--color-text-muted);
-  font-weight: 400;
-}
-
-.checked {
-  display: block;
-  font-size: var(--font-size-min);
-  color: var(--color-text-muted);
-}
-</style>

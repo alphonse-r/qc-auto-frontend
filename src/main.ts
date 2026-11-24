@@ -13,8 +13,7 @@ import { readConfig } from '@/config'
 import { createAppRouter } from '@/router'
 import ConfigErrorView from '@/views/states/ConfigErrorView.vue'
 
-import '@/styles/tokens.css'
-import '@/styles/base.css'
+import '@/styles/app.css'
 
 async function start(): Promise<void> {
   const result = readConfig(import.meta.env, __QC_API_MOCK__)

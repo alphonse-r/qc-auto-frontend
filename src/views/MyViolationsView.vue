@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useApi } from '@/api'
 import type { MyViolation, NoteReply, Rule } from '@/api/types'
 import { useSessionStore } from '@/auth/session'
+import AppIcon from '@/components/base/AppIcon.vue'
 import DateTime from '@/components/common/DateTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -170,22 +171,42 @@ const emptyText = computed(
     'apparaissent ici.',
 )
 
-const STATE_CHOICES: { value: State; label: string }[] = [
-  { value: 'todo', label: 'À corriger (note ouverte ou pas de note)' },
-  { value: 'all', label: 'Tout, y compris les notes résolues ou supprimées' },
+/** Le libellé lu : « À corriger (note ouverte ou pas de note) » ; la précision, dessous. */
+const STATE_CHOICES: { value: State; title: string; hint: string }[] = [
+  { value: 'todo', title: 'À corriger', hint: 'note ouverte ou pas de note' },
+  { value: 'all', title: 'Tout', hint: 'y compris les notes résolues ou supprimées' },
 ]
 </script>
 
 <template>
-  <h1 ref="heading" tabindex="-1">Mes alertes</h1>
-  <p v-if="summary && !refused" class="subtitle" aria-live="polite">{{ summary }}</p>
+  <div class="page-header">
+    <div>
+      <h1 ref="heading" tabindex="-1" class="page-title">Mes alertes</h1>
+      <p v-if="summary && !refused" class="subtitle" aria-live="polite">{{ summary }}</p>
+    </div>
+  </div>
 
-  <fieldset v-if="!refused" ref="stateChoices" class="state">
-    <legend>Afficher</legend>
-    <label v-for="choice in STATE_CHOICES" :key="choice.value">
-      <input v-model="state" type="radio" name="afficher" :value="choice.value" />
-      {{ choice.label }}
-    </label>
+  <fieldset v-if="!refused" ref="stateChoices" class="state mb-6">
+    <legend class="visually-hidden">Afficher</legend>
+    <div class="grid max-w-3xl gap-3 sm:grid-cols-2">
+      <label v-for="choice in STATE_CHOICES" :key="choice.value" class="radio-card group">
+        <input
+          v-model="state"
+          class="visually-hidden"
+          type="radio"
+          name="afficher"
+          :value="choice.value"
+        />
+        <span class="radio-dot" aria-hidden="true"></span>
+        <span class="min-w-0">
+          <span class="block font-semibold text-slate-900">{{ choice.title }}</span><span
+            class="visually-hidden"
+            >{{ ' (' }}</span
+          ><span class="block text-sm text-slate-500">{{ choice.hint }}</span
+          ><span class="visually-hidden">)</span>
+        </span>
+      </label>
+    </div>
   </fieldset>
 
   <LoadingState v-if="mine.loading.value" label="Chargement de vos alertes…" />
@@ -201,7 +222,7 @@ const STATE_CHOICES: { value: State; label: string }[] = [
   />
 
   <template v-else-if="mine.data.value">
-    <EmptyState v-if="mine.data.value.total === 0">
+    <EmptyState v-if="mine.data.value.total === 0" icon="check-circle">
       <span v-if="state === 'todo'" aria-hidden="true">✓ </span>{{ emptyText }}
     </EmptyState>
 
@@ -209,49 +230,93 @@ const STATE_CHOICES: { value: State; label: string }[] = [
       <section
         v-for="group in groupsOf(mine.data.value.violations)"
         :key="group.key"
-        class="video"
+        class="video card mb-6 overflow-hidden"
         :aria-label="group.media"
       >
-        <header>
-          <h2>{{ group.media }}</h2>
-          <p>
-            {{ group.dataset }} · contrôlée le <DateTime :value="group.startedAt" /> ·
-            {{ plural(group.violations.length, 'alerte', 'alertes') }}
-          </p>
+        <header class="flex items-start gap-3.5 border-b border-slate-100 bg-slate-50/60 px-5 py-4">
+          <span class="icon-tile"><AppIcon name="film" class="size-5" /></span>
+          <div class="min-w-0">
+            <h2 class="section-title break-words">{{ group.media }}</h2>
+            <p class="mt-0.5 text-sm text-slate-500">
+              {{ group.dataset }} · contrôlée le <DateTime :value="group.startedAt" /> ·
+              {{ plural(group.violations.length, 'alerte', 'alertes') }}
+            </p>
+          </div>
         </header>
-        <article v-for="(violation, index) in group.violations" :key="index" class="alert">
-          <h3 class="title">{{ titleOf(violation) }}</h3>
-          <p class="object">{{ objectOf(violation) }}</p>
-          <p class="message api-text">{{ violation.message }}</p>
-          <p v-if="violation.note_action" class="todo api-text">
-            À faire : {{ violation.note_action }}
+        <article
+          v-for="(violation, index) in group.violations"
+          :key="index"
+          class="alert border-b border-slate-100 px-5 py-5 last:border-b-0"
+        >
+          <h3 class="title text-base font-semibold text-slate-900">{{ titleOf(violation) }}</h3>
+          <p class="object mt-1 flex items-center gap-1.5 text-sm font-medium text-slate-700">
+            <AppIcon name="target" class="size-4 shrink-0 text-slate-400" />{{
+              objectOf(violation)
+            }}
           </p>
-          <p class="meta">
+          <p class="message api-text mt-2 text-slate-700">{{ violation.message }}</p>
+          <p v-if="violation.note_action" class="todo api-text callout callout-info mt-3">
+            <AppIcon name="arrow-right" class="callout-icon text-sky-600" /><span
+              ><strong class="font-semibold">À faire :</strong> {{ violation.note_action }}</span
+            >
+          </p>
+          <p class="meta mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
             <SeverityBadge :value="rulesByCode.get(violation.rule)?.severity ?? null" />
             <NoteStatus :note="violation.note" standalone />
-            · <code>{{ violation.rule }}</code>
+            <code class="code-chip">{{ violation.rule }}</code>
           </p>
           <!-- Échap complète le clavier de <details> (regles.md §9) : le gestionnaire doit être sur <details> pour agir aussi quand le focus est dans le contenu déplié. -->
           <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
           <details
             v-if="violation.note && violation.note.replies.length > 0"
+            class="group mt-3"
             @keydown.esc="closeDetails"
           >
-            <summary>
-              {{ plural(violation.note.replies.length, 'réponse', 'réponses') }} sous la note
-            </summary>
-            <div
-              v-for="(reply, replyIndex) in violation.note.replies"
-              :key="replyIndex"
-              class="reply"
+            <summary
+              class="inline-flex items-center gap-1.5 rounded-md text-sm font-semibold text-brand-700 select-none hover:text-brand-800"
             >
-              <p class="reply-meta">
-                {{ authorOf(reply)
-                }}<template v-if="reply.written_at">
-                  · <DateTime :value="reply.written_at"
-                /></template>
-              </p>
-              <p class="api-text">{{ reply.text }}</p>
+              <AppIcon name="message" class="size-4" />{{
+                plural(violation.note.replies.length, 'réponse', 'réponses')
+              }}
+              sous la note<AppIcon
+                name="chevron-down"
+                class="size-3.5 transition-transform group-open:rotate-180"
+              />
+            </summary>
+            <div class="mt-3 space-y-2.5 motion-safe:animate-fade-in">
+              <div
+                v-for="(reply, replyIndex) in violation.note.replies"
+                :key="replyIndex"
+                class="reply flex gap-2.5"
+                :class="{ 'flex-row-reverse': authorOf(reply) === 'Vous' }"
+              >
+                <span
+                  class="grid size-7 shrink-0 place-items-center rounded-full ring-1"
+                  :class="
+                    authorOf(reply) === 'Vous'
+                      ? 'bg-brand-600 text-white ring-brand-600'
+                      : 'bg-white text-slate-400 ring-slate-200'
+                  "
+                  aria-hidden="true"
+                  ><AppIcon name="user" class="size-3.5"
+                /></span>
+                <div
+                  class="min-w-0 max-w-prose rounded-2xl px-3.5 py-2 text-sm ring-1"
+                  :class="
+                    authorOf(reply) === 'Vous'
+                      ? 'rounded-tr-sm bg-brand-50 ring-brand-100'
+                      : 'rounded-tl-sm bg-slate-50 ring-slate-200'
+                  "
+                >
+                  <p class="reply-meta text-xs text-slate-500">
+                    {{ authorOf(reply)
+                    }}<template v-if="reply.written_at">
+                      · <DateTime :value="reply.written_at"
+                    /></template>
+                  </p>
+                  <p class="api-text mt-0.5 text-slate-800">{{ reply.text }}</p>
+                </div>
+              </div>
             </div>
           </details>
         </article>
@@ -267,103 +332,3 @@ const STATE_CHOICES: { value: State; label: string }[] = [
     </template>
   </template>
 </template>
-
-<style scoped>
-.state {
-  border: 0;
-  padding: 0;
-  margin: 0 0 12px;
-}
-
-.state legend {
-  font-weight: 600;
-  font-size: var(--font-size-small);
-  margin-bottom: 4px;
-}
-
-.state label {
-  display: block;
-  margin: 4px 0;
-}
-
-.video {
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  margin: 14px 0;
-}
-
-.video > header {
-  padding: 10px 14px;
-  background: var(--color-background);
-  border-bottom: 1px solid var(--color-border-light);
-}
-
-.video > header h2 {
-  font-size: var(--font-size-base);
-  margin: 0;
-}
-
-.video > header p {
-  margin: 2px 0 0;
-  font-size: var(--font-size-small);
-  color: var(--color-text-muted);
-}
-
-.alert {
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--color-border-light);
-}
-
-.alert:last-child {
-  border-bottom: 0;
-}
-
-.alert .title {
-  font-weight: 700;
-  font-size: 17px;
-  margin: 0;
-}
-
-.alert .object {
-  font-weight: 600;
-  margin: 2px 0;
-}
-
-.alert .message {
-  margin: 4px 0;
-}
-
-.alert .todo {
-  margin: 4px 0;
-  padding: 6px 10px;
-  background: var(--color-todo-background);
-  border-radius: var(--radius);
-}
-
-.alert .meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  font-size: var(--font-size-min);
-  color: var(--color-text-muted);
-}
-
-details summary {
-  cursor: pointer;
-  color: var(--color-action);
-  font-size: var(--font-size-small);
-}
-
-.reply {
-  border-left: 3px solid var(--color-border);
-  padding: 2px 10px;
-  margin: 6px 0;
-  font-size: var(--font-size-small);
-}
-
-.reply-meta {
-  font-size: var(--font-size-min);
-  color: var(--color-text-muted);
-}
-</style>

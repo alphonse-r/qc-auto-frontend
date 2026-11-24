@@ -131,11 +131,25 @@ describe('la coquille', () => {
     await new Promise((resolve) => setTimeout(resolve))
     expect(useSessionStore().me).toBeNull()
     expect(router.currentRoute.value.name).toBe('login')
-    expect(wrapper.find('header').text()).toBe('QC-auto')
+    // La page de connexion n'a pas de barre : ni nom, ni menu, ni « Se déconnecter ».
+    expect(wrapper.find('header').exists()).toBe(false)
   })
 
   it("n'injecte aucun bloc <style> dans le document (CSP stricte)", async () => {
     await mountAs('admin', App, '/lots')
     expect(document.querySelectorAll('style')).toHaveLength(0)
+  })
+
+  it("dessine l'avatar d'après le nom, sinon le type d'accès, jamais d'après l'e-mail", async () => {
+    const { wrapper } = await mountAs('operator', App, '/mes-alertes')
+    const avatar = () => wrapper.find('[data-test="avatar"]')
+    expect(avatar().text()).toBe('LD')
+    expect(avatar().attributes('aria-hidden')).toBe('true')
+    useSessionStore().setMe({ ...fakeMe('operator'), name: null })
+    await flushPromises()
+    expect(avatar().text()).toBe('O')
+    useSessionStore().setMe({ ...fakeMe('operator'), name: null, profile: 'client' })
+    await flushPromises()
+    expect(avatar().text()).toBe('')
   })
 })

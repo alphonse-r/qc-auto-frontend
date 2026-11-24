@@ -194,7 +194,9 @@ describe('la fin de la session', () => {
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.retour).toBeUndefined()
     expect(wrapper.text()).not.toContain('Votre session a expiré')
-    expect(wrapper.find('header').text()).toBe('QC-auto')
+    // Retour à la connexion, qui n'a pas de barre : plus de nom de personne nulle part.
+    expect(wrapper.find('header').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Admin')
   })
 })
 

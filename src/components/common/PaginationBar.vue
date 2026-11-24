@@ -22,34 +22,27 @@ const summary = computed(() => formatRange(props.offset, props.count, props.tota
 </script>
 
 <template>
-  <nav aria-label="Pagination" class="pagination">
-    <p aria-live="polite">{{ summary }}</p>
-    <span class="buttons">
-      <BaseButton :disabled="!hasPrevious" @click="emit('change', Math.max(0, offset - limit))">
+  <nav
+    aria-label="Pagination"
+    class="pagination flex flex-wrap items-center justify-between gap-3 px-1 py-3 text-sm text-slate-500"
+  >
+    <p aria-live="polite" class="tabular-nums">{{ summary }}</p>
+    <span class="flex gap-2">
+      <BaseButton
+        size="sm"
+        icon="chevron-left"
+        :disabled="!hasPrevious"
+        @click="emit('change', Math.max(0, offset - limit))"
+      >
         Précédent
       </BaseButton>
-      <BaseButton :disabled="!hasNext" @click="emit('change', offset + limit)">Suivant</BaseButton>
+      <BaseButton
+        size="sm"
+        icon-end="chevron-right"
+        :disabled="!hasNext"
+        @click="emit('change', offset + limit)"
+        >Suivant</BaseButton
+      >
     </span>
   </nav>
 </template>
-
-<style scoped>
-.pagination {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 0;
-  font-size: var(--font-size-small);
-  color: var(--color-text-muted);
-}
-
-.pagination p {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.buttons {
-  display: flex;
-  gap: 8px;
-}
-</style>

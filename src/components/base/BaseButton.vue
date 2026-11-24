@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
+import AppIcon from '@/components/base/AppIcon.vue'
+import type { IconName } from '@/components/base/icons'
+
 /**
  * Le bouton de l'application, sur l'élément natif <button> : clavier, focus et annonce
  * par les lecteurs d'écran sont fournis par le navigateur.
@@ -7,21 +12,51 @@
  * qui devient `disabled` envoie le focus sur la page entière, et il n'y revient pas
  * (regles.md, section 9). Il est donc marqué `aria-disabled`, et c'est le code qui ignore
  * un second clic, ou un second envoi du formulaire par Entrée, pour empêcher un second
- * lancement de contrôle.
+ * lancement de contrôle. Une roue tourne à la place de l'icône, décorative : le texte du
+ * bouton dit ce qui se passe.
  *
  * `disabled` reste le vrai `disabled` : une action indisponible, qui ne reçoit pas le focus.
  */
 const props = withDefaults(
   defineProps<{
-    variant?: 'primary' | 'secondary'
+    variant?: 'primary' | 'secondary' | 'ghost'
+    size?: 'sm' | 'md'
     type?: 'button' | 'submit'
     disabled?: boolean
     busy?: boolean
+    /** Icône avant le texte. */
+    icon?: IconName
+    /** Icône après le texte (« Suivant → »). */
+    iconEnd?: IconName
   }>(),
-  { variant: 'secondary', type: 'button', disabled: false, busy: false },
+  {
+    variant: 'secondary',
+    size: 'md',
+    type: 'button',
+    disabled: false,
+    busy: false,
+    icon: undefined,
+    iconEnd: undefined,
+  },
 )
 
 const emit = defineEmits<{ click: [event: MouseEvent] }>()
+
+const VARIANTS = {
+  primary: 'btn-primary',
+  secondary: 'btn-secondary',
+  ghost: 'btn-ghost',
+} as const
+
+const classes = computed(() => [
+  'button',
+  `button--${props.variant}`,
+  'btn',
+  VARIANTS[props.variant],
+  props.size === 'sm' ? 'btn-sm' : '',
+])
+
+const iconClass = computed(() => (props.size === 'sm' ? 'size-3.5' : 'size-4'))
 
 function onClick(event: MouseEvent): void {
   if (props.busy) {
@@ -36,38 +71,31 @@ function onClick(event: MouseEvent): void {
 <template>
   <button
     :type="type"
-    class="button"
-    :class="`button--${variant}`"
+    :class="classes"
     :disabled="disabled"
     :aria-disabled="busy ? 'true' : undefined"
     :aria-busy="busy ? 'true' : undefined"
     @click="onClick"
   >
+    <svg
+      v-if="busy"
+      :class="iconClass"
+      class="motion-safe:animate-spin"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="3" />
+      <path
+        d="M21 12a9 9 0 0 0-9-9"
+        stroke="currentColor"
+        stroke-width="3"
+        stroke-linecap="round"
+      />
+    </svg>
+    <AppIcon v-else-if="icon" :name="icon" :class="iconClass" />
     <slot />
+    <AppIcon v-if="iconEnd" :name="iconEnd" :class="iconClass" />
   </button>
 </template>
-
-<style scoped>
-.button {
-  font: inherit;
-  font-size: 15px;
-  padding: 6px 14px;
-  border-radius: var(--radius);
-  border: 1px solid var(--color-control-border);
-  background: var(--color-surface);
-  color: var(--color-text);
-  cursor: pointer;
-}
-
-.button--primary {
-  background: var(--color-action);
-  border-color: var(--color-action);
-  color: var(--color-action-contrast);
-}
-
-.button:disabled,
-.button[aria-disabled='true'] {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-</style>

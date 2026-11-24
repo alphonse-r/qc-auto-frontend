@@ -4,12 +4,12 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useApi } from '@/api'
 import type { Rule, Run, RunViolations, Violation } from '@/api/types'
-import { landingLabel, landingRoute } from '@/auth/access'
-import { useSessionStore } from '@/auth/session'
+import AppIcon from '@/components/base/AppIcon.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import DateTime from '@/components/common/DateTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
+import ForbiddenNotice from '@/components/common/ForbiddenNotice.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import NoteStatus from '@/components/common/NoteStatus.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
@@ -20,6 +20,7 @@ import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { closeDetails } from '@/composables/closeDetails'
 import { useResource } from '@/composables/useResource'
 import { replyAuthorLabel } from '@/labels'
+import { useNotificationsStore } from '@/stores/notifications'
 import { formatNumber, formatRange, plural } from '@/labels/format'
 
 /**
@@ -39,7 +40,6 @@ const VIDEO_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 const FILTER_LIST_LIMIT = 1000
 
 const api = useApi()
-const session = useSessionStore()
 const route = useRoute()
 const router = useRouter()
 const { offset, goTo } = usePageOffset()
@@ -96,6 +96,21 @@ onMounted(() => {
   void violations.reload()
 })
 watch([rule, video, offset], () => void violations.reload())
+
+/**
+ * Un filtre mal formé dans l'adresse, ou refusé par le serveur, est retiré, et une bulle le
+ * dit : « Ce filtre n'est pas valide. » (le message ne s'affiche pas dans la page).
+ */
+const notifications = useNotificationsStore()
+watch(
+  invalidFilter,
+  (invalide) => {
+    if (invalide) {
+      notifications.notify({ message: "Ce filtre n'est pas valide.", tone: 'warning' })
+    }
+  },
+  { immediate: true },
+)
 
 // Un filtre refusé par le serveur (422) : « Ce filtre n'est pas valide », retour sans filtre.
 watch(
@@ -253,22 +268,44 @@ function detailSummary(violation: Violation): string {
       { label: 'Alertes' },
     ]"
   />
-  <h1 tabindex="-1">Alertes du contrôle n° {{ runId }}</h1>
+  <div class="page-header">
+    <div class="min-w-0">
+      <h1 tabindex="-1" class="page-title">Alertes du contrôle n° {{ runId }}</h1>
+      <p
+        v-if="!runMissing && !run.error.value && run.data.value"
+        class="subtitle flex flex-wrap items-center gap-2"
+      >
+        <span class="chip"
+          ><AppIcon name="layers" class="size-3.5 text-slate-500" />{{
+            run.data.value.dataset
+          }}</span
+        ><span class="visually-hidden">{{ ' · ' }}</span
+        ><span class="chip"
+          ><AppIcon
+            :name="run.data.value.entry_id === null ? 'target' : 'film'"
+            class="size-3.5 text-slate-500"
+          />{{ scopeOf(run.data.value) }}</span
+        ><span class="visually-hidden">{{ ' · ' }}</span
+        ><span class="chip"
+          ><AppIcon name="calendar" class="size-3.5 text-slate-500" /><DateTime
+            :value="run.data.value.started_at"
+        /></span>
+      </p>
+    </div>
+  </div>
 
-  <template v-if="runMissing">
-    <p>Ce contrôle n'existe pas ou n'existe plus.</p>
-    <p><RouterLink :to="{ name: 'lots' }">Retour aux lots</RouterLink></p>
-  </template>
+  <EmptyState v-if="runMissing" icon="search">
+    Ce contrôle n'existe pas ou n'existe plus.
+    <template #action>
+      <RouterLink :to="{ name: 'lots' }" class="font-semibold">Retour aux lots</RouterLink>
+    </template>
+  </EmptyState>
 
   <template v-else-if="run.error.value">
-    <template v-if="run.error.value.kind === 'forbidden'">
-      <p>Vous n'avez pas accès à ce contrôle.</p>
-      <p v-if="session.access">
-        <RouterLink :to="landingRoute(session.access)">{{
-          landingLabel(session.access)
-        }}</RouterLink>
-      </p>
-    </template>
+    <ForbiddenNotice
+      v-if="run.error.value.kind === 'forbidden'"
+      message="Vous n'avez pas accès à ce contrôle."
+    />
     <ErrorState
       v-else
       :message="run.error.value.message"
@@ -278,213 +315,292 @@ function detailSummary(violation: Violation): string {
   </template>
 
   <template v-else>
-    <p v-if="run.data.value" class="subtitle">
-      {{ run.data.value.dataset }} · {{ scopeOf(run.data.value) }} ·
-      <DateTime :value="run.data.value.started_at" />
-    </p>
-
-    <p v-if="invalidFilter" class="notice" role="status">Ce filtre n'est pas valide.</p>
-
-    <div class="filters" role="group" aria-label="Filtres des alertes">
-      <div class="filter">
-        <label for="filtre-regle">Règle</label>
-        <select
-          id="filtre-regle"
-          ref="ruleSelect"
-          :value="rule ?? ''"
-          @change="setFilter('regle', ($event.target as HTMLSelectElement).value)"
-        >
-          <option value="">Toutes les règles</option>
-          <option v-for="choice in ruleChoices" :key="choice.value" :value="choice.value">
-            {{ choice.label }}
-          </option>
-          <option v-if="rule && !ruleChoices.some((choice) => choice.value === rule)" :value="rule">
-            {{ rule }}
-          </option>
-        </select>
+    <div class="card overflow-hidden">
+      <div
+        class="filters flex flex-wrap items-end gap-4 border-b border-slate-100 bg-slate-50/60 px-5 py-4"
+        role="group"
+        aria-label="Filtres des alertes"
+      >
+        <span class="icon-tile hidden size-10 bg-white sm:grid" aria-hidden="true"
+          ><AppIcon name="filter" class="size-[18px]"
+        /></span>
+        <div class="filter w-full sm:w-80">
+          <label for="filtre-regle" class="field-label">Règle</label>
+          <div class="relative">
+            <select
+              id="filtre-regle"
+              ref="ruleSelect"
+              class="select"
+              :value="rule ?? ''"
+              @change="setFilter('regle', ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">Toutes les règles</option>
+              <option v-for="choice in ruleChoices" :key="choice.value" :value="choice.value">
+                {{ choice.label }}
+              </option>
+              <option
+                v-if="rule && !ruleChoices.some((choice) => choice.value === rule)"
+                :value="rule"
+              >
+                {{ rule }}
+              </option>
+            </select>
+            <AppIcon
+              name="chevron-down"
+              class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-slate-400"
+            />
+          </div>
+        </div>
+        <div class="filter w-full sm:w-80">
+          <label for="filtre-video" class="field-label">Vidéo</label>
+          <div class="relative">
+            <select
+              id="filtre-video"
+              class="select"
+              :value="video ?? ''"
+              @change="setFilter('video', ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">Toutes les vidéos</option>
+              <option v-for="choice in videoChoices" :key="choice.value" :value="choice.value">
+                {{ choice.label }}
+              </option>
+              <option
+                v-if="video && !videoChoices.some((choice) => choice.value === video)"
+                :value="video"
+              >
+                {{ video }}
+              </option>
+            </select>
+            <AppIcon
+              name="chevron-down"
+              class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-slate-400"
+            />
+          </div>
+        </div>
       </div>
-      <div class="filter">
-        <label for="filtre-video">Vidéo</label>
-        <select
-          id="filtre-video"
-          :value="video ?? ''"
-          @change="setFilter('video', ($event.target as HTMLSelectElement).value)"
+
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-100 px-5 py-3">
+        <!-- Cible du focus après un changement de page (focusPageCount) : elle reste affichée pendant le chargement. -->
+        <p
+          class="results text-sm font-medium text-slate-700 tabular-nums"
+          aria-live="polite"
+          data-page-count
+          tabindex="-1"
         >
-          <option value="">Toutes les vidéos</option>
-          <option v-for="choice in videoChoices" :key="choice.value" :value="choice.value">
-            {{ choice.label }}
-          </option>
-          <option
-            v-if="video && !videoChoices.some((choice) => choice.value === video)"
-            :value="video"
+          <template v-if="violations.data.value">
+            {{ countLine(violations.data.value)
+            }}<template v-if="activeFilters.length > 0"> · filtres actifs :</template>
+          </template>
+        </p>
+        <ul
+          v-if="activeFilters.length > 0"
+          ref="activeFiltersList"
+          class="active-filters flex flex-wrap items-center gap-2 text-sm"
+        >
+          <li
+            v-for="filter in activeFilters"
+            :key="filter.name"
+            class="inline-flex items-center gap-1 rounded-full bg-brand-50 py-0.5 ps-3 pe-1 font-medium text-brand-800 ring-1 ring-brand-200 ring-inset"
           >
-            {{ video }}
-          </option>
-        </select>
+            {{ filter.label }}
+            <button
+              type="button"
+              class="grid size-6 place-items-center rounded-full text-brand-600 hover:bg-brand-100 hover:text-brand-900"
+              :aria-label="`Retirer le filtre ${filter.label}`"
+              @click="removeFilter(filter.name)"
+            >
+              <AppIcon name="x" class="size-3.5" :stroke-width="2.2" />
+            </button>
+          </li>
+          <li>
+            <button type="button" class="link-button text-sm" @click="clearFilters">
+              Tout effacer
+            </button>
+          </li>
+        </ul>
       </div>
-    </div>
 
-    <!-- Cible du focus après un changement de page (focusPageCount) : elle reste affichée pendant le chargement. -->
-    <p class="results" aria-live="polite" data-page-count tabindex="-1">
-      <template v-if="violations.data.value">
-        {{ countLine(violations.data.value)
-        }}<template v-if="activeFilters.length > 0"> · filtres actifs :</template>
-      </template>
-    </p>
-    <ul v-if="activeFilters.length > 0" ref="activeFiltersList" class="active-filters">
-      <li v-for="filter in activeFilters" :key="filter.name">
-        {{ filter.label }}
-        <button
-          type="button"
-          :aria-label="`Retirer le filtre ${filter.label}`"
-          @click="removeFilter(filter.name)"
-        >
-          ✕
-        </button>
-      </li>
-      <li>
-        <button type="button" class="link-button" @click="clearFilters">Tout effacer</button>
-      </li>
-    </ul>
+      <div v-if="violations.loading.value" class="px-5">
+        <LoadingState label="Chargement des alertes…" />
+      </div>
 
-    <LoadingState v-if="violations.loading.value" label="Chargement des alertes…" />
-
-    <ErrorState
-      v-else-if="
-        violations.error.value && !(invalidFilter && violations.error.value.kind === 'invalid')
-      "
-      :message="violations.error.value.message"
-      :retryable="violations.error.value.retryable"
-      @retry="violations.reload"
-    />
-
-    <template v-else-if="violations.data.value">
-      <EmptyState v-if="violations.data.value.total === 0 && activeFilters.length > 0">
-        Aucune alerte ne correspond à ces filtres.
-        <template #action>
-          <button type="button" class="link-button" @click="clearFilters">
-            Retirer les filtres
-          </button>
-        </template>
-      </EmptyState>
-      <EmptyState v-else-if="violations.data.value.total === 0">
-        Aucune alerte sur ce contrôle.
-      </EmptyState>
-
-      <template v-else>
-        <TableScroll label="Tableau des alertes">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Gravité</th>
-                <th scope="col">Alerte</th>
-                <th scope="col">Vidéo</th>
-                <th scope="col" class="num">Image</th>
-                <th scope="col">Destinataire</th>
-                <th scope="col">Note</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(violation, index) in violations.data.value.violations" :key="index">
-                <td>
-                  <SeverityBadge :value="rulesByCode.get(violation.rule)?.severity ?? null" />
-                </td>
-                <td class="alert">
-                  <p class="title">
-                    {{ titleOf(violation.rule)
-                    }}<template v-if="violation.idah_name"> · {{ violation.idah_name }}</template>
-                  </p>
-                  <p class="api-text">{{ violation.message }}</p>
-                  <!-- Échap complète le clavier de <details> (regles.md §9) : le gestionnaire doit être sur <details> pour agir aussi quand le focus est dans le contenu déplié. -->
-                  <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
-                  <details @keydown.esc="closeDetails">
-                    <summary>{{ detailSummary(violation) }}</summary>
-                    <p v-if="rulesByCode.get(violation.rule)?.recommendation" class="api-text">
-                      Recommandation : {{ rulesByCode.get(violation.rule)?.recommendation }}
-                    </p>
-                    <div v-if="violation.note && violation.note.replies.length > 0" class="replies">
-                      <h3>Réponses écrites sous la note dans IDAH</h3>
-                      <div
-                        v-for="(reply, replyIndex) in violation.note.replies"
-                        :key="replyIndex"
-                        class="reply"
-                      >
-                        <p class="reply-meta">
-                          {{ replyAuthorLabel(reply.author)
-                          }}<template v-if="reply.written_at">
-                            · <DateTime :value="reply.written_at"
-                          /></template>
-                        </p>
-                        <p class="api-text">{{ reply.text }}</p>
-                      </div>
-                    </div>
-                    <ul class="meta">
-                      <li v-if="violation.category">Catégorie : {{ violation.category }}</li>
-                      <li v-if="violation.track_id">
-                        Identifiant de l'objet : <code>{{ violation.track_id }}</code>
-                        <template v-if="canCopy">
-                          <button
-                            type="button"
-                            class="link-button"
-                            @click="copyTrack(index, violation.track_id)"
-                          >
-                            Copier
-                          </button>
-                          <span role="status" class="copy-feedback">{{
-                            copyFeedbackText(index)
-                          }}</span>
-                        </template>
-                      </li>
-                      <li v-if="violation.annotator">Auteur : {{ violation.annotator }}</li>
-                      <li>
-                        Règle : <code>{{ violation.rule }}</code>
-                      </li>
-                    </ul>
-                  </details>
-                </td>
-                <td>
-                  {{
-                    violation.entry_id === null
-                      ? 'lot entier'
-                      : (violation.media ?? violation.entry_id)
-                  }}
-                </td>
-                <td class="num">
-                  {{ violation.frame === null ? '–' : formatNumber(violation.frame) }}
-                </td>
-                <td>
-                  <RecipientBadge :value="rulesByCode.get(violation.rule)?.recipient ?? null" />
-                </td>
-                <td><NoteStatus :note="violation.note" checked /></td>
-              </tr>
-            </tbody>
-          </table>
-        </TableScroll>
-        <PaginationBar
-          :offset="violations.data.value.offset"
-          :limit="violations.data.value.limit"
-          :count="violations.data.value.violations.length"
-          :total="violations.data.value.total"
-          @change="goTo"
+      <div
+        v-else-if="
+          violations.error.value && !(invalidFilter && violations.error.value.kind === 'invalid')
+        "
+        class="px-5"
+      >
+        <ErrorState
+          :message="violations.error.value.message"
+          :retryable="violations.error.value.retryable"
+          @retry="violations.reload"
         />
+      </div>
+
+      <template v-else-if="violations.data.value">
+        <div v-if="violations.data.value.total === 0" class="card-body">
+          <EmptyState v-if="activeFilters.length > 0" icon="filter">
+            Aucune alerte ne correspond à ces filtres.
+            <template #action>
+              <button type="button" class="link-button" @click="clearFilters">
+                Retirer les filtres
+              </button>
+            </template>
+          </EmptyState>
+          <EmptyState v-else icon="check-circle"> Aucune alerte sur ce contrôle. </EmptyState>
+        </div>
+
+        <template v-else>
+          <TableScroll label="Tableau des alertes">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Gravité</th>
+                  <th scope="col">Alerte</th>
+                  <th scope="col">Vidéo</th>
+                  <th scope="col" class="num">Image</th>
+                  <th scope="col">Destinataire</th>
+                  <th scope="col">Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(violation, index) in violations.data.value.violations" :key="index">
+                  <td>
+                    <SeverityBadge :value="rulesByCode.get(violation.rule)?.severity ?? null" />
+                  </td>
+                  <td class="alert min-w-80">
+                    <p class="title font-semibold text-slate-900">
+                      {{ titleOf(violation.rule)
+                      }}<template v-if="violation.idah_name"> · {{ violation.idah_name }}</template>
+                    </p>
+                    <p class="api-text mt-0.5 text-slate-600">{{ violation.message }}</p>
+                    <!-- Échap complète le clavier de <details> (regles.md §9) : le gestionnaire doit être sur <details> pour agir aussi quand le focus est dans le contenu déplié. -->
+                    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
+                    <details class="group mt-2" @keydown.esc="closeDetails">
+                      <summary
+                        class="inline-flex items-center gap-1 rounded-md text-[13px] font-semibold text-brand-700 select-none hover:text-brand-800"
+                      >
+                        {{ detailSummary(violation)
+                        }}<AppIcon
+                          name="chevron-down"
+                          class="size-3.5 transition-transform group-open:rotate-180"
+                        />
+                      </summary>
+                      <div
+                        class="mt-2 space-y-3 rounded-xl bg-slate-50 p-3.5 text-sm ring-1 ring-slate-200/70 motion-safe:animate-fade-in"
+                      >
+                        <p
+                          v-if="rulesByCode.get(violation.rule)?.recommendation"
+                          class="api-text flex gap-2 text-slate-700"
+                        >
+                          <AppIcon
+                            name="sparkles"
+                            class="mt-0.5 size-4 shrink-0 text-brand-500"
+                          />Recommandation : {{ rulesByCode.get(violation.rule)?.recommendation }}
+                        </p>
+                        <div
+                          v-if="violation.note && violation.note.replies.length > 0"
+                          class="replies"
+                        >
+                          <h3 class="eyebrow">Réponses écrites sous la note dans IDAH</h3>
+                          <div
+                            v-for="(reply, replyIndex) in violation.note.replies"
+                            :key="replyIndex"
+                            class="reply mt-2 flex gap-2.5"
+                          >
+                            <span
+                              class="grid size-7 shrink-0 place-items-center rounded-full bg-white text-slate-400 ring-1 ring-slate-200"
+                              aria-hidden="true"
+                              ><AppIcon name="user" class="size-3.5"
+                            /></span>
+                            <div
+                              class="min-w-0 rounded-2xl rounded-tl-sm bg-white px-3 py-2 ring-1 ring-slate-200"
+                            >
+                              <p class="reply-meta text-xs break-words text-slate-500">
+                                {{ replyAuthorLabel(reply.author)
+                                }}<template v-if="reply.written_at">
+                                  · <DateTime :value="reply.written_at"
+                                /></template>
+                              </p>
+                              <p class="api-text mt-0.5 text-slate-800">{{ reply.text }}</p>
+                            </div>
+                          </div>
+                        </div>
+                        <ul class="meta flex flex-wrap gap-2 text-xs text-slate-600">
+                          <li
+                            v-if="violation.category"
+                            class="rounded-md bg-white px-2 py-1 ring-1 ring-slate-200"
+                          >
+                            Catégorie : {{ violation.category }}
+                          </li>
+                          <li
+                            v-if="violation.track_id"
+                            class="inline-flex flex-wrap items-center gap-1.5 rounded-md bg-white px-2 py-1 ring-1 ring-slate-200"
+                          >
+                            Identifiant de l'objet :
+                            <code class="break-all">{{ violation.track_id }}</code>
+                            <template v-if="canCopy">
+                              <button
+                                type="button"
+                                class="link-button text-xs"
+                                @click="copyTrack(index, violation.track_id)"
+                              >
+                                <AppIcon name="copy" class="size-3.5" />Copier
+                              </button>
+                              <span
+                                role="status"
+                                class="copy-feedback font-semibold text-emerald-700"
+                                >{{ copyFeedbackText(index) }}</span
+                              >
+                            </template>
+                          </li>
+                          <li
+                            v-if="violation.annotator"
+                            class="rounded-md bg-white px-2 py-1 break-all ring-1 ring-slate-200"
+                          >
+                            Auteur : {{ violation.annotator }}
+                          </li>
+                          <li class="rounded-md bg-white px-2 py-1 ring-1 ring-slate-200">
+                            Règle : <code>{{ violation.rule }}</code>
+                          </li>
+                        </ul>
+                      </div>
+                    </details>
+                  </td>
+                  <td class="text-slate-600">
+                    <span class="inline-block max-w-52 font-mono text-[13px] break-words">{{
+                      violation.entry_id === null
+                        ? 'lot entier'
+                        : (violation.media ?? violation.entry_id)
+                    }}</span>
+                  </td>
+                  <td class="num font-medium text-slate-900 tabular-nums">
+                    {{ violation.frame === null ? '–' : formatNumber(violation.frame) }}
+                  </td>
+                  <td>
+                    <RecipientBadge :value="rulesByCode.get(violation.rule)?.recipient ?? null" />
+                  </td>
+                  <td><NoteStatus :note="violation.note" checked /></td>
+                </tr>
+              </tbody>
+            </table>
+          </TableScroll>
+          <div class="card-footer">
+            <PaginationBar
+              :offset="violations.data.value.offset"
+              :limit="violations.data.value.limit"
+              :count="violations.data.value.violations.length"
+              :total="violations.data.value.total"
+              @change="goTo"
+            />
+          </div>
+        </template>
       </template>
-    </template>
+    </div>
   </template>
 </template>
 
 <style scoped>
-.filters {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  padding: 12px;
-  background: var(--color-background);
-  border: 1px solid var(--color-border-light);
-  border-radius: 6px;
-  margin-bottom: 10px;
-}
-
 /*
  * Une liste prend la largeur de sa plus longue option (un titre de règle) : à 360 px, la
  * liste « Règle » faisait déborder la page de 38 px. Le filtre peut donc rétrécir, et la
@@ -495,120 +611,7 @@ function detailSummary(violation: Violation): string {
   max-width: 100%;
 }
 
-.filter label {
-  display: block;
-  font-weight: 600;
-  font-size: var(--font-size-small);
-  margin-bottom: 2px;
-}
-
 select {
-  font: inherit;
-  font-size: 15px;
-  padding: 5px 8px;
-  border: 1px solid var(--color-control-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
   max-width: min(360px, 100%);
-}
-
-.results {
-  font-size: var(--font-size-small);
-  margin: 6px 0;
-}
-
-.active-filters {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 0;
-  margin: 0 0 12px;
-  font-size: var(--font-size-small);
-}
-
-.active-filters li:not(:last-child) {
-  border: 1px solid #a9c4ea;
-  background: #e8f0fb;
-  border-radius: 12px;
-  padding: 0 4px 0 10px;
-}
-
-.active-filters li button:not(.link-button) {
-  border: 0;
-  background: none;
-  padding: 0 6px;
-  font-size: var(--font-size-small);
-  cursor: pointer;
-}
-
-.notice {
-  border: 1px solid var(--color-border);
-  border-left: 4px solid var(--color-error-text);
-  background: var(--color-warning-background);
-  padding: 8px 12px;
-  border-radius: var(--radius);
-}
-
-.alert .title {
-  font-weight: 700;
-  margin: 0;
-}
-
-.alert p {
-  margin: 2px 0;
-}
-
-details summary {
-  cursor: pointer;
-  color: var(--color-action);
-  font-size: var(--font-size-small);
-}
-
-.replies h3 {
-  font-size: var(--font-size-small);
-  margin: 6px 0 2px;
-}
-
-.reply {
-  border-left: 3px solid var(--color-border);
-  padding: 2px 10px;
-  margin: 6px 0;
-  font-size: var(--font-size-small);
-}
-
-.reply-meta,
-.meta {
-  font-size: var(--font-size-min);
-  color: var(--color-text-muted);
-}
-
-/* Les éléments du détail, séparés par « · » : le séparateur est posé par le CSS. */
-.meta {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  padding: 0;
-  margin: 4px 0;
-}
-
-.meta li + li::before {
-  content: '·';
-  margin: 0 6px;
-}
-
-.copy-feedback:not(:empty) {
-  margin-left: 6px;
-  font-weight: 600;
-}
-
-.link-button {
-  font: inherit;
-  color: var(--color-action);
-  background: none;
-  border: 0;
-  padding: 0;
-  text-decoration: underline;
-  cursor: pointer;
 }
 </style>
