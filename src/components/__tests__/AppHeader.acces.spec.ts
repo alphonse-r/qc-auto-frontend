@@ -2,6 +2,8 @@ import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import App from '@/App.vue'
+import { useSessionStore } from '@/auth/session'
+import { fakeMe } from '@/mocks/session'
 import { mountAs } from '../../../tests/support/mountAs'
 
 /**
@@ -24,5 +26,15 @@ describe("En-tête : le type d'accès à côté du nom", () => {
     const name = wrapper.find('[data-test="display-name"]')
     expect(name.text()).toBe('Admin')
     expect(name.find('.chip').text()).toBe('Admin')
+  })
+
+  it("un profil que l'application ne prévoit pas : le nom seul, aucune étiquette vide", async () => {
+    const { wrapper } = await mountAs('operator', App, '/mes-alertes')
+    await flushPromises()
+    useSessionStore().setMe({ ...fakeMe('operator'), profile: 'client' })
+    await flushPromises()
+    const name = wrapper.find('[data-test="display-name"]')
+    expect(name.find('.chip').exists()).toBe(false)
+    expect(name.text()).toBe('Léa Démo')
   })
 })

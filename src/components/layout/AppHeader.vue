@@ -129,13 +129,15 @@ async function signOut(): Promise<void> {
           >{{ initials }}</span
         >
         <!-- Le nom, puis le type d'accès en étiquette (proposition tranchée le 2026-11-26) : la
-             personne sait ce qu'elle peut faire. Lu « Admin · Nom » comme avant, sans e-mail. -->
+             personne sait ce qu'elle peut faire. Lu « Nom · Type », sans e-mail ; sans type
+             connu (profil que l'application ne prévoit pas), pas d'étiquette vide. -->
         <span
           data-test="display-name"
           class="flex items-center gap-2 text-sm leading-tight font-medium text-slate-700"
           ><template v-if="personName"
-            >{{ personName }}<span class="visually-hidden">{{ ' · ' }}</span></template
-          ><span class="chip py-0.5 text-xs">{{ accessLabel }}</span></span
+            >{{ personName
+            }}<span v-if="accessLabel" class="visually-hidden">{{ ' · ' }}</span></template
+          ><span v-if="accessLabel" class="chip py-0.5 text-xs">{{ accessLabel }}</span></span
         >
         <button type="button" class="btn btn-ghost btn-sm text-slate-600" @click="signOut">
           <AppIcon name="log-out" class="size-4" /><span class="sr-only sm:not-sr-only"
