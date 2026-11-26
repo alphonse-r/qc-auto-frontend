@@ -117,3 +117,14 @@ export function linkedProjectText(platform: string | null, projectId: string | n
   }
   return `${platform}, identifiant ${projectId}`
 }
+
+/**
+ * Le nom de la campagne d'un contrôle, là où il s'affiche (lancement, détail) : « sans
+ * campagne » pour un lot qu'aucune campagne ne retenait (`campaign` à null, contrat 0.94),
+ * jamais un nom vide. Un nom reçu s'affiche tel quel, comme du texte.
+ */
+export const NO_CAMPAIGN_LABEL = 'sans campagne'
+
+export function runCampaignLabel(campaign: string | null): string {
+  return campaign === null || campaign.trim() === '' ? NO_CAMPAIGN_LABEL : campaign
+}

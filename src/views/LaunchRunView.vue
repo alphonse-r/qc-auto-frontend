@@ -9,6 +9,7 @@ import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
 import type { IconName } from '@/components/base/icons'
+import { runCampaignLabel } from '@/labels/campaign'
 import { formatNumber, plural } from '@/labels/format'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
@@ -110,14 +111,11 @@ interface FailureLink {
 
 /**
  * L'échec d'un lancement reste au-dessus du formulaire, en role="alert" (ADR 0007), avec le
- * lien utile : les campagnes si aucune ne correspond au lot (422), l'historique du lot si
- * le contrôle a dépassé le délai et a peut-être abouti. Le refus (403), lui, remplace le
- * formulaire.
+ * lien utile : l'historique du lot si le contrôle a dépassé le délai et a peut-être abouti.
+ * Un lot sans campagne n'est plus refusé (contrat 0.94) : plus de lien vers les campagnes.
+ * Le refus (403), lui, remplace le formulaire.
  */
 function lienUtile(error: ApiError): FailureLink | undefined {
-  if (error.kind === 'invalid') {
-    return { label: 'Voir les campagnes', to: { name: 'campaigns' } }
-  }
   if (error.kind === 'timeout') {
     return historyLot.value
       ? {
@@ -273,7 +271,9 @@ const waitingText = computed(() => {
             tabindex="-1"
           >
             Contrôle n° {{ result.run_id }} enregistré · {{ result.dataset
-            }}<template v-if="result.campaign"> · {{ result.campaign }}</template>
+            }}<template v-if="result.campaign !== undefined">
+              · {{ runCampaignLabel(result.campaign) }}</template
+            >
           </p>
           <p class="mt-2 flex flex-wrap gap-2 text-sm">
             <span class="chip bg-white">{{ plural(result.violations, 'alerte', 'alertes') }}</span>

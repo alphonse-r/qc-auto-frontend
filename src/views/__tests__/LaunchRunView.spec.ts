@@ -119,9 +119,10 @@ describe('E7 Lancer un contrôle', () => {
     expect(wrapper.find('.success').exists()).toBe(true)
   })
 
-  // Contrat 0.94 : un lot sans campagne n'est plus refusé. Ce test prouvait l'affichage tel
-  // quel d'un 422 et son lien ; il le prouve sur un autre 422 du contrat (lot illisible).
-  it('affiche le refus du serveur tel quel, avec un lien vers les campagnes (422)', async () => {
+  // Contrat 0.94 : un lot sans campagne n'est plus refusé, et un 422 n'a plus de lien vers
+  // les campagnes. Ce test prouvait l'affichage tel quel d'un 422 : il le prouve sur un
+  // autre 422 du contrat (lot illisible).
+  it('affiche le refus du serveur tel quel, sans lien vers les campagnes (422)', async () => {
     const { wrapper } = await openLaunch('/lancer?lot=LOT_DEMO_01', {
       fake: {
         overrides: {
@@ -135,7 +136,7 @@ describe('E7 Lancer un contrôle', () => {
     await submit(wrapper)
     const alert = wrapper.find('[role="alert"]')
     expect(alert.text()).toContain('Lot illisible : ontologie absente.')
-    expect(alert.find('a').attributes('href')).toBe('/campagnes')
+    expect(alert.find('a').exists()).toBe(false)
   })
 
   it("remplace le formulaire par « accès refusé » quand le serveur refuse l'envoi (403)", async () => {
@@ -155,7 +156,7 @@ describe('E7 Lancer un contrôle', () => {
     expect(document.activeElement).toBe(wrapper.find('main h1').element)
   })
 
-  it("affiche le refus d'un référentiel illisible comme les autres 422, avec le lien vers les campagnes", async () => {
+  it("affiche le refus d'un référentiel illisible comme les autres 422, sans lien vers les campagnes", async () => {
     const { wrapper } = await openLaunch('/lancer?lot=LOT_ESSAI_01')
     await submit(wrapper)
     const alert = wrapper.find('[role="alert"]')
@@ -164,11 +165,11 @@ describe('E7 Lancer un contrôle', () => {
       'La campagne de ce lot déclare un référentiel illisible : corrigez-le en base avant de ' +
         'contrôler ce lot. Le nom de la campagne est dans les journaux du serveur.',
     )
-    expect(alert.find('a').attributes('href')).toBe('/campagnes')
-    expect(alert.find('a').text()).toBe('Voir les campagnes')
+    // Contrat 0.94 : plus de lien vers les campagnes sur un 422 (suite 4 d'architect).
+    expect(alert.find('a').exists()).toBe(false)
   })
 
-  it("affiche le refus d'un fichier de référentiel illisible comme les autres 422, avec le lien vers les campagnes", async () => {
+  it("affiche le refus d'un fichier de référentiel illisible comme les autres 422, sans lien vers les campagnes", async () => {
     const { wrapper } = await openLaunch('/lancer?lot=LOT_DEMO_SANS_NOMENCLATURE')
     await submit(wrapper)
     const alert = wrapper.find('[role="alert"]')
@@ -178,8 +179,8 @@ describe('E7 Lancer un contrôle', () => {
         'pas une liste de classes en JSON. Corrigez-le avant de contrôler ce lot. Le nom de la ' +
         'campagne est dans les journaux du serveur.',
     )
-    expect(alert.find('a').attributes('href')).toBe('/campagnes')
-    expect(alert.find('a').text()).toBe('Voir les campagnes')
+    // Contrat 0.94 : plus de lien vers les campagnes sur un 422 (suite 4 d'architect).
+    expect(alert.find('a').exists()).toBe(false)
   })
 
   it('garde la saisie et met le focus sur le champ quand le fichier est introuvable (404)', async () => {

@@ -22,6 +22,7 @@ import TableScroll from '@/components/common/TableScroll.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { originLabel, ruleRan } from '@/labels'
+import { runCampaignLabel } from '@/labels/campaign'
 import { formatNumber, formatRange, plural } from '@/labels/format'
 import { lotRoute } from '@/router/lotLink'
 
@@ -134,10 +135,12 @@ function scopeLine(current: Run): string {
             ><AppIcon name="terminal" class="size-3.5 text-slate-500" />{{
               `origine ${originLabel(data.origin).text}`
             }}</span
-          ><template v-if="data.campaign"
+          ><template v-if="data.campaign !== undefined"
             ><span class="visually-hidden">{{ ' · ' }}</span
-            ><span class="chip"
-              ><AppIcon name="folder" class="size-3.5 text-slate-500" />{{ data.campaign }}</span
+            ><span class="chip api-text"
+              ><AppIcon name="folder" class="size-3.5 text-slate-500" />{{
+                runCampaignLabel(data.campaign)
+              }}</span
             ></template
           >
         </p>
