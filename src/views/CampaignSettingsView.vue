@@ -545,12 +545,13 @@ const changeLine = computed(() => {
           class="rule space-y-3 border-b border-slate-100 py-5 last:border-b-0"
           :aria-labelledby="`regle-${rule.code}`"
         >
-          <div>
-            <h3 :id="`regle-${rule.code}`">
-              <code class="code-chip">{{ rule.code }}</code>
-            </h3>
-            <p class="description api-text mt-1 text-sm text-slate-600">{{ rule.description }}</p>
-          </div>
+          <!-- La description en titre, le code en petit après (Configurer v2, contrat 0.95). -->
+          <h3 :id="`regle-${rule.code}`" class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span class="description api-text font-medium text-slate-900">{{
+              rule.description
+            }}</span>
+            <code class="code-chip text-[12px]">{{ rule.code }}</code>
+          </h3>
 
           <template v-if="canSetRule(read.right, rule)">
             <div class="checkbox flex items-center gap-2 text-sm">
@@ -582,22 +583,36 @@ const changeLine = computed(() => {
                   La valeur illisible sera effacée à l'enregistrement.
                 </p>
               </div>
-              <div v-for="param in paramsOf(rule)" :key="param.name" class="field threshold">
-                <label :for="`seuil-${rule.code}-${param.name}`" class="field-label mono">{{
-                  param.name
-                }}</label>
-                <div class="threshold-row flex flex-wrap items-center gap-3">
-                  <input
-                    :id="`seuil-${rule.code}-${param.name}`"
-                    v-model="texts[rule.code]![param.name]"
-                    class="input w-32 tabular-nums"
-                    type="text"
-                    inputmode="decimal"
-                    :aria-invalid="
-                      thresholdErrors[thresholdKey(rule.code, param.name)] ? 'true' : undefined
-                    "
-                    :aria-describedby="`seuil-${rule.code}-${param.name}-aide`"
-                  />
+              <!-- Un seuil sur une ligne : nom, champ, défaut, actions ; empilé sous 640 px. -->
+              <div
+                v-for="param in paramsOf(rule)"
+                :key="param.name"
+                class="field threshold gap-x-3 gap-y-1 sm:grid sm:grid-cols-[12rem_8rem_1fr_auto] sm:items-center"
+              >
+                <label
+                  :for="`seuil-${rule.code}-${param.name}`"
+                  class="field-label mono mb-0 break-all"
+                  >{{ param.name }}</label
+                >
+                <input
+                  :id="`seuil-${rule.code}-${param.name}`"
+                  v-model="texts[rule.code]![param.name]"
+                  class="input w-32 tabular-nums"
+                  type="text"
+                  inputmode="decimal"
+                  :aria-invalid="
+                    thresholdErrors[thresholdKey(rule.code, param.name)] ? 'true' : undefined
+                  "
+                  :aria-describedby="`seuil-${rule.code}-${param.name}-aide`"
+                />
+                <p :id="`seuil-${rule.code}-${param.name}-aide`" class="help field-help sm:mt-0">
+                  <template v-if="unexpectedValue(rule.code, param.name) !== undefined"
+                    >enregistré : « {{ rawText(unexpectedValue(rule.code, param.name)) }} », forme
+                    inattendue ·
+                  </template>
+                  {{ defaultText(param.default) }}
+                </p>
+                <div class="threshold-row flex flex-wrap items-center gap-2">
                   <BaseButton variant="ghost" size="sm" @click="revert(rule, param.name)"
                     >Revenir au défaut</BaseButton
                   >
@@ -607,14 +622,10 @@ const changeLine = computed(() => {
                     >Modifié</span
                   >
                 </div>
-                <p :id="`seuil-${rule.code}-${param.name}-aide`" class="help field-help">
-                  <template v-if="unexpectedValue(rule.code, param.name) !== undefined"
-                    >enregistré : « {{ rawText(unexpectedValue(rule.code, param.name)) }} », forme
-                    inattendue ·
-                  </template>
-                  {{ defaultText(param.default) }}
-                </p>
-                <p v-if="thresholdErrors[thresholdKey(rule.code, param.name)]" class="field-error">
+                <p
+                  v-if="thresholdErrors[thresholdKey(rule.code, param.name)]"
+                  class="field-error sm:col-span-4"
+                >
                   <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0" />{{
                     thresholdErrors[thresholdKey(rule.code, param.name)]
                   }}
