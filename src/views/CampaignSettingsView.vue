@@ -395,6 +395,15 @@ const unknownRight = computed(
 )
 
 /** « par défaut : 1 », ou « par défaut : déduite du lot » ; la vraie valeur, en entier. */
+/**
+ * « Modifié » : le champ porte un seuil valable, différent du défaut du catalogue
+ * (proposition tranchée le 2026-11-26). Vide, il vaut le défaut ; mal formé, il a son erreur.
+ */
+function differsFromDefault(rule: Rule, param: RuleParam): boolean {
+  const parsed = parseThreshold(texts[rule.code]![param.name]!)
+  return typeof parsed === 'number' && parsed !== param.default
+}
+
 function defaultText(value: number | null): string {
   return `par défaut : ${value === null ? 'déduite du lot' : formatThreshold(value)}`
 }
@@ -585,6 +594,11 @@ const changeLine = computed(() => {
                   />
                   <BaseButton variant="ghost" size="sm" @click="revert(rule, param.name)"
                     >Revenir au défaut</BaseButton
+                  >
+                  <span
+                    v-if="differsFromDefault(rule, param)"
+                    class="modified inline-flex items-center rounded-md bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-800 ring-1 ring-brand-200 ring-inset"
+                    >Modifié</span
                   >
                 </div>
                 <p :id="`seuil-${rule.code}-${param.name}-aide`" class="help field-help">
