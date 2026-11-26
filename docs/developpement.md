@@ -30,6 +30,8 @@ navigateur, stylés avec Tailwind CSS v4.
   de « IngeData Logo Horizontal Blue » (recadré, fond transparent). Le panneau de l'écran de
   connexion montre `public/connexion-ingedata.webp`, tiré de « IngeData vitual meeting
   background generic 1 » (carré recadré sous le logo, 1100 px, 21 Ko au lieu de 7,4 Mo).
+  L'image source est rangée dans `sources-images/`, hors de `public/` : elle n'est plus
+  copiée dans le build.
 - Police : celle du système pour toute l'interface. Seul le nom du produit, sur l'écran de
   connexion, est en Montserrat Black (paquet `@fontsource/montserrat`, licence OFL), servie
   par l'application : la police du système n'a pas de graisse plus épaisse que le gras.
