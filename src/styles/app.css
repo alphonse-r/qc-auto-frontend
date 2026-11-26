@@ -99,8 +99,9 @@
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
     /* La barre d'enregistrement collante de Configurer ne recouvre jamais le champ qui
-       reçoit le focus en tabulant vers le bas (revue d'architect). */
-    scroll-padding-bottom: 6rem;
+       reçoit le focus en tabulant vers le bas (revue d'architect) : plus de marge sur
+       mobile, où la barre a deux lignes (revue visuelle d'ux-designer). */
+    @apply scroll-pb-36 sm:scroll-pb-24;
   }
 
   body {

@@ -743,15 +743,23 @@ const changeLine = computed(() => {
       </div>
     </div>
 
+    <!-- Basse sur mobile : boutons côte à côte, compacts, pour ne pas recouvrir les champs
+         (revue visuelle d'ux-designer ; voir aussi scroll-padding-bottom dans app.css). -->
     <div
-      class="sticky bottom-4 flex flex-wrap items-center gap-3 rounded-2xl bg-white/95 px-5 py-3 shadow-float ring-1 ring-slate-200 backdrop-blur"
+      class="sticky bottom-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-white/95 px-4 py-2.5 shadow-float ring-1 ring-slate-200 backdrop-blur sm:px-5 sm:py-3"
     >
-      <p v-if="pending.count > 0" class="pending me-auto text-sm text-slate-600" aria-live="polite">
+      <p
+        v-if="pending.count > 0"
+        class="pending w-full text-[13px] text-slate-600 sm:me-auto sm:w-auto sm:text-sm"
+        aria-live="polite"
+      >
         {{ changeLine }}
       </p>
-      <div class="actions flex flex-wrap gap-3">
-        <BaseButton type="submit" variant="primary" :busy="sending">Enregistrer</BaseButton>
-        <BaseButton :disabled="pending.count === 0" @click="resetForm"
+      <div class="actions ms-auto flex flex-nowrap gap-2">
+        <BaseButton type="submit" variant="primary" size="sm" :busy="sending"
+          >Enregistrer</BaseButton
+        >
+        <BaseButton variant="ghost" size="sm" :disabled="pending.count === 0" @click="resetForm"
           >Annuler les modifications</BaseButton
         >
       </div>
