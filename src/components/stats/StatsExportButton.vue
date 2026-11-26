@@ -19,23 +19,12 @@ const emit = defineEmits<{ click: [] }>()
 </script>
 
 <template>
-  <div class="export">
-    <BaseButton :busy="busy" :inactive="inactive" @click="emit('click')">{{ label }}</BaseButton>
-    <p v-if="error" role="alert" class="export-error api-text">{{ error }}</p>
+  <div class="export space-y-2 px-5 py-4">
+    <BaseButton :busy="busy" :inactive="inactive" size="sm" icon="file" @click="emit('click')">{{
+      label
+    }}</BaseButton>
+    <p v-if="error" role="alert" class="export-error api-text callout callout-danger">
+      {{ error }}
+    </p>
   </div>
 </template>
-
-<style scoped>
-.export {
-  margin: 8px 0 4px;
-}
-
-.export-error {
-  margin: 6px 0 0;
-  padding: 8px 12px;
-  border: 1px solid var(--color-border);
-  border-left: 4px solid var(--color-error-text);
-  background: var(--color-error-background);
-  border-radius: var(--radius);
-}
-</style>

@@ -5,7 +5,9 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useApi } from '@/api'
 import { useSessionStore } from '@/auth/session'
 import type { GlobalExportTable } from '@/api/endpoints'
+import AppIcon from '@/components/base/AppIcon.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
@@ -172,9 +174,16 @@ const exportError = (table: GlobalExportTable) =>
       { label: 'Statistiques' },
     ]"
   />
-  <h1 tabindex="-1" class="api-text">{{ title }}</h1>
+  <div class="page-header">
+    <div class="flex min-w-0 items-start gap-4">
+      <span class="icon-tile mt-0.5 hidden sm:grid"
+        ><AppIcon name="activity" class="size-5"
+      /></span>
+      <h1 tabindex="-1" class="page-title api-text">{{ title }}</h1>
+    </div>
+  </div>
 
-  <p v-if="project.invalid">Projet introuvable.</p>
+  <EmptyState v-if="project.invalid" icon="search">Projet introuvable.</EmptyState>
 
   <StatsPeriodForm
     v-if="!refused && !project.invalid"
@@ -215,11 +224,15 @@ const exportError = (table: GlobalExportTable) =>
       </template>
     </StatsSummary>
 
-    <section aria-labelledby="campaigns-title">
-      <h2 id="campaigns-title">Alertes par campagne</h2>
+    <section aria-labelledby="campaigns-title" class="card mb-8 overflow-hidden">
+      <div class="card-header">
+        <h2 id="campaigns-title" class="section-title">Alertes par campagne</h2>
+      </div>
       <!-- Pour un projet, la phrase du projet ; sinon, pour le project manager, aucune
            campagne n'est liée à ses projets (ADR 0006). -->
-      <p v-if="stats.data.value.total === 0">{{ emptyCampaigns }}</p>
+      <p v-if="stats.data.value.total === 0" class="card-body text-sm text-slate-600">
+        {{ emptyCampaigns }}
+      </p>
       <template v-else>
         <StatsRowsTable
           label="Tableau des alertes par campagne"
@@ -242,13 +255,15 @@ const exportError = (table: GlobalExportTable) =>
             <template v-else>Sans campagne</template>
           </template>
         </StatsRowsTable>
-        <PaginationBar
-          :offset="stats.data.value.offset"
-          :limit="stats.data.value.limit"
-          :count="stats.data.value.campaigns.length"
-          :total="stats.data.value.total"
-          @change="goTo"
-        />
+        <div class="card-footer">
+          <PaginationBar
+            :offset="stats.data.value.offset"
+            :limit="stats.data.value.limit"
+            :count="stats.data.value.campaigns.length"
+            :total="stats.data.value.total"
+            @change="goTo"
+          />
+        </div>
         <StatsExportButton
           label="Télécharger en CSV"
           :busy="exporter.running.value === 'campaigns'"

@@ -48,8 +48,8 @@ defineSlots<{ name(props: { row: T }): unknown }>()
       </thead>
       <tbody>
         <tr v-for="row in rows" :key="rowKey(row)">
-          <th scope="row"><slot name="name" :row="row" /></th>
-          <td>
+          <th scope="row" class="text-left font-normal"><slot name="name" :row="row" /></th>
+          <td class="whitespace-nowrap text-slate-600">
             <DateTime v-if="row.last_run_at" :value="row.last_run_at" />
             <template v-else>aucun</template>
           </td>
@@ -60,7 +60,7 @@ defineSlots<{ name(props: { row: T }): unknown }>()
           <td class="num">{{ formatNumber(row.covered_entries) }}</td>
           <td>
             <template v-if="row.top_rule">
-              <code class="mono">{{ row.top_rule.code }}</code>
+              <code class="code-chip">{{ row.top_rule.code }}</code>
               ({{ formatNumber(row.top_rule.count) }})
             </template>
             <template v-else>aucune</template>
@@ -70,10 +70,3 @@ defineSlots<{ name(props: { row: T }): unknown }>()
     </table>
   </TableScroll>
 </template>
-
-<style scoped>
-th[scope='row'] {
-  font-weight: 400;
-  text-align: left;
-}
-</style>

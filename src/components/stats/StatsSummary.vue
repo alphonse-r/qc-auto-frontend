@@ -49,45 +49,61 @@ function failedRunsWarning(count: number): string {
 </script>
 
 <template>
-  <section aria-labelledby="activity-title">
-    <h2 id="activity-title">
+  <section aria-labelledby="activity-title" class="card mb-8 p-5">
+    <h2 id="activity-title" class="section-title">
       Activité du {{ formatDay(period.from) }} au {{ formatDay(period.to) }}
     </h2>
-    <div class="figures">
-      <p class="figure">
-        <span class="value">{{ formatNumber(activity.runs) }}</span>
-        <span class="caption">{{ activity.runs < 2 ? 'contrôle' : 'contrôles' }}</span>
+    <div class="figures mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <p class="figure flex flex-col rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+        <span class="value text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{{
+          formatNumber(activity.runs)
+        }}</span>
+        <span class="caption text-[13px] text-slate-600">{{
+          activity.runs < 2 ? 'contrôle' : 'contrôles'
+        }}</span>
       </p>
-      <p class="figure">
-        <span class="value">{{ formatNumber(activity.datasets) }}</span>
-        <span class="caption">{{ activity.datasets < 2 ? 'lot' : 'lots' }}</span>
+      <p class="figure flex flex-col rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+        <span class="value text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{{
+          formatNumber(activity.datasets)
+        }}</span>
+        <span class="caption text-[13px] text-slate-600">{{
+          activity.datasets < 2 ? 'lot' : 'lots'
+        }}</span>
       </p>
-      <p class="figure">
-        <span class="value">{{ formatNumber(activity.entries) }}</span>
-        <span class="caption">{{
+      <p class="figure flex flex-col rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+        <span class="value text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{{
+          formatNumber(activity.entries)
+        }}</span>
+        <span class="caption text-[13px] text-slate-600">{{
           activity.entries < 2 ? 'vidéo contrôlée' : 'vidéos contrôlées'
         }}</span>
       </p>
     </div>
     <!-- Une phrase, une seule fois, sous les compteurs de l'activité (contrat 0.63). -->
-    <p class="help">
+    <p class="help mt-4 text-sm text-slate-600">
       Une vidéo présente dans plusieurs lots compte une fois par lot : chaque lot a sa propre
       annotation.
     </p>
   </section>
 
-  <section aria-labelledby="photo-title">
-    <h2 id="photo-title">
+  <section aria-labelledby="photo-title" class="card mb-8 p-5">
+    <h2 id="photo-title" class="section-title">
       Alertes au dernier contrôle de chaque vidéo, au {{ formatDay(period.to) }}
     </h2>
-    <div class="figures">
-      <p class="figure">
-        <span class="value">{{ formatNumber(openAlerts.total) }}</span>
-        <span class="caption">{{ openAlerts.total < 2 ? 'alerte' : 'alertes' }}</span>
+    <div class="figures mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <p class="figure flex flex-col rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+        <span class="value text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{{
+          formatNumber(openAlerts.total)
+        }}</span>
+        <span class="caption text-[13px] text-slate-600">{{
+          openAlerts.total < 2 ? 'alerte' : 'alertes'
+        }}</span>
       </p>
-      <p class="figure">
-        <span class="value">{{ formatNumber(openAlerts.covered_entries) }}</span>
-        <span class="caption">{{
+      <p class="figure flex flex-col rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+        <span class="value text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{{
+          formatNumber(openAlerts.covered_entries)
+        }}</span>
+        <span class="caption text-[13px] text-slate-600">{{
           openAlerts.covered_entries < 2
             ? 'vidéo au dernier contrôle'
             : 'vidéos au dernier contrôle'
@@ -95,18 +111,23 @@ function failedRunsWarning(count: number): string {
       </p>
     </div>
     <slot name="last-run" />
-    <p v-if="openAlerts.runs_with_failed_rules > 0" class="warning-block">
+    <p
+      v-if="openAlerts.runs_with_failed_rules > 0"
+      class="warning-block callout callout-warning mt-4"
+    >
       <span aria-hidden="true">⚠ </span>{{ failedRunsWarning(openAlerts.runs_with_failed_rules) }}
     </p>
-    <p class="help">
+    <p class="help mt-4 text-sm text-slate-600">
       Une vidéo validée dans IDAH, ou renvoyée en annotation, n'est plus contrôlée : elle garde les
       alertes de son dernier contrôle, corrigées depuis ou non.
     </p>
   </section>
 
   <template v-if="openAlerts.total > 0">
-    <section aria-labelledby="by-rule-title">
-      <h2 id="by-rule-title">Alertes par règle</h2>
+    <section aria-labelledby="by-rule-title" class="card mb-8 overflow-hidden">
+      <div class="card-header">
+        <h2 id="by-rule-title" class="section-title">Alertes par règle</h2>
+      </div>
       <DistributionTable
         label="Tableau des alertes par règle"
         heading="Règle"
@@ -114,18 +135,24 @@ function failedRunsWarning(count: number): string {
         :total="openAlerts.total"
       >
         <template #label="{ row }">
-          <span v-if="rulesByCode.get(row.code)" class="description api-text">{{
-            rulesByCode.get(row.code)!.description
-          }}</span>
-          <code class="mono">{{ row.code }}</code>
-          <span v-if="ruleOutOfCatalogue(row.code)" class="remark"> règle sortie du catalogue</span>
+          <span
+            v-if="rulesByCode.get(row.code)"
+            class="description api-text block text-[13px] text-slate-600"
+            >{{ rulesByCode.get(row.code)!.description }}</span
+          >
+          <code class="code-chip">{{ row.code }}</code>
+          <span v-if="ruleOutOfCatalogue(row.code)" class="remark block text-[13px] text-slate-600">
+            règle sortie du catalogue</span
+          >
         </template>
       </DistributionTable>
       <slot name="export" table="by_rule" />
     </section>
 
-    <section aria-labelledby="by-severity-title">
-      <h2 id="by-severity-title">Alertes par gravité</h2>
+    <section aria-labelledby="by-severity-title" class="card mb-8 overflow-hidden">
+      <div class="card-header">
+        <h2 id="by-severity-title" class="section-title">Alertes par gravité</h2>
+      </div>
       <DistributionTable
         label="Tableau des alertes par gravité"
         heading="Gravité"
@@ -133,15 +160,19 @@ function failedRunsWarning(count: number): string {
         :total="openAlerts.total"
       >
         <template #label="{ row }">
-          <span v-if="row.severity === null" class="remark">sortie du catalogue</span>
+          <span v-if="row.severity === null" class="remark block text-[13px] text-slate-600"
+            >sortie du catalogue</span
+          >
           <SeverityBadge v-else :value="row.severity" />
         </template>
       </DistributionTable>
       <slot name="export" table="by_severity" />
     </section>
 
-    <section aria-labelledby="by-recipient-title">
-      <h2 id="by-recipient-title">Alertes par destinataire</h2>
+    <section aria-labelledby="by-recipient-title" class="card mb-8 overflow-hidden">
+      <div class="card-header">
+        <h2 id="by-recipient-title" class="section-title">Alertes par destinataire</h2>
+      </div>
       <DistributionTable
         label="Tableau des alertes par destinataire"
         heading="Destinataire"
@@ -149,7 +180,9 @@ function failedRunsWarning(count: number): string {
         :total="openAlerts.total"
       >
         <template #label="{ row }">
-          <span v-if="row.recipient === null" class="remark">sortie du catalogue</span>
+          <span v-if="row.recipient === null" class="remark block text-[13px] text-slate-600"
+            >sortie du catalogue</span
+          >
           <RecipientBadge v-else :value="row.recipient" />
         </template>
       </DistributionTable>
@@ -157,58 +190,3 @@ function failedRunsWarning(count: number): string {
     </section>
   </template>
 </template>
-
-<style scoped>
-.figures {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin: 12px 0;
-}
-
-.figure {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--color-border-light);
-  border-radius: 6px;
-  padding: 10px 14px;
-  min-width: 150px;
-  margin: 0;
-}
-
-.value {
-  font-size: 26px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.caption {
-  font-size: var(--font-size-min);
-  color: var(--color-text-muted);
-}
-
-.description {
-  display: block;
-  font-size: var(--font-size-min);
-  color: var(--color-text-muted);
-}
-
-.remark {
-  display: block;
-  font-size: var(--font-size-min);
-  color: var(--color-text-muted);
-}
-
-.help {
-  font-size: var(--font-size-small);
-  color: var(--color-text-muted);
-}
-
-.warning-block {
-  border: 1px solid var(--color-border);
-  border-left: 4px solid var(--color-error-text);
-  background: var(--color-warning-background);
-  padding: 10px 14px;
-  border-radius: var(--radius);
-}
-</style>

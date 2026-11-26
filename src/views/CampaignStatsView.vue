@@ -6,8 +6,10 @@ import { useApi } from '@/api'
 import { useSessionStore } from '@/auth/session'
 import type { CampaignExportTable, StatsPeriodRequest } from '@/api/endpoints'
 import type { StatsDay } from '@/api/types'
+import AppIcon from '@/components/base/AppIcon.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import DateTime from '@/components/common/DateTime.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
@@ -248,7 +250,14 @@ const annotatorsZone = computed(
       { label: 'Statistiques' },
     ]"
   />
-  <h1 tabindex="-1">Statistiques · {{ title }}</h1>
+  <div class="page-header">
+    <div class="flex min-w-0 items-start gap-4">
+      <span class="icon-tile mt-0.5 hidden sm:grid"
+        ><AppIcon name="activity" class="size-5"
+      /></span>
+      <h1 tabindex="-1" class="page-title">Statistiques · {{ title }}</h1>
+    </div>
+  </div>
 
   <StatsPeriodForm
     v-if="!refused && !missing"
@@ -261,13 +270,20 @@ const annotatorsZone = computed(
   <LoadingState v-if="stats.loading.value" label="Chargement des statistiques…" />
 
   <template v-else-if="stats.error.value">
-    <template v-if="missing">
-      <!-- Pour le project manager, une campagne qui n'est pas de ses projets répond comme une
-           inconnue : l'écran n'affirme pas qu'elle n'existe pas (ADR 0005, S4 ; ADR 0006). -->
-      <p v-if="session.access === 'admin'">Cette campagne n'existe pas ou n'existe plus.</p>
-      <p v-else>Cette campagne est introuvable, ou ne vous est pas ouverte.</p>
-      <p><RouterLink :to="{ name: 'campaigns' }">Retour aux campagnes</RouterLink></p>
-    </template>
+    <!-- Pour le project manager, une campagne qui n'est pas de ses projets répond comme une
+         inconnue : l'écran n'affirme pas qu'elle n'existe pas (ADR 0005, S4 ; ADR 0006). -->
+    <EmptyState v-if="missing" icon="search">
+      {{
+        session.access === 'admin'
+          ? "Cette campagne n'existe pas ou n'existe plus."
+          : 'Cette campagne est introuvable, ou ne vous est pas ouverte.'
+      }}
+      <template #action>
+        <RouterLink :to="{ name: 'campaigns' }" class="btn btn-secondary no-underline"
+          ><AppIcon name="arrow-left" class="size-4" />Retour aux campagnes</RouterLink
+        >
+      </template>
+    </EmptyState>
     <!-- 403 du serveur : « accès refusé » sous le titre (regles.md, section 7). -->
     <AccessDeniedView v-else-if="refused" :heading="false" />
     <ErrorState
@@ -287,10 +303,12 @@ const annotatorsZone = computed(
   >
     <template #last-run>
       <!-- Sans contrôle, les compteurs restent, à zéro, avec la phrase (plan, section 2). -->
-      <p v-if="stats.data.value.last_run_at === null">
+      <p v-if="stats.data.value.last_run_at === null" class="mt-4 text-sm text-slate-600">
         Aucun contrôle pour cette campagne à cette date.
       </p>
-      <p v-else>Dernier contrôle le <DateTime :value="stats.data.value.last_run_at" /></p>
+      <p v-else class="mt-4 text-sm text-slate-600">
+        Dernier contrôle le <DateTime :value="stats.data.value.last_run_at" />
+      </p>
     </template>
     <template #export="{ table }">
       <StatsExportButton
@@ -303,26 +321,38 @@ const annotatorsZone = computed(
     </template>
   </StatsSummary>
 
-  <section v-if="datasetsZone" aria-labelledby="datasets-title">
-    <h2 id="datasets-title">Alertes par lot</h2>
-    <LoadingState
+  <section v-if="datasetsZone" aria-labelledby="datasets-title" class="card mb-8 overflow-hidden">
+    <div class="card-header">
+      <h2 id="datasets-title" class="section-title">Alertes par lot</h2>
+    </div>
+    <div
       v-if="
         stats.loading.value ||
         datasets.loading.value ||
-        (!datasets.data.value && !datasets.error.value)
+        (!datasets.data.value && !datasets.error.value) ||
+        datasets.error.value
       "
-      label="Chargement du tableau par lot…"
-    />
-    <ErrorState
-      v-else-if="datasets.error.value"
-      :message="datasets.error.value.message"
-      :retryable="datasets.error.value.retryable"
-      @retry="retryDatasets"
-    />
+      class="px-5"
+    >
+      <LoadingState
+        v-if="
+          stats.loading.value ||
+          datasets.loading.value ||
+          (!datasets.data.value && !datasets.error.value)
+        "
+        label="Chargement du tableau par lot…"
+      />
+      <ErrorState
+        v-else-if="datasets.error.value"
+        :message="datasets.error.value.message"
+        :retryable="datasets.error.value.retryable"
+        @retry="retryDatasets"
+      />
+    </div>
     <template v-else-if="datasets.data.value">
       <!-- La phrase pour une campagne sans lot ; une page au-delà de la dernière garde le
            tableau vide et « Précédent », comme le tableau par annotateur. -->
-      <p v-if="datasets.data.value.total === 0">
+      <p v-if="datasets.data.value.total === 0" class="card-body text-sm text-slate-600">
         Aucun lot contrôlé pour cette campagne à cette date.
       </p>
       <template v-else>
@@ -339,13 +369,15 @@ const annotatorsZone = computed(
             }}</RouterLink>
           </template>
         </StatsRowsTable>
-        <PaginationBar
-          :offset="datasets.data.value.offset"
-          :limit="datasets.data.value.limit"
-          :count="datasets.data.value.datasets.length"
-          :total="datasets.data.value.total"
-          @change="goToLots"
-        />
+        <div class="card-footer">
+          <PaginationBar
+            :offset="datasets.data.value.offset"
+            :limit="datasets.data.value.limit"
+            :count="datasets.data.value.datasets.length"
+            :total="datasets.data.value.total"
+            @change="goToLots"
+          />
+        </div>
         <StatsExportButton
           label="Télécharger en CSV"
           :busy="exporter.running.value === 'datasets'"
@@ -357,28 +389,46 @@ const annotatorsZone = computed(
     </template>
   </section>
 
-  <section v-if="annotatorsZone" aria-labelledby="annotators-title">
-    <h2 id="annotators-title">Alertes par annotateur</h2>
-    <p class="help">
-      Des nombres d'alertes, pas des taux : la base ne garde pas le nombre d'objets de chacun. Deux
-      personnes qui n'ont pas annoté le même volume ne se comparent pas sur ce seul chiffre.
-    </p>
-    <p class="help">L'annotateur est la personne qui a créé l'objet.</p>
+  <section
+    v-if="annotatorsZone"
+    aria-labelledby="annotators-title"
+    class="card mb-8 overflow-hidden"
+  >
+    <div class="card-header">
+      <h2 id="annotators-title" class="section-title">Alertes par annotateur</h2>
+    </div>
+    <div class="space-y-1 px-5 pt-4">
+      <p class="help text-sm text-slate-600">
+        Des nombres d'alertes, pas des taux : la base ne garde pas le nombre d'objets de chacun.
+        Deux personnes qui n'ont pas annoté le même volume ne se comparent pas sur ce seul chiffre.
+      </p>
+      <p class="help text-sm text-slate-600">L'annotateur est la personne qui a créé l'objet.</p>
+    </div>
 
-    <LoadingState
+    <div
       v-if="
         stats.loading.value ||
         annotators.loading.value ||
-        (!annotators.data.value && !annotators.error.value)
+        (!annotators.data.value && !annotators.error.value) ||
+        annotators.error.value
       "
-      label="Chargement du tableau par annotateur…"
-    />
-    <ErrorState
-      v-else-if="annotators.error.value"
-      :message="annotators.error.value.message"
-      :retryable="annotators.error.value.retryable"
-      @retry="retryAnnotators"
-    />
+      class="px-5"
+    >
+      <LoadingState
+        v-if="
+          stats.loading.value ||
+          annotators.loading.value ||
+          (!annotators.data.value && !annotators.error.value)
+        "
+        label="Chargement du tableau par annotateur…"
+      />
+      <ErrorState
+        v-else-if="annotators.error.value"
+        :message="annotators.error.value.message"
+        :retryable="annotators.error.value.retryable"
+        @retry="retryAnnotators"
+      />
+    </div>
     <template v-else-if="annotators.data.value">
       <TableScroll label="Tableau des alertes par annotateur">
         <table class="data-table">
@@ -398,13 +448,15 @@ const annotatorsZone = computed(
               <td class="num">{{ formatNumber(row.open_alerts) }}</td>
               <td>
                 <template v-if="row.by_rule[0]">
-                  <code class="mono">{{ row.by_rule[0].code }}</code>
+                  <code class="code-chip">{{ row.by_rule[0].code }}</code>
                   ({{ formatNumber(row.by_rule[0].count) }})
-                  <details v-if="row.by_rule.length > 1">
-                    <summary>Détail par règle</summary>
-                    <ul class="rules">
+                  <details v-if="row.by_rule.length > 1" class="mt-1">
+                    <summary class="cursor-pointer text-sm font-medium text-brand-700">
+                      Détail par règle
+                    </summary>
+                    <ul class="rules mt-1 space-y-1 ps-5 text-sm">
                       <li v-for="rule in row.by_rule" :key="rule.code">
-                        <code class="mono">{{ rule.code }}</code> :
+                        <code class="code-chip">{{ rule.code }}</code> :
                         {{ plural(rule.count, 'alerte', 'alertes') }}
                       </li>
                     </ul>
@@ -415,13 +467,15 @@ const annotatorsZone = computed(
           </tbody>
         </table>
       </TableScroll>
-      <PaginationBar
-        :offset="annotators.data.value.offset"
-        :limit="annotators.data.value.limit"
-        :count="annotators.data.value.annotators.length"
-        :total="annotators.data.value.total"
-        @change="goTo"
-      />
+      <div class="card-footer">
+        <PaginationBar
+          :offset="annotators.data.value.offset"
+          :limit="annotators.data.value.limit"
+          :count="annotators.data.value.annotators.length"
+          :total="annotators.data.value.total"
+          @change="goTo"
+        />
+      </div>
       <!-- Le fichier porte des e-mails : le bouton le dit, lecteur d'écran compris. -->
       <StatsExportButton
         label="Télécharger en CSV (le fichier contient des adresses e-mail)"
@@ -433,15 +487,3 @@ const annotatorsZone = computed(
     </template>
   </section>
 </template>
-
-<style scoped>
-.help {
-  font-size: var(--font-size-small);
-  color: var(--color-text-muted);
-}
-
-.rules {
-  margin: 4px 0 0;
-  padding-left: 1.2em;
-}
-</style>

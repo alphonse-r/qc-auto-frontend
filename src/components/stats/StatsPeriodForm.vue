@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 
+import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import type { PeriodErrors } from '@/labels/period'
 
@@ -18,75 +19,46 @@ const fieldId = useId()
 </script>
 
 <template>
-  <form class="period" novalidate @submit.prevent="emit('submit')">
+  <form
+    class="period card mb-8 flex flex-wrap items-end gap-4 p-4"
+    novalidate
+    @submit.prevent="emit('submit')"
+  >
     <div class="field">
-      <label :for="`${fieldId}-du`">Du</label>
+      <label :for="`${fieldId}-du`" class="field-label">Du</label>
       <input
         :id="`${fieldId}-du`"
         v-model="from"
+        class="input"
         type="date"
         min="2000-01-01"
         max="2100-12-31"
         :aria-invalid="errors.from ? 'true' : undefined"
         :aria-describedby="errors.from ? `${fieldId}-du-erreur` : undefined"
       />
-      <p v-if="errors.from" :id="`${fieldId}-du-erreur`" class="field-error">{{ errors.from }}</p>
+      <p v-if="errors.from" :id="`${fieldId}-du-erreur`" class="field-error">
+        <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0" />{{ errors.from }}
+      </p>
     </div>
     <div class="field">
-      <label :for="`${fieldId}-au`">Au</label>
+      <label :for="`${fieldId}-au`" class="field-label">Au</label>
       <input
         :id="`${fieldId}-au`"
         v-model="to"
+        class="input"
         type="date"
         min="2000-01-01"
         max="2100-12-31"
         :aria-invalid="errors.to ? 'true' : undefined"
         :aria-describedby="errors.to ? `${fieldId}-au-erreur` : undefined"
       />
-      <p v-if="errors.to" :id="`${fieldId}-au-erreur`" class="field-error">{{ errors.to }}</p>
+      <p v-if="errors.to" :id="`${fieldId}-au-erreur`" class="field-error">
+        <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0" />{{ errors.to }}
+      </p>
     </div>
     <BaseButton type="submit">Afficher</BaseButton>
-    <p class="help">Les jours sont comptés en temps universel (UTC).</p>
+    <p class="help basis-full text-sm text-slate-600">
+      Les jours sont comptés en temps universel (UTC).
+    </p>
   </form>
 </template>
-
-<style scoped>
-.period {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 16px;
-  margin: 12px 0 16px;
-}
-
-.help {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: var(--font-size-small);
-  color: var(--color-text-muted);
-}
-
-.field label {
-  display: block;
-  font-weight: 600;
-  font-size: var(--font-size-small);
-  margin-bottom: 2px;
-}
-
-.field input {
-  font: inherit;
-  padding: 4px 8px;
-  border: 1px solid var(--color-control-border);
-  border-radius: var(--radius);
-}
-
-.field input[aria-invalid='true'] {
-  border-color: var(--color-error-text);
-}
-
-.field-error {
-  font-size: var(--font-size-min);
-  color: var(--color-error-text);
-  margin: 2px 0 0;
-}
-</style>

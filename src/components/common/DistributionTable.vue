@@ -37,52 +37,30 @@ function widthOf(count: number): number {
       <thead>
         <tr>
           <th scope="col">{{ heading }}</th>
-          <th scope="col" class="count">Alertes</th>
+          <th scope="col" class="count num min-w-56">Alertes</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="(row, index) in rows" :key="index">
           <td><slot name="label" :row="row" /></td>
-          <td class="count">
-            <span class="number">{{ formatNumber(row.count) }}</span>
-            <span class="track" aria-hidden="true">
-              <span class="bar" :style="{ width: `${widthOf(row.count)}%` }"></span>
-            </span>
+          <td class="count min-w-56">
+            <div class="flex items-center gap-3">
+              <span class="number min-w-16 text-right font-medium text-slate-900 tabular-nums">{{
+                formatNumber(row.count)
+              }}</span>
+              <span
+                class="track h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100"
+                aria-hidden="true"
+              >
+                <span
+                  class="bar block h-full rounded-full bg-brand-600"
+                  :style="{ width: `${widthOf(row.count)}%` }"
+                ></span>
+              </span>
+            </div>
           </td>
         </tr>
       </tbody>
     </table>
   </TableScroll>
 </template>
-
-<style scoped>
-.count {
-  min-width: 14em;
-}
-
-td.count {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.number {
-  min-width: 4em;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.track {
-  flex: 1;
-  height: 10px;
-  background: var(--color-border-light);
-  border-radius: 2px;
-}
-
-.bar {
-  display: block;
-  height: 100%;
-  background: var(--color-action);
-  border-radius: 2px;
-}
-</style>
