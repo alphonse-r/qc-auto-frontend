@@ -45,7 +45,7 @@ describe('le faux serveur, régler une campagne en préparation', () => {
       const update: CampaignUpdate = {
         name: 'Campagne démo B2',
         dataset_pattern: 'LOT\\_B2\\_%',
-        disabled_rules: ['TRK_ABANDONED'],
+        disabled_rules: ['TRK_SEGMENT_JUMP'],
         thresholds: { TRK_KEYFRAME_SPACING: { spacing: null, factor: 3 } },
         reason: 'Demande du client',
       }
@@ -53,8 +53,8 @@ describe('le faux serveur, régler une campagne en préparation', () => {
       expect(after).toMatchObject({
         name: 'Campagne démo B2',
         dataset_pattern: 'LOT\\_B2\\_%',
-        // GEO_OUT_OF_BOUNDS est repris (absent de la liste), TRK_ABANDONED écarté.
-        disabled_rules: ['TRK_ABANDONED'],
+        // GEO_OUT_OF_BOUNDS est repris (absent de la liste), TRK_SEGMENT_JUMP écarté.
+        disabled_rules: ['TRK_SEGMENT_JUMP'],
         thresholds: { TRK_KEYFRAME_SPACING: { factor: 3 } },
         state: 'preparation',
         created_by: null,
@@ -67,7 +67,7 @@ describe('le faux serveur, régler une campagne en préparation', () => {
           ['name', null, null, 'Campagne démo B', 'Campagne démo B2'],
           ['dataset_pattern', null, null, 'LOT\\_DEMO\\_B\\_%', 'LOT\\_B2\\_%'],
           ['disabled_rule', 'GEO_OUT_OF_BOUNDS', null, true, false],
-          ['disabled_rule', 'TRK_ABANDONED', null, false, true],
+          ['disabled_rule', 'TRK_SEGMENT_JUMP', null, false, true],
           ['threshold', 'TRK_KEYFRAME_SPACING', 'spacing', 6, null],
           ['threshold', 'TRK_KEYFRAME_SPACING', 'factor', null, 3],
         ]),
@@ -220,8 +220,8 @@ describe('le faux serveur, les refus de PATCH /campaigns/{campaign_id}', () => {
       ['nom avec un blanc en fin', { name: 'X ' }],
       ['motif mal formé', { dataset_pattern: 'LOT\\' }],
       ['code hors catalogue', { disabled_rules: ['REGLE_INCONNUE'] }],
-      ['doublon', { disabled_rules: ['TRK_ABANDONED', 'TRK_ABANDONED'] }],
-      ["liste qui n'en est pas une", { disabled_rules: 'TRK_ABANDONED' }],
+      ['doublon', { disabled_rules: ['TRK_SEGMENT_JUMP', 'TRK_SEGMENT_JUMP'] }],
+      ["liste qui n'en est pas une", { disabled_rules: 'TRK_SEGMENT_JUMP' }],
       ["seuil d'un code hors catalogue", { thresholds: { REGLE_INCONNUE: { x: 1 } } }],
       ['paramètre inconnu', { thresholds: { TRK_KEYFRAME_SPACING: { inconnu: 1 } } }],
       ['code inconnu sans paramètre', { thresholds: { CODE_INCONNU: {} } }],

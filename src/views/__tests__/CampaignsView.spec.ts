@@ -48,7 +48,7 @@ describe("E8 Campagnes, en lecture seule pour l'admin", () => {
       ['Campagne démo', 'LOT\\_DEMO\\_%', '1', '2'],
       ['Campagne démo B', 'LOT\\_DEMO\\_B\\_%', '1', '1'],
       ['Campagne essai', "aucun motif, jamais déduite d'un nom de lot", '0', '0'],
-      ['Campagne mal remplie', 'LOT\\_ESSAI\\_%', '2', '5'],
+      ['Campagne mal remplie', 'LOT\\_ESSAI\\_%', '3', '5'],
     ])
     expect(wrapper.find('tbody a').attributes('href')).toBe('/campagnes/3')
     // Triées par nom, pas par id : « Campagne essai » (id 9) vient avant « Campagne mal

@@ -349,7 +349,7 @@ describe("Statistiques d'une campagne : l'activité, la photo, les répartitions
     expect(regles.map((ligne) => ligne.find('code').text())).toEqual([
       'TRK_KEYFRAME_SPACING',
       'GEO_OUT_OF_BOUNDS',
-      'TRK_ABANDONED',
+      'TRK_SEGMENT_JUMP',
       'STR_EXPORT_INCOHERENT',
       'CLS_UNDEFINED_RATE',
       'REGLE_RETIREE_DEMO',
@@ -422,7 +422,7 @@ describe("Statistiques d'une campagne : l'activité, la photo, les répartitions
           total: 10,
           by_rule: [
             { code: 'GEO_OUT_OF_BOUNDS', count: 50 },
-            { code: 'TRK_ABANDONED', count: -5 },
+            { code: 'TRK_SEGMENT_JUMP', count: -5 },
             {
               code: 'TRK_KEYFRAME_SPACING',
               count: '30%;background:url(https://exemple.test/x)' as unknown as number,
@@ -464,7 +464,7 @@ describe("Statistiques d'une campagne : l'activité, la photo, les répartitions
       ligne.find('th, td').text().startsWith(attendues[1]!),
     )!
     expect(deux.text()).toContain('124')
-    expect(deux.text()).toContain('TRK_ABANDONED')
+    expect(deux.text()).toContain('TRK_SEGMENT_JUMP')
     // Paginé par 50, au jour de la photo.
     expect(demandes.find((d) => d.route === 'annotators')?.query).toEqual({
       to: '2026-11-16',

@@ -46,7 +46,7 @@ export const CAMPAIGN_STATS: Record<number, StatsBody> = {
       by_rule: [
         { code: 'TRK_KEYFRAME_SPACING', count: 120 },
         { code: 'GEO_OUT_OF_BOUNDS', count: 90 },
-        { code: 'TRK_ABANDONED', count: 50 },
+        { code: 'TRK_SEGMENT_JUMP', count: 50 },
         // Les alertes destinées au développeur : la règle que le catalogue fictif lui donne.
         { code: 'STR_EXPORT_INCOHERENT', count: 40 },
         { code: 'CLS_UNDEFINED_RATE', count: 6 },
@@ -195,7 +195,7 @@ export const CAMPAIGN_ANNOTATORS: Record<number, AnnotatorStats[]> = {
       annotator: 'annotateur.deux@exemple.test',
       open_alerts: 124,
       by_rule: [
-        { code: 'TRK_ABANDONED', count: 50 },
+        { code: 'TRK_SEGMENT_JUMP', count: 50 },
         // Les alertes destinées au développeur : la règle que le catalogue fictif lui donne.
         { code: 'STR_EXPORT_INCOHERENT', count: 40 },
         { code: 'TRK_KEYFRAME_SPACING', count: 20 },
@@ -241,7 +241,7 @@ export const CAMPAIGN_STATS_PM: Record<number, StatsBody> = {
       by_rule: [
         { code: 'TRK_KEYFRAME_SPACING', count: 120 },
         { code: 'GEO_OUT_OF_BOUNDS', count: 90 },
-        { code: 'TRK_ABANDONED', count: 50 },
+        { code: 'TRK_SEGMENT_JUMP', count: 50 },
         { code: 'CLS_UNDEFINED_RATE', count: 6 },
       ],
       by_severity: [
@@ -272,7 +272,7 @@ export const CAMPAIGN_ANNOTATORS_PM: Record<number, AnnotatorStats[]> = {
       annotator: 'annotateur.deux@exemple.test',
       open_alerts: 80,
       by_rule: [
-        { code: 'TRK_ABANDONED', count: 50 },
+        { code: 'TRK_SEGMENT_JUMP', count: 50 },
         { code: 'TRK_KEYFRAME_SPACING', count: 20 },
         { code: 'GEO_OUT_OF_BOUNDS', count: 10 },
       ],

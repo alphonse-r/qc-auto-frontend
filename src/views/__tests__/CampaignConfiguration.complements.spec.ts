@@ -178,7 +178,7 @@ describe("L'historique des réglages : compléments", () => {
       change({ field: 'dataset_pattern', old_value: 'LOT_A_%', new_value: 'LOT_B_%' }),
       change({
         field: 'disabled_rule',
-        rule_code: 'TRK_ABANDONED',
+        rule_code: 'TRK_SEGMENT_JUMP',
         old_value: true,
         new_value: false,
       }),
@@ -203,7 +203,7 @@ describe("L'historique des réglages : compléments", () => {
     expect(rows).toEqual([
       'Nom : « Ancien nom » → « Nouveau nom »',
       'Motif : « LOT_A_% » → « LOT_B_% »',
-      'Règle TRK_ABANDONED reprise',
+      'Règle TRK_SEGMENT_JUMP reprise',
       'Seuil factor de TRK_KEYFRAME_SPACING : 1,5 → deux',
     ])
   })

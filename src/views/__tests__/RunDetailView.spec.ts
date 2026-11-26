@@ -73,7 +73,7 @@ describe("E4 Détail d'un contrôle", () => {
     const rows = wrapper.findAll('tbody tr')
     expect(rows[0]!.text()).toContain('TRK_KEYFRAME_SPACING')
     const last = rows[5]!
-    expect(last.text()).toContain('TRK_ABANDONED')
+    expect(last.text()).toContain('TRK_SEGMENT_JUMP')
     expect(last.text()).toContain('Écartée : information absente')
     expect(last.text()).toContain('Information absente du lot')
     expect(last.findAll('td')[2]!.text()).toBe('–')

@@ -136,7 +136,9 @@ export const CAMPAIGNS: CampaignRecord[] = [
     name: 'Campagne mal remplie',
     dataset_pattern: 'LOT\\_ESSAI\\_%',
     created_at: '2026-11-08T09:15:00Z',
-    disabled_rules: ['CODE_INCONNU_DEMO', 'GRP_LABEL_CONFLICT'],
+    // TRK_ABANDONED est sorti du catalogue (contrat 0.94) : il reste écarté ici, pour
+    // que « sortie du catalogue » se voie.
+    disabled_rules: ['CODE_INCONNU_DEMO', 'GRP_LABEL_CONFLICT', 'TRK_ABANDONED'],
     thresholds: {
       // Un seuil connu, un seuil inconnu, une valeur qui n'est pas un nombre.
       TRK_KEYFRAME_SPACING: { spacing: 0.12345, seuil_inconnu_demo: 3, factor: 'deux' },

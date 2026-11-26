@@ -119,11 +119,22 @@ describe('E7 Lancer un contrôle', () => {
     expect(wrapper.find('.success').exists()).toBe(true)
   })
 
+  // Contrat 0.94 : un lot sans campagne n'est plus refusé. Ce test prouvait l'affichage tel
+  // quel d'un 422 et son lien ; il le prouve sur un autre 422 du contrat (lot illisible).
   it('affiche le refus du serveur tel quel, avec un lien vers les campagnes (422)', async () => {
-    const { wrapper } = await openLaunch('/lancer?lot=sans-campagne')
+    const { wrapper } = await openLaunch('/lancer?lot=LOT_DEMO_01', {
+      fake: {
+        overrides: {
+          'POST /runs/dataset': {
+            status: 422,
+            body: { detail: 'Lot illisible : ontologie absente.' },
+          },
+        },
+      },
+    })
     await submit(wrapper)
     const alert = wrapper.find('[role="alert"]')
-    expect(alert.text()).toContain('Aucune campagne ne correspond à ce lot.')
+    expect(alert.text()).toContain('Lot illisible : ontologie absente.')
     expect(alert.find('a').attributes('href')).toBe('/campagnes')
   })
 

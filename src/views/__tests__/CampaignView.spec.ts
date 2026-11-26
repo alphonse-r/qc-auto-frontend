@@ -75,6 +75,8 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
     expect(disabled).toEqual([
       ['CODE_INCONNU_DEMO', 'inconnu du catalogue'],
       ['GRP_LABEL_CONFLICT', null],
+      // Sorti du catalogue au contrat 0.94, toujours écarté dans cette campagne.
+      ['TRK_ABANDONED', 'inconnu du catalogue'],
     ])
     expect(thresholdRows(wrapper)).toEqual([
       ['TRK_KEYFRAME_SPACING', 'spacing', '0,12345', 'déduite du lot', []],

@@ -9,7 +9,12 @@ import {
   FAKE_IDAH_PROFILE_DOWN_TOKEN,
   FAKE_IDAH_TOKENS,
 } from '@/mocks/session'
-import { createFakeTransport, idahAccountToken } from '@/mocks/transport'
+import {
+  createFakeTransport,
+  idahAccountToken,
+  NO_CAMPAIGN_LOT,
+  NO_CAMPAIGN_WARNING,
+} from '@/mocks/transport'
 import { createTestApi, TEST_API_BASE_URL } from '../../../tests/support/api'
 
 const PAGE = { limit: 50, offset: 0 }
@@ -256,9 +261,16 @@ describe('les contrôles lancés', () => {
     expect(result.notes).toBeNull()
   })
 
+  it('un lot sans campagne : contrôlé quand même, campagne nulle et phrase constante (contrat 0.94)', async () => {
+    const { api } = createTestApi('admin')
+    const result = await api.launchDatasetRun(NO_CAMPAIGN_LOT)
+    expect(result.campaign).toBeNull()
+    expect(result.warnings).toEqual([NO_CAMPAIGN_WARNING])
+    expect(result.warnings[0]).not.toContain(NO_CAMPAIGN_LOT)
+  })
+
   it('rendent le refus du serveur, affiché tel quel', async () => {
     const { api } = createTestApi('admin')
-    await expect(api.launchDatasetRun('sans-campagne')).rejects.toMatchObject({ kind: 'invalid' })
     await expect(api.launchFileRun('absent.upd')).rejects.toMatchObject({
       kind: 'notFound',
       message: 'Lot introuvable dans le dossier des lots',

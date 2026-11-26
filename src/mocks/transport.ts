@@ -207,6 +207,13 @@ export const UNREADABLE_REFERENTIAL_FILE = detail(
     'campagne est dans les journaux du serveur.',
 )
 
+/** Un lot qu'aucune campagne démarrée ne retient (contrat 0.94). */
+export const NO_CAMPAIGN_LOT = 'sans-campagne'
+
+/** La phrase constante du serveur pour un lot sans campagne (contrat 0.94). */
+export const NO_CAMPAIGN_WARNING =
+  "Aucune campagne ne correspond à ce lot : il est contrôlé avec les réglages par défaut (consigne d'images-clés déduite du lot, aucun contrôle écarté)."
+
 /** Le refus du référentiel pour ce lot, s'il y en a un (contrats 0.39 et 0.40). */
 function referentialRefusal(datasetId: unknown): FakeReply | null {
   if (datasetId === UNREADABLE_REFERENTIAL_LOT) return UNREADABLE_REFERENTIAL
@@ -1437,11 +1444,15 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     '/runs/dataset',
     ({ json: body }) => {
       const datasetId = (body as { dataset_id?: unknown } | null)?.dataset_id
-      if (datasetId === 'sans-campagne') {
-        return detail(
-          422,
-          'Aucune campagne ne correspond à ce lot. Déclarez sa campagne en base avant de le contrôler.',
-        )
+      // Un lot sans campagne n'est plus refusé (contrat 0.94) : 201, campagne nulle, et la
+      // phrase constante dans warnings ; il est contrôlé avec les réglages par défaut.
+      if (datasetId === NO_CAMPAIGN_LOT) {
+        return json(201, {
+          ...launchedRun(NO_CAMPAIGN_LOT, null),
+          campaign: null,
+          warnings: [NO_CAMPAIGN_WARNING],
+          comparison: null,
+        })
       }
       const refusal = referentialRefusal(datasetId)
       if (refusal) {

@@ -36,7 +36,7 @@ const { api } = createTestApi('admin')
 
 describe('le faux serveur, les cellules CSV', () => {
   it('met entre guillemets une valeur à virgule, à guillemet ou à saut de ligne', () => {
-    expect(csvCell('TRK_ABANDONED')).toBe('TRK_ABANDONED')
+    expect(csvCell('TRK_SEGMENT_JUMP')).toBe('TRK_SEGMENT_JUMP')
     expect(csvCell(42)).toBe('42')
     expect(csvCell('Objet abandonné, puis repris')).toBe('"Objet abandonné, puis repris"')
     expect(csvCell('Le « cadre "serré" »')).toBe('"Le « cadre ""serré"" »"')
@@ -100,11 +100,11 @@ describe("le faux serveur, l'export d'une campagne", () => {
   it("le tableau par annotateur : une colonne par code, dans l'ordre alphabétique, et leurs sommes", async () => {
     const lines = await campaignCsv(3, 'annotators')
     expect(lines).toEqual([
-      'annotateur,alertes,CLS_UNDEFINED_RATE,GEO_OUT_OF_BOUNDS,REGLE_RETIREE_DEMO,STR_EXPORT_INCOHERENT,TRK_ABANDONED,TRK_KEYFRAME_SPACING',
-      'annotateur.un@exemple.test,180,0,80,0,0,0,100',
-      'annotateur.deux@exemple.test,124,0,10,4,40,50,20',
+      'annotateur,alertes,CLS_UNDEFINED_RATE,GEO_OUT_OF_BOUNDS,REGLE_RETIREE_DEMO,STR_EXPORT_INCOHERENT,TRK_KEYFRAME_SPACING,TRK_SEGMENT_JUMP',
+      'annotateur.un@exemple.test,180,0,80,0,0,100,0',
+      'annotateur.deux@exemple.test,124,0,10,4,40,20,50',
       '(sans annotateur),6,6,0,0,0,0,0',
-      'Total,310,6,90,4,40,50,120',
+      'Total,310,6,90,4,40,120,50',
     ])
   })
 

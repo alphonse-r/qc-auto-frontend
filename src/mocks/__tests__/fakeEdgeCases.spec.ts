@@ -207,7 +207,7 @@ describe('le faux serveur, campagnes', () => {
         ['Campagne essai', 0, 0],
         // 3 seuils de TRK_KEYFRAME_SPACING, 1 pour la règle inconnue, 1 pour la valeur posée
         // à la place des seuils de GEO_OUT_OF_BOUNDS (contrat 0.34).
-        ['Campagne mal remplie', 2, 5],
+        ['Campagne mal remplie', 3, 5],
       ],
     )
     // L'opérateur ne lit pas les campagnes ; le project manager, depuis la ligne F, lit les

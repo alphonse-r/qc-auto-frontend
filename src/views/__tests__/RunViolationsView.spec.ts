@@ -117,7 +117,7 @@ describe("E5 Alertes d'un contrôle", () => {
     const rules = wrapper.findAll('#filtre-regle option').map((option) => option.text())
     expect(rules[0]).toBe('Toutes les règles')
     expect(rules).toContain('TRK_KEYFRAME_SPACING · Images-clés trop espacées')
-    expect(rules.some((label) => label.startsWith('TRK_ABANDONED'))).toBe(false)
+    expect(rules.some((label) => label.startsWith('TRK_SEGMENT_JUMP'))).toBe(false)
     const videos = wrapper.findAll('#filtre-video option').map((option) => option.text())
     expect(videos).toEqual([
       'Toutes les vidéos',

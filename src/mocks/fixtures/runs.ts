@@ -101,10 +101,10 @@ export const RUNS: Record<number, Run> = {
         recipient: 'Développeur',
       },
       {
-        code: 'TRK_ABANDONED',
+        code: 'TRK_SEGMENT_JUMP',
         status: 'SKIPPED_NOT_APPLICABLE',
         violations: 0,
-        reason: 'Information absente du lot : fin de présence des objets (TRACK_END).',
+        reason: 'Information absente du lot : dimensions des images (MEDIA_DIMENSIONS).',
         duration_ms: 0,
         severity: 'LOW',
         recipient: 'Annotateur',

@@ -184,7 +184,7 @@ describe("Statistiques d'une campagne, pour le project manager : ses chiffres (p
     expect(regles.map((tr) => tr.find('code').text())).toEqual([
       'TRK_KEYFRAME_SPACING',
       'GEO_OUT_OF_BOUNDS',
-      'TRK_ABANDONED',
+      'TRK_SEGMENT_JUMP',
       'CLS_UNDEFINED_RATE',
     ])
     for (const [i, n] of ['120', '90', '50', '6'].entries()) {
@@ -222,7 +222,7 @@ describe("Statistiques d'une campagne, pour le project manager : ses chiffres (p
     const deux = ligne(zone(wrapper, 'Alertes par annotateur'), 'annotateur.deux@exemple.test')
     expect(nombres(deux)).toContain('80')
     expect(nombres(deux)).not.toContain('124')
-    expect(deux.text()).toContain('TRK_ABANDONED')
+    expect(deux.text()).toContain('TRK_SEGMENT_JUMP')
   })
 
   it('le tableau par lot : 75, 46 et 15, et GEO_OUT_OF_BOUNDS en tête pour les navires', async () => {

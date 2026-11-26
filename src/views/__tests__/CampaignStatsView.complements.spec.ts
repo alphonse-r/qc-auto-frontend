@@ -33,7 +33,7 @@ describe("Statistiques d'une campagne : compléments", () => {
               total: 1,
               covered_entries: 1,
               runs_with_failed_rules: 0,
-              by_rule: [{ code: 'TRK_ABANDONED', count: 1 }],
+              by_rule: [{ code: 'TRK_SEGMENT_JUMP', count: 1 }],
               by_severity: [{ severity: 'LOW', count: 1 }],
               by_recipient: [{ recipient: 'Annotateur', count: 1 }],
             },

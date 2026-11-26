@@ -25,6 +25,7 @@ describe('Configurer une campagne : les familles de règles', () => {
       'Groupes',
       'Classification',
       'Structure',
+      'Attributs',
     ])
     expect(families.every((f) => (f.element as HTMLDetailsElement).open)).toBe(true)
     const summaries = families.map((f) => f.find('.family-summary').text())
