@@ -237,12 +237,21 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
           la leur.
         </p>
         <p>Elle entre dans les statistiques.</p>
-        <p>Quand plusieurs campagnes démarrées retiennent un même lot, le serveur choisit :</p>
-        <ol class="list-decimal space-y-1 ps-5">
-          <li>une campagne du projet du lot passe avant une campagne sans projet ;</li>
-          <li>puis celle dont le motif est le plus long ;</li>
-          <li>puis celle au plus petit identifiant.</li>
-        </ol>
+        <!-- La règle de choix, utile mais secondaire : repliée (proposition tranchée le
+             2026-11-26). -->
+        <details class="choice rounded-xl ring-1 ring-slate-200">
+          <summary class="cursor-pointer px-4 py-3 font-medium text-slate-900">
+            Si plusieurs campagnes retiennent un même lot
+          </summary>
+          <div class="space-y-2 px-4 pb-4">
+            <p>Quand plusieurs campagnes démarrées retiennent un même lot, le serveur choisit :</p>
+            <ol class="list-decimal space-y-1 ps-5">
+              <li>une campagne du projet du lot passe avant une campagne sans projet ;</li>
+              <li>puis celle dont le motif est le plus long ;</li>
+              <li>puis celle au plus petit identifiant.</li>
+            </ol>
+          </div>
+        </details>
       </div>
     </section>
 
