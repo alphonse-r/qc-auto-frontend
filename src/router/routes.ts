@@ -133,9 +133,9 @@ export const routes: RouteRecordRaw[] = [
     },
   },
   {
-    // Démarrer une campagne en préparation (contrat 0.82, ligne I) : la page est la
-    // confirmation d'un geste sans retour.
-    path: '/campagnes/:campaignId(\\d+)/demarrer',
+    // Activer les réglages d'une campagne en préparation (POST /campaigns/{id}/start,
+    // contrats 0.82 et 0.94) : la page est la confirmation d'un geste sans retour.
+    path: '/campagnes/:campaignId(\\d+)/activer',
     name: 'campaign-start',
     component: CampaignStartView,
     meta: {
@@ -143,6 +143,12 @@ export const routes: RouteRecordRaw[] = [
       access: PERMISSIONS['campaign.start'],
       section: 'campaigns',
     },
+  },
+  {
+    // L'ancienne adresse de l'activation : un lien gardé continue de marcher (décision du
+    // chef de projet, 2026-11-26). La garde de navigation s'applique à l'arrivée.
+    path: '/campagnes/:campaignId(\\d+)/demarrer',
+    redirect: (to) => ({ name: 'campaign-start', params: { campaignId: to.params.campaignId } }),
   },
   {
     // Les statistiques d'une campagne, pour l'admin et le project manager de ses projets
