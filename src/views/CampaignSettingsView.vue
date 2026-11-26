@@ -588,17 +588,24 @@ const changeLine = computed(() => {
       <details
         v-for="family in families"
         :key="family.label"
-        class="family border-b border-slate-100"
+        class="family group border-b border-slate-100"
         :open="!folded[family.label]"
         @toggle="onFamilyToggle(family.label, $event)"
       >
         <summary
-          class="flex cursor-pointer flex-wrap items-baseline justify-between gap-x-3 gap-y-1 bg-slate-50/60 px-5 py-3"
+          class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-slate-50/60 px-5 py-3 [&::-webkit-details-marker]:hidden"
         >
           <h3 class="text-sm font-semibold text-slate-900">{{ family.label }}</h3>
-          <span class="family-summary text-[13px] text-slate-600">{{
-            familyLine(family.rules)
-          }}</span>
+          <span class="flex items-center gap-2">
+            <span class="family-summary text-[13px] text-slate-600">{{
+              familyLine(family.rules)
+            }}</span>
+            <!-- Le signe qu'elle se replie, tourné quand elle est ouverte. -->
+            <AppIcon
+              name="chevron-down"
+              class="size-4 text-slate-500 transition-transform group-open:rotate-180"
+            />
+          </span>
         </summary>
         <div class="px-5">
           <section
@@ -651,11 +658,20 @@ const changeLine = computed(() => {
                   :key="param.name"
                   class="field threshold gap-x-3 gap-y-1 sm:grid sm:grid-cols-[12rem_8rem_1fr_auto] sm:items-center"
                 >
-                  <label
-                    :for="`seuil-${rule.code}-${param.name}`"
-                    class="field-label mono mb-0 break-all"
-                    >{{ param.name }}</label
-                  >
+                  <!-- La puce à côté du nom : « Revenir au défaut » garde sa place d'une ligne à
+                       l'autre (revue visuelle d'ux-designer). -->
+                  <div class="flex flex-wrap items-center gap-2">
+                    <label
+                      :for="`seuil-${rule.code}-${param.name}`"
+                      class="field-label mono mb-0 break-all"
+                      >{{ param.name }}</label
+                    >
+                    <span
+                      v-if="differsFromDefault(rule, param)"
+                      class="modified inline-flex items-center rounded-md bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-800 ring-1 ring-brand-200 ring-inset"
+                      >Modifié</span
+                    >
+                  </div>
                   <input
                     :id="`seuil-${rule.code}-${param.name}`"
                     v-model="texts[rule.code]![param.name]"
@@ -677,11 +693,6 @@ const changeLine = computed(() => {
                   <div class="threshold-row flex flex-wrap items-center gap-2">
                     <BaseButton variant="ghost" size="sm" @click="revert(rule, param.name)"
                       >Revenir au défaut</BaseButton
-                    >
-                    <span
-                      v-if="differsFromDefault(rule, param)"
-                      class="modified inline-flex items-center rounded-md bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-800 ring-1 ring-brand-200 ring-inset"
-                      >Modifié</span
                     >
                   </div>
                   <p
