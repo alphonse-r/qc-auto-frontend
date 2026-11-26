@@ -8,6 +8,7 @@ import { RULES } from '@/mocks/fixtures/rules'
 import { MY_VIOLATIONS } from '@/mocks/fixtures/runs'
 import type { FakeReply, FakeTransportOptions } from '@/mocks/transport'
 import { createTestApi } from '../../../tests/support/api'
+import { held } from '../../../tests/support/held'
 import { mountAs } from '../../../tests/support/mountAs'
 
 /**
@@ -23,21 +24,6 @@ async function open(access: AccessType, path: string, fake: FakeTransportOptions
   const mounted = await mountAs(access, App, path, { fake })
   await flushPromises()
   return mounted
-}
-
-/** Une réponse tenue en suspens (outil de la PR #16), libérée par le test. */
-function held() {
-  let release: (reply: FakeReply) => void = () => undefined
-  return {
-    handler: () =>
-      new Promise<FakeReply>((resolve) => {
-        release = resolve
-      }),
-    release: async (reply: FakeReply) => {
-      release(reply)
-      await flushPromises()
-    },
-  }
 }
 
 /** La réponse normale d'une route, telle que le faux serveur la donne à cet accès. */
@@ -138,9 +124,12 @@ describe('E2 Lots : derniers contrôles et état du service', () => {
     expect(hasAlert(wrapper)).toBe(false)
   })
 
+  // Ligne G (précision 1 d'architect) : le repli sur un 403 ne vaut plus que pour l'admin ;
+  // le project manager y reçoit « accès refusé » (RunsProjectManager.spec.ts). Ce test le
+  // prouvait avec le jeton fictif du project manager, il le prouve avec celui de l'admin.
   it('la liste tarde : la ligne du service et le chargement, puis le repli sur un 403', async () => {
     const runs = held()
-    const { wrapper } = await open('projectManager', '/lots', {
+    const { wrapper } = await open('admin', '/lots', {
       overrides: { 'GET /runs': runs.handler },
     })
     expect(wrapper.find('.health').text()).toContain('disponible')

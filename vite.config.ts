@@ -42,7 +42,7 @@ export default defineConfig(({ command, mode }) => {
     // aucun `host` ouvert sur le réseau. « localhost » plutôt que 127.0.0.1, parce que
     // c'est l'origine que le backend autorise (QC_CORS_ORIGINS=http://localhost:5173).
     server: {
-      host: '0.0.0.0',
+      host: 'localhost',
       port: 5173,
       strictPort: true,
     },

@@ -1,19 +1,30 @@
 import { apiPath, type ApiClient } from '@/api/client'
+import { ApiError, MESSAGES } from '@/api/errors'
+import { isProjectId } from '@/labels/project'
 import type {
+  CampaignAnnotators,
+  CampaignCreate,
+  CampaignHistory,
+  CampaignUpdate,
+  CampaignDatasets,
   CampaignDetail,
   CampaignList,
+  CampaignStats,
   DatasetList,
   DatasetRuns,
+  GlobalStats,
   Health,
   LoginResponse,
   Me,
   MyViolations,
+  ProjectList,
   Rule,
   Run,
   RunEntries,
   RunList,
   RunResult,
   RunViolations,
+  StatsDay,
 } from '@/api/types'
 
 /** Pagination : `limit` est toujours passé explicitement (contrat, section 1). */
@@ -21,6 +32,46 @@ export interface PageRequest {
   limit: number
   offset: number
 }
+
+/** La période des statistiques : les deux jours, ou aucun (la période par défaut). */
+export interface StatsPeriodRequest {
+  from?: StatsDay
+  to?: StatsDay
+}
+
+/**
+ * Un projet pour restreindre une lecture (contrat 0.70, ligne U) : son identifiant
+ * (`platform_project_id`). Le paramètre ne fait que restreindre.
+ */
+export interface ProjectFilter {
+  project?: string
+}
+
+/**
+ * Seul un projet absent veut dire « sans filtre ». Un projet fourni mais vide ou mal formé
+ * ne part pas : le client retire les valeurs vides de l'adresse, et la demande lirait alors
+ * tout (revue d'architect). Elle échoue comme le refus que le serveur aurait donné.
+ */
+function withProject<T>(project: string | undefined, send: () => Promise<T>): Promise<T> {
+  if (project !== undefined && !isProjectId(project)) {
+    return Promise.reject(new ApiError('invalid', MESSAGES.invalid, null, null))
+  }
+  return send()
+}
+
+/** Les tableaux qu'une campagne exporte en CSV (contrat 0.63). */
+export const CAMPAIGN_EXPORT_TABLES = [
+  'by_rule',
+  'by_severity',
+  'by_recipient',
+  'annotators',
+  'datasets',
+] as const
+export type CampaignExportTable = (typeof CAMPAIGN_EXPORT_TABLES)[number]
+
+/** Les tableaux que l'ensemble exporte en CSV (contrat 0.57). */
+export const GLOBAL_EXPORT_TABLES = ['by_rule', 'by_severity', 'by_recipient', 'campaigns'] as const
+export type GlobalExportTable = (typeof GLOBAL_EXPORT_TABLES)[number]
 
 export interface ViolationFilters {
   rule?: string
@@ -41,12 +92,25 @@ export function createApi(client: ApiClient) {
         login: true,
       }),
 
+    /**
+     * Connexion avec un compte IDAH, relayée par QC-auto (contrat 0.46). L'e-mail part tel
+     * qu'il est saisi, casse comprise. Comme pour `login`, un 401 n'y est pas une session
+     * expirée.
+     */
+    idahLogin: (email: string, password: string) =>
+      client.request<LoginResponse>('POST', '/auth/idah/login', {
+        json: { email, password },
+        login: true,
+      }),
+
     getMe: (signal?: AbortSignal) => client.request<Me>('GET', '/auth/me', { signal }),
 
     listRules: (signal?: AbortSignal) => client.request<Rule[]>('GET', '/rules', { signal }),
 
-    listRuns: (page: PageRequest, dataset?: string, signal?: AbortSignal) =>
-      client.request<RunList>('GET', '/runs', { query: { ...page, dataset }, signal }),
+    listRuns: (page: PageRequest & ProjectFilter, dataset?: string, signal?: AbortSignal) =>
+      withProject(page.project, () =>
+        client.request<RunList>('GET', '/runs', { query: { ...page, dataset }, signal }),
+      ),
 
     getRun: (runId: number, signal?: AbortSignal) =>
       client.request<Run>('GET', apiPath`/runs/${runId}`, { signal }),
@@ -74,14 +138,125 @@ export function createApi(client: ApiClient) {
         signal,
       }),
 
-    listDatasets: (page: PageRequest, signal?: AbortSignal) =>
-      client.request<DatasetList>('GET', '/datasets', { query: { ...page }, signal }),
+    listDatasets: (page: PageRequest & ProjectFilter, signal?: AbortSignal) =>
+      withProject(page.project, () =>
+        client.request<DatasetList>('GET', '/datasets', { query: { ...page }, signal }),
+      ),
 
-    listCampaigns: (page: PageRequest, signal?: AbortSignal) =>
-      client.request<CampaignList>('GET', '/campaigns', { query: { ...page }, signal }),
+    /** Contrat 0.78 : jamais renvoyée d'elle-même ; un second envoi répondrait 409. */
+    createCampaign: (body: CampaignCreate) =>
+      client.request<CampaignDetail>('POST', '/campaigns', { json: body }),
+
+    /** Contrat 0.79 : une campagne en préparation ; jamais renvoyée d'elle-même. */
+    updateCampaign: (campaignId: number, body: CampaignUpdate) =>
+      client.request<CampaignDetail>('PATCH', apiPath`/campaigns/${campaignId}`, { json: body }),
+
+    /** Contrat 0.82 : sans retour ; la raison, facultative, part seule si elle est donnée. */
+    startCampaign: (campaignId: number, reason?: string) =>
+      client.request<CampaignDetail>('POST', apiPath`/campaigns/${campaignId}/start`, {
+        ...(reason === undefined ? {} : { json: { reason } }),
+      }),
+
+    listCampaignHistory: (campaignId: number, page: PageRequest, signal?: AbortSignal) =>
+      client.request<CampaignHistory>('GET', apiPath`/campaigns/${campaignId}/history`, {
+        query: { ...page },
+        signal,
+      }),
+
+    listCampaigns: (page: PageRequest & ProjectFilter, signal?: AbortSignal) =>
+      withProject(page.project, () =>
+        client.request<CampaignList>('GET', '/campaigns', { query: { ...page }, signal }),
+      ),
+
+    /** Les projets de l'appelant (contrat 0.70, ligne U) : une question à IDAH par demande. */
+    listProjects: (page: PageRequest, signal?: AbortSignal) =>
+      client.request<ProjectList>('GET', '/projects', { query: { ...page }, signal }),
 
     getCampaign: (campaignId: number, signal?: AbortSignal) =>
       client.request<CampaignDetail>('GET', apiPath`/campaigns/${campaignId}`, { signal }),
+
+    /**
+     * Les statistiques d'une campagne (contrat 0.56). Sans période, le serveur prend les
+     * 30 derniers jours. À demander l'une après l'autre avec `listCampaignAnnotators`,
+     * jamais ensemble : le serveur n'accepte que deux calculs à la fois.
+     */
+    getCampaignStats: (campaignId: number, period: StatsPeriodRequest, signal?: AbortSignal) =>
+      client.request<CampaignStats>('GET', apiPath`/campaigns/${campaignId}/stats`, {
+        query: { from: period.from, to: period.to },
+        signal,
+      }),
+
+    /**
+     * Le tableau par lot d'une campagne (contrat 0.63), sur la période rendue par
+     * `getCampaignStats` : un calcul de plus, demandé après elle, jamais en même temps.
+     */
+    listCampaignDatasets: (
+      campaignId: number,
+      period: StatsPeriodRequest,
+      page: PageRequest,
+      signal?: AbortSignal,
+    ) =>
+      client.request<CampaignDatasets>('GET', apiPath`/campaigns/${campaignId}/stats/datasets`, {
+        query: { from: period.from, to: period.to, ...page },
+        signal,
+      }),
+
+    listCampaignAnnotators: (
+      campaignId: number,
+      to: StatsDay | undefined,
+      page: PageRequest,
+      signal?: AbortSignal,
+    ) =>
+      client.request<CampaignAnnotators>(
+        'GET',
+        apiPath`/campaigns/${campaignId}/stats/annotators`,
+        { query: { to, ...page }, signal },
+      ),
+
+    /**
+     * Les statistiques de l'ensemble et le tableau par campagne (contrat 0.56, admin). Un
+     * calcul comme les autres : jamais en même temps qu'une autre demande de statistiques.
+     */
+    getStats: (
+      period: StatsPeriodRequest & ProjectFilter,
+      page: PageRequest,
+      signal?: AbortSignal,
+    ) =>
+      withProject(period.project, () =>
+        client.request<GlobalStats>('GET', '/stats', {
+          query: { from: period.from, to: period.to, project: period.project, ...page },
+          signal,
+        }),
+      ),
+
+    /**
+     * Un tableau d'une campagne en CSV, entier (contrat 0.57 et 0.63) : des octets, jamais
+     * relus comme du texte. Un calcul comme les autres : jamais avec une autre demande de
+     * statistiques.
+     */
+    exportCampaignStats: (
+      campaignId: number,
+      table: CampaignExportTable,
+      period: StatsPeriodRequest,
+      signal?: AbortSignal,
+    ) =>
+      client.requestBlob('GET', apiPath`/campaigns/${campaignId}/stats/export`, {
+        query: { table, from: period.from, to: period.to },
+        signal,
+      }),
+
+    /** Un tableau de l'ensemble en CSV, entier (contrat 0.57, admin). */
+    exportStats: (
+      table: GlobalExportTable,
+      period: StatsPeriodRequest & ProjectFilter,
+      signal?: AbortSignal,
+    ) =>
+      withProject(period.project, () =>
+        client.requestBlob('GET', '/stats/export', {
+          query: { table, from: period.from, to: period.to, project: period.project },
+          signal,
+        }),
+      ),
 
     listMyViolations: (state: 'todo' | 'all', page: PageRequest, signal?: AbortSignal) =>
       client.request<MyViolations>('GET', '/me/violations', { query: { state, ...page }, signal }),

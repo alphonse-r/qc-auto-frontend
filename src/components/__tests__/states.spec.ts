@@ -34,7 +34,7 @@ describe('LoadingState', () => {
 
 describe('ErrorState', () => {
   /** La zone en erreur et la pile de bulles, dans la même page. */
-  function monter(props: { message: string; retryable?: boolean; placeholder?: boolean }) {
+  function monter(props: { message: string; retryable?: boolean }) {
     const pinia = createPinia()
     const Page = defineComponent({
       render: () => [
@@ -47,41 +47,31 @@ describe('ErrorState', () => {
     return { wrapper, retries, store: useNotificationsStore(pinia) }
   }
 
-  it("dit l'erreur dans une bulle, comme du texte, jamais dans la zone ni comme du HTML", () => {
-    const { wrapper } = monter({ message: '<img src=x onerror=alert(1)>' })
-    expect(wrapper.find('[role="alert"]').text()).toContain('<img src=x onerror=alert(1)>')
+  it('affiche le message comme du texte, jamais comme du HTML', () => {
+    const { wrapper, store } = monter({ message: '<img src=x onerror=alert(1)>' })
+    expect(wrapper.find('.error[role="alert"]').text()).toContain('<img src=x onerror=alert(1)>')
     expect(wrapper.find('img').exists()).toBe(false)
-    expect(wrapper.find('.unavailable').text()).not.toContain('<img')
-    expect(wrapper.find('.unavailable').text()).toContain('Contenu indisponible pour le moment.')
+    // La bulle sert aux messages passagers (ADR 0007) : aucune pour une zone en erreur.
+    expect(store.notifications).toEqual([])
   })
 
-  it('propose « Réessayer » dans la zone et dans la bulle, sauf si l’écran ne le permet pas', async () => {
+  it("propose « Réessayer », sauf si l'écran ne le permet pas", async () => {
     const avec = monter({ message: 'Le service est momentanément indisponible.' })
-    await avec.wrapper.find('.unavailable button').trigger('click')
-    await avec.wrapper.find('[role="alert"] button').trigger('click')
-    expect(avec.retries).toHaveLength(2)
+    await avec.wrapper.find('.error button').trigger('click')
+    expect(avec.retries).toHaveLength(1)
 
     const sans = monter({ message: 'Introuvable.', retryable: false })
-    expect(sans.wrapper.find('.unavailable button').exists()).toBe(false)
-    expect(sans.wrapper.findAll('[role="alert"] button').map((b) => b.text())).toEqual([''])
+    expect(sans.wrapper.find('.error').text()).toContain('Introuvable.')
+    expect(sans.wrapper.find('.error button').exists()).toBe(false)
   })
 
-  it('sans état de zone, ne montre que la bulle', () => {
-    const { wrapper } = monter({ message: 'Catalogue indisponible.', placeholder: false })
-    expect(wrapper.find('.unavailable').exists()).toBe(false)
-    const bulle = wrapper.find('[role="alert"]')
-    expect(bulle.find('p').text()).toBe('Catalogue indisponible.')
-    expect(bulle.find('button').text()).toBe('Réessayer')
-  })
-
-  it('ferme sa bulle quand la zone n’est plus en erreur, et la remplace si le message change', async () => {
+  it('suit le message de la zone sans jamais ouvrir de bulle', async () => {
     const pinia = createPinia()
     const zone = mount(ErrorState, { props: { message: 'Panne A' }, global: { plugins: [pinia] } })
     const store = useNotificationsStore(pinia)
-    expect(store.notifications.map((n) => n.message)).toEqual(['Panne A'])
     await zone.setProps({ message: 'Panne B' })
-    expect(store.notifications.map((n) => n.message)).toEqual(['Panne B'])
-    zone.unmount()
+    expect(zone.text()).toContain('Panne B')
+    expect(zone.text()).not.toContain('Panne A')
     expect(store.notifications).toEqual([])
   })
 })

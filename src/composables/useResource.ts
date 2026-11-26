@@ -8,6 +8,11 @@ export interface Resource<T> {
   loading: Ref<boolean>
   /** Charge (ou recharge) la ressource. Une demande encore en cours est annulée. */
   reload: () => Promise<void>
+  /**
+   * Revient à l'état de départ : la demande en cours est annulée, la donnée et l'erreur
+   * oubliées. Pour un écran dont la seconde demande attend la première.
+   */
+  reset: () => void
 }
 
 /**
@@ -45,6 +50,14 @@ export function useResource<T>(load: (signal: AbortSignal) => Promise<T>): Resou
     }
   }
 
+  function reset(): void {
+    controller?.abort()
+    controller = null
+    data.value = null
+    error.value = null
+    loading.value = false
+  }
+
   if (getCurrentScope()) {
     onScopeDispose(() => {
       controller?.abort()
@@ -52,5 +65,5 @@ export function useResource<T>(load: (signal: AbortSignal) => Promise<T>): Resou
     })
   }
 
-  return { data, error, loading, reload }
+  return { data, error, loading, reload, reset }
 }

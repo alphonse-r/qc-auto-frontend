@@ -146,6 +146,9 @@ export interface RunResult {
 /** GET /runs/{run_id} (section 3). */
 export interface Run extends WithLaunchedBy {
   run_id: number
+  /** Le projet du contrôle (contrat 0.75, ligne G) ; null pour un contrôle sans projet. */
+  platform: string | null
+  platform_project_id: string | null
   dataset: string
   campaign: string | null
   capabilities: string[]
@@ -232,6 +235,9 @@ export interface RunViolations extends Page {
 /** Un contrôle dans l'historique d'un lot. */
 export interface DatasetRun extends WithLaunchedBy {
   run_id: number
+  /** Le projet du contrôle (contrat 0.75, ligne G) ; null pour un contrôle sans projet. */
+  platform: string | null
+  platform_project_id: string | null
   /** Contrat 0.16 : la même ligne que dans GET /runs. À faire évoluer. */
   dataset?: string
   started_at: IsoDate
@@ -259,6 +265,9 @@ export interface DatasetRuns {
 /** Un contrôle de GET /runs (section 4, existe depuis le contrat 0.19). */
 export interface RunSummary extends WithLaunchedBy {
   run_id: number
+  /** Le projet du contrôle (contrat 0.75, ligne G) ; null pour un contrôle sans projet. */
+  platform: string | null
+  platform_project_id: string | null
   dataset: string
   campaign: string | null
   started_at: IsoDate
@@ -299,15 +308,19 @@ export interface MyViolations extends Page {
 /** Un lot accessible dans IDAH (GET /datasets, section 4, à créer). */
 export interface Dataset {
   dataset_id: string
-  name: string
+  /** null quand IDAH donne un texte illisible (contrat 0.89). */
+  name: string | null
   project_id: string
-  project: string
+  project: string | null
+  /**
+   * Le statut du lot dans IDAH, lu à cette demande, jamais gardé ni décidé par QC-auto
+   * (contrat 0.89) ; null si IDAH ne le donne pas ou donne autre chose.
+   */
+  status: OpenString<'pending' | 'in_progress' | 'completed'> | null
 }
 
-/** GET /datasets : pas de total, IDAH n'en donne pas. */
-export interface DatasetList {
-  limit: number
-  offset: number
+/** GET /datasets : la route lit toute la liste dans IDAH, puis trie et découpe (contrat 0.89). */
+export interface DatasetList extends Page {
   datasets: Dataset[]
 }
 
@@ -340,6 +353,64 @@ export interface CampaignSummary {
   created_at: IsoDate
   disabled_rules_count: number
   thresholds_count: number
+  /** Le projet lié, comme dans le détail (contrat 0.70, ligne U) ; null sans projet. */
+  platform: string | null
+  platform_project_id: string | null
+  /** Contrat 0.78 : l'état, et la date du démarrage, null en préparation. */
+  state: CampaignState
+  started_at: IsoDate | null
+}
+
+/**
+ * L'état d'une campagne (contrat 0.78) : en préparation, elle ne s'applique à aucun lot ;
+ * démarrée, elle règle les contrôles de ses lots. Une autre valeur s'affiche telle quelle.
+ */
+export type CampaignState = OpenString<'preparation' | 'started'>
+
+/** POST /campaigns : le corps. `platform_project_id` part toujours, null compris (admin). */
+export interface CampaignCreate {
+  name: string
+  dataset_pattern: string
+  platform_project_id: string | null
+}
+
+/**
+ * PATCH /campaigns/{campaign_id} (contrat 0.79) : au moins un des quatre premiers champs.
+ * `disabled_rules` est la liste entière des règles écartées que l'appelant peut régler ;
+ * `thresholds` fusionne, un `null` rend le paramètre à sa valeur par défaut.
+ */
+export interface CampaignUpdate {
+  name?: string
+  dataset_pattern?: string
+  disabled_rules?: string[]
+  thresholds?: Record<string, Record<string, number | null>>
+  reason?: string
+}
+
+/** Une ligne de l'historique d'une campagne (contrat 0.79). */
+export interface CampaignChange {
+  changed_at: IsoDate
+  /** Contrat 0.82 : `state` pour un démarrage. */
+  field: OpenString<'name' | 'dataset_pattern' | 'disabled_rule' | 'threshold' | 'state'>
+  rule_code: string | null
+  param: string | null
+  /**
+   * Un texte (nom, motif, état), un booléen (règle écartée), un nombre ou null (seuil) ; pour
+   * une ligne `threshold` à `param` null (seuils remis en forme, contrat 0.83), n'importe
+   * quelle valeur JSON, à afficher comme du texte.
+   */
+  old_value: unknown
+  new_value: unknown
+  reason: string | null
+  /** Vrai si l'appelant a fait le changement : « Vous », sinon « un autre responsable ». */
+  by_caller: boolean
+  /** Qui a fait le changement, pour l'admin de QC-auto seulement ; null sinon. */
+  changed_by: LaunchedBy | null
+}
+
+/** GET /campaigns/{campaign_id}/history, paginée, du plus récent au plus ancien. */
+export interface CampaignHistory extends Page {
+  changes: CampaignChange[]
 }
 
 /** GET /campaigns, paginée. */
@@ -353,12 +424,6 @@ export interface CampaignDetail {
   name: string
   dataset_pattern: string | null
   created_at: IsoDate
-  /**
-   * Ce que le moteur lit du référentiel de secours (contrat 0.36) : `none`, `declared`, ou
-   * `unreadable` (la colonne porte autre chose, et le contrôle des lots de la campagne échoue
-   * tant qu'elle n'est pas corrigée en base). Une autre valeur s'affiche telle quelle.
-   */
-  referential_status: OpenString<'none' | 'declared' | 'unreadable'>
   /** Les codes des règles désactivées, tels qu'enregistrés (un code peut être inconnu). */
   disabled_rules: string[]
   /**
@@ -367,4 +432,166 @@ export interface CampaignDetail {
    * le reste s'affiche comme du texte, signalé comme non reconnu.
    */
   thresholds: unknown
+  /** La plateforme du projet lié (`idah`), ou null pour une campagne sans projet (contrat 0.65). */
+  platform: string | null
+  /** L'identifiant du projet lié, un texte : il n'est pas toujours un nombre. Null sans projet. */
+  platform_project_id: string | null
+  /**
+   * Le droit de l'appelant sur cette campagne, calculé par le serveur (ADR 0006) : `admin`
+   * ou `gestionnaire`. L'écran s'en servira pour montrer ce qui se modifie ; il ne le
+   * devine jamais.
+   */
+  right: OpenString<'admin' | 'gestionnaire'>
+  /** Contrat 0.78 : l'état, et la date du démarrage, null en préparation. */
+  state: CampaignState
+  started_at: IsoDate | null
+  /** Qui l'a créée, rendu à l'admin seulement ; null sinon, et pour une campagne d'avant. */
+  created_by: LaunchedBy | null
+}
+
+/*
+ * Les statistiques (contrat 0.56, « Les statistiques », ligne P du backend). Deux chiffres
+ * à ne pas mélanger : l'activité d'une période, et la photo des alertes au dernier
+ * contrôle de chaque vidéo, à la fin du jour `to`.
+ */
+
+/** Un jour UTC, écrit `AAAA-MM-JJ` : un texte, jamais converti en heure locale. */
+export type StatsDay = string
+
+/** Une ligne d'une répartition. Les listes sont ordonnées, et leur somme égale le total. */
+export interface RuleCount {
+  /** Un code peut être sorti du catalogue : il reste compté sous son code. */
+  code: string
+  count: number
+}
+
+export interface SeverityCount {
+  /** `null` : règle sortie du catalogue. */
+  severity: Severity | null
+  count: number
+}
+
+export interface RecipientCount {
+  /** `null` : règle sortie du catalogue. */
+  recipient: Recipient | null
+  count: number
+}
+
+/** Ce qui a été lancé pendant la période. */
+export interface StatsActivity {
+  runs: number
+  datasets: number
+  entries: number
+}
+
+/** La photo : les alertes au dernier contrôle de chaque vidéo, à la fin du jour `to`. */
+export interface OpenAlerts {
+  total: number
+  /** Les vidéos couvertes par la photo, avec ou sans alerte. */
+  covered_entries: number
+  /** Les derniers contrôles où une règle a planté : la photo est alors incomplète. */
+  runs_with_failed_rules: number
+  by_rule: RuleCount[]
+  by_severity: SeverityCount[]
+  by_recipient: RecipientCount[]
+}
+
+/** GET /campaigns/{campaign_id}/stats. */
+export interface CampaignStats {
+  campaign: { id: number; name: string }
+  period: { from: StatsDay; to: StatsDay }
+  activity: StatsActivity
+  /** Le dernier contrôle de la campagne avant la fin du jour `to` ; null sans contrôle. */
+  last_run_at: IsoDate | null
+  open_alerts: OpenAlerts
+}
+
+/** Une ligne du tableau par annotateur. */
+export interface AnnotatorStats {
+  /** L'e-mail de qui a créé l'objet : donnée personnelle. `null` : alertes d'un lot entier. */
+  annotator: string | null
+  open_alerts: number
+  by_rule: RuleCount[]
+}
+
+/** GET /campaigns/{campaign_id}/stats/annotators, paginée. */
+export interface CampaignAnnotators extends Page {
+  campaign: { id: number; name: string }
+  to: StatsDay
+  annotators: AnnotatorStats[]
+}
+
+/** Une ligne du tableau par lot d'une campagne : l'activité du lot, puis sa photo. */
+export interface DatasetStatsRow {
+  /** Le nom du lot, tel que les contrôles l'ont enregistré. */
+  dataset: string
+  runs: number
+  entries: number
+  /** Le dernier contrôle de la campagne sur ce lot avant la fin du jour `to`. */
+  last_run_at: IsoDate | null
+  open_alerts: number
+  covered_entries: number
+  /** La règle qui signale le plus ; à égalité, le premier code ; `null` sans alerte. */
+  top_rule: RuleCount | null
+}
+
+/**
+ * GET /campaigns/{campaign_id}/stats/datasets (contrat 0.63), paginée : une ligne par lot
+ * de la campagne. La somme des lignes égale les chiffres de la campagne sur la même
+ * période.
+ */
+export interface CampaignDatasets extends Page {
+  campaign: { id: number; name: string }
+  period: { from: StatsDay; to: StatsDay }
+  datasets: DatasetStatsRow[]
+}
+
+/** Une ligne du tableau par campagne de GET /stats : l'activité, puis la photo. */
+export interface CampaignStatsRow {
+  /** `null` : les contrôles sans campagne (la ligne de commande, par exemple). */
+  campaign: {
+    id: number
+    name: string
+    /** Le projet lié (contrat 0.70, ligne U) ; null pour une campagne sans projet. */
+    platform: string | null
+    platform_project_id: string | null
+  } | null
+  runs: number
+  datasets: number
+  entries: number
+  last_run_at: IsoDate | null
+  open_alerts: number
+  covered_entries: number
+  /** La règle qui signale le plus ; à égalité, le premier code ; `null` sans alerte. */
+  top_rule: RuleCount | null
+}
+
+/**
+ * GET /stats (admin) : l'activité et la photo de toutes les campagnes, puis le tableau par
+ * campagne, paginé. Chaque chiffre d'ensemble est la somme de ses lignes.
+ */
+export interface GlobalStats extends Page {
+  period: { from: StatsDay; to: StatsDay }
+  activity: StatsActivity
+  open_alerts: OpenAlerts
+  campaigns: CampaignStatsRow[]
+}
+
+/**
+ * Un projet de l'appelant (contrat 0.70, ligne U, `GET /projects`). `name` vient d'IDAH à
+ * chaque demande, ou vaut null (toujours pour l'admin) : l'écran montre alors
+ * l'identifiant. C'est un texte d'IDAH, affiché comme du texte.
+ */
+export interface ProjectSummary {
+  platform: string
+  /** L'identifiant du projet : 1 à 64 lettres sans accent, chiffres, `-` ou `_`. */
+  platform_project_id: string
+  name: string | null
+  /** Le `total` de GET /campaigns?project=… pour le même appelant. */
+  campaigns_count: number
+}
+
+/** GET /projects, paginée. */
+export interface ProjectList extends Page {
+  projects: ProjectSummary[]
 }

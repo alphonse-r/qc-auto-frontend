@@ -1,0 +1,696 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+
+import { useApi } from '@/api'
+import { toApiError } from '@/api/errors'
+import type { CampaignDetail, CampaignUpdate, Rule, RuleParam } from '@/api/types'
+import { canConfigure, canSetRule } from '@/auth/campaignRights'
+import { useSessionStore } from '@/auth/session'
+import BaseButton from '@/components/base/BaseButton.vue'
+import BaseField from '@/components/base/BaseField.vue'
+import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
+import LoadingState from '@/components/common/LoadingState.vue'
+import { useResource } from '@/composables/useResource'
+import { campaignName } from '@/labels/campaign'
+import {
+  CAMPAIGN_FORM_MESSAGES,
+  formatThreshold,
+  nameProblem,
+  parseThreshold,
+  PATTERN_HELP,
+  patternProblem,
+  reasonProblem,
+} from '@/labels/campaignForm'
+import { formatNumber } from '@/labels/format'
+import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
+
+/**
+ * Configurer une campagne en préparation (ligne I, contrat 0.79 ; plan
+ * frontend-campagnes-configuration.md, section 2 et huit précisions d'architect).
+ *
+ * - Le détail et le catalogue se lisent une fois à l'arrivée ; le formulaire part des
+ *   valeurs lues, que « Annuler les modifications » rétablit.
+ * - Ce que la personne règle se décide sur le `right` du détail (canSetRule) : ce qu'elle
+ *   ne règle pas s'affiche sans case ni champ, et n'est jamais envoyé, même déjà écarté.
+ * - N'est envoyé que ce qui a changé, décidé sur la valeur lue et non sur le texte : la
+ *   liste entière des cases cochées si une case a changé (le serveur remplace la liste) ;
+ *   les seuls paramètres changés (le serveur fusionne). Écarter une règle abandonne ses
+ *   seuils modifiés. Un seuil se lit strictement (parseThreshold).
+ * - Ce qui est tapé reste dans l'écran, et rien ne part de lui-même.
+ */
+const api = useApi()
+const session = useSessionStore()
+const route = useRoute()
+const router = useRouter()
+
+const campaignId = computed(() => Number(route.params.campaignId))
+const campaign = useResource((signal) => api.getCampaign(campaignId.value, signal))
+const catalogue = useResource((signal) => api.listRules(signal))
+
+onMounted(() => {
+  void campaign.reload()
+  void catalogue.reload()
+})
+
+/** Les valeurs lues, figées à l'arrivée : la relecture d'un 409 ne les remplace pas. */
+const read = ref<CampaignDetail | null>(null)
+const name = ref('')
+const pattern = ref('')
+const reason = ref('')
+/** Les cases des règles que la personne règle, par code. */
+const checked = reactive<Record<string, boolean>>({})
+/** Les champs de seuil, par code puis par paramètre, tels qu'ils sont tapés. */
+const texts = reactive<Record<string, Record<string, string>>>({})
+const thresholdKey = (code: string, param: string) => `${code}:${param}`
+/** « Revenir au défaut » sur un paramètre de forme inattendue : un geste, qui envoie null. */
+const revertUnexpected = reactive<Record<string, boolean>>({})
+/** « Effacer la valeur illisible » : par règle, et pour des seuils entiers illisibles. */
+const erased = reactive<Record<string, boolean>>({})
+const eraseAll = ref(false)
+
+/** Le motif lu ; une campagne d'avant le contrat 0.78 pouvait n'en avoir aucun. */
+function readPattern(): string {
+  return read.value!.dataset_pattern ?? ''
+}
+
+/** Les paramètres réglables d'une règle ; une règle sans seuil n'en a aucun. */
+function paramsOf(rule: Rule): RuleParam[] {
+  return rule.params ?? []
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * Ce qui porte quelque chose sans être un objet (5, "x", [1], true) : illisible. Vide ou
+ * faux (`[]`, `0`, `""`, `false`, `null`), c'est « aucun seuil », comme le serveur le lit.
+ */
+function illegible(value: unknown): boolean {
+  if (isPlainObject(value) || value === undefined) return false
+  return Array.isArray(value) ? value.length > 0 : Boolean(value)
+}
+
+/** L'entrée lue d'une règle, telle quelle ; undefined si les seuils ne sont pas un objet. */
+function readEntry(code: string): unknown {
+  const all = read.value!.thresholds
+  return isPlainObject(all) ? all[code] : undefined
+}
+
+/** La valeur lue d'un paramètre, telle quelle, ou undefined. */
+function readRaw(code: string, param: string): unknown {
+  const entry = readEntry(code)
+  return isPlainObject(entry) ? entry[param] : undefined
+}
+
+/** La valeur lue d'un seuil : un nombre, ou null (le défaut, ou une forme inattendue). */
+function readThreshold(code: string, param: string): number | null {
+  const value = readRaw(code, param)
+  return readable(value) ? value : null
+}
+
+/**
+ * Un nombre que le champ sait écrire et relire à l'identique : strictement positif, d'un
+ * million au plus. Une campagne d'avant peut porter -1, 0 ou 2 000 000, posés à la main, que
+ * le serveur laisse en place (revue d'architect, section 10).
+ */
+function readable(value: unknown): value is number {
+  return typeof value === 'number' && parseThreshold(formatThreshold(value)) === value
+}
+
+/**
+ * Un paramètre enregistré que le champ ne sait pas relire (un texte, un booléen, un nombre
+ * hors des bornes), ou undefined : montré tel quel, le champ vide, rien n'en part sans geste.
+ */
+function unexpectedValue(code: string, param: string): unknown {
+  const value = readRaw(code, param)
+  return value === undefined || value === null || readable(value) ? undefined : value
+}
+
+/** Une valeur reçue, en texte : un texte tel quel, le reste en écriture JSON. */
+function rawText(value: unknown): string {
+  return typeof value === 'string' ? value : JSON.stringify(value)
+}
+
+// Le formulaire ne s'affiche qu'une fois le détail et le catalogue arrivés.
+const rules = computed<Rule[]>(() => catalogue.data.value!)
+const settable = computed(() => rules.value.filter((rule) => canSetRule(read.value!.right, rule)))
+/** Les codes écartés qui ne sont plus dans le catalogue : personne ne les règle. */
+const retired = computed(() =>
+  read.value!.disabled_rules.filter((code) => !rules.value.some((r) => r.code === code)),
+)
+
+/** Remet le formulaire aux valeurs lues. */
+function resetForm(): void {
+  const current = read.value!
+  name.value = current.name
+  pattern.value = readPattern()
+  reason.value = ''
+  for (const rule of settable.value) {
+    checked[rule.code] = current.disabled_rules.includes(rule.code)
+    resetThresholds(rule)
+  }
+  eraseAll.value = false
+  clearErrors()
+}
+
+/** Les seuils d'une règle, aux valeurs lues, sans geste en attente. */
+function resetThresholds(rule: Rule): void {
+  erased[rule.code] = false
+  for (const param of paramsOf(rule)) revertUnexpected[thresholdKey(rule.code, param.name)] = false
+  texts[rule.code] = Object.fromEntries(
+    paramsOf(rule).map((param) => {
+      const value = readThreshold(rule.code, param.name)
+      return [param.name, value === null ? '' : formatThreshold(value)]
+    }),
+  )
+}
+
+// Le formulaire part des valeurs lues, une fois le détail et le catalogue arrivés.
+watch(
+  () => [campaign.data.value, catalogue.data.value] as const,
+  ([detail, list]) => {
+    if (read.value === null && detail && list) {
+      read.value = detail
+      resetForm()
+    }
+  },
+)
+
+/** Écarter une règle abandonne ses seuils modifiés (précision 3). */
+function onToggle(rule: Rule): void {
+  if (checked[rule.code]) resetThresholds(rule)
+}
+
+/**
+ * « Revenir au défaut » vide le champ. Sur une valeur enregistrée sous une forme inattendue,
+ * c'est un geste : null partira, puisque le champ vide n'en dirait rien (précision 5).
+ */
+function revert(rule: Rule, param: string): void {
+  texts[rule.code]![param] = ''
+  if (unexpectedValue(rule.code, param) !== undefined) {
+    revertUnexpected[thresholdKey(rule.code, param)] = true
+  }
+}
+
+/** Le motif d'une campagne démarrée est figé (contrat 0.82) : du texte, qui ne part jamais. */
+const patternFrozen = computed(() => campaign.data.value?.state === 'started')
+/** Des seuils entiers illisibles : un seul geste les efface (`"thresholds": {}`). */
+const allIllegible = computed(() => illegible(read.value!.thresholds))
+
+const nameError = ref('')
+const patternError = ref('')
+const reasonError = ref('')
+const thresholdErrors = reactive<Record<string, string>>({})
+const formError = ref<{ message: string } | null>(null)
+const nothingToSave = ref(false)
+const refused = ref(false)
+const gone = ref(false)
+const startedMeanwhile = ref(false)
+const sending = ref(false)
+
+function clearErrors(): void {
+  nameError.value = ''
+  patternError.value = ''
+  reasonError.value = ''
+  for (const key of Object.keys(thresholdErrors)) delete thresholdErrors[key]
+}
+
+watch(name, () => (nameError.value = ''))
+watch(pattern, () => (patternError.value = ''))
+watch(reason, () => (reasonError.value = ''))
+
+/** Ce qui partirait, et le nombre de changements, recalculés à chaque frappe. */
+const pending = computed(() => {
+  const current = read.value!
+  const update: CampaignUpdate = {}
+  let count = 0
+  if (name.value !== current.name) {
+    update.name = name.value
+    count += 1
+  }
+  if (!patternFrozen.value && pattern.value !== readPattern()) {
+    update.dataset_pattern = pattern.value
+    count += 1
+  }
+  const toggled = settable.value.filter(
+    (rule) => checked[rule.code] !== current.disabled_rules.includes(rule.code),
+  )
+  if (toggled.length > 0) {
+    update.disabled_rules = settable.value
+      .filter((rule) => checked[rule.code])
+      .map((rule) => rule.code)
+      .sort()
+    count += toggled.length
+  }
+  const thresholds: NonNullable<CampaignUpdate['thresholds']> = {}
+  for (const rule of settable.value) {
+    if (checked[rule.code]) continue
+    // « Effacer la valeur illisible » de cette règle : `{"CODE": {}}` part, et compte.
+    if (erased[rule.code]) {
+      thresholds[rule.code] = {}
+      count += 1
+    }
+    for (const param of paramsOf(rule)) {
+      const parsed = parseThreshold(texts[rule.code]![param.name]!)
+      const reverted = revertUnexpected[thresholdKey(rule.code, param.name)] && parsed === null
+      if (!reverted && parsed === readThreshold(rule.code, param.name)) continue
+      count += 1
+      if (parsed !== undefined) {
+        thresholds[rule.code] = { ...thresholds[rule.code], [param.name]: parsed }
+      }
+    }
+  }
+  if (eraseAll.value) count += 1
+  if (Object.keys(thresholds).length > 0 || eraseAll.value) update.thresholds = thresholds
+  return { update, count }
+})
+
+/** Ce que l'écran vérifie avant l'envoi ; vrai si tout passe. */
+function validate(): boolean {
+  const current = read.value!
+  nameError.value = name.value !== current.name ? nameProblem(name.value) : ''
+  patternError.value =
+    !patternFrozen.value && pattern.value !== readPattern() ? patternProblem(pattern.value) : ''
+  reasonError.value = reasonProblem(reason.value)
+  for (const key of Object.keys(thresholdErrors)) delete thresholdErrors[key]
+  for (const rule of settable.value) {
+    if (checked[rule.code]) continue
+    for (const param of paramsOf(rule)) {
+      if (parseThreshold(texts[rule.code]![param.name]!) === undefined) {
+        thresholdErrors[thresholdKey(rule.code, param.name)] = CAMPAIGN_FORM_MESSAGES.threshold
+      }
+    }
+  }
+  return (
+    !nameError.value &&
+    !patternError.value &&
+    !reasonError.value &&
+    Object.keys(thresholdErrors).length === 0
+  )
+}
+
+const nameField = useTemplateRef<InstanceType<typeof BaseField>>('nameField')
+const patternField = useTemplateRef<InstanceType<typeof BaseField>>('patternField')
+const formElement = useTemplateRef<HTMLFormElement>('formElement')
+
+/** Le focus va sur le premier champ à corriger. */
+async function focusFirstError(): Promise<void> {
+  await nextTick()
+  if (nameError.value) nameField.value?.focus()
+  else if (patternError.value) patternField.value?.focus()
+  else formElement.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+}
+
+const MESSAGES = {
+  invalid: "Les réglages n'ont pas été enregistrés : le serveur refuse une valeur.",
+  lost: "La réponse du serveur n'est pas arrivée : les changements ont peut-être été enregistrés. Regardez l'historique avant de renvoyer.",
+} as const
+
+async function submit(): Promise<void> {
+  if (sending.value) return
+  // Chaque envoi efface le refus précédent.
+  formError.value = null
+  nothingToSave.value = false
+  if (!validate()) {
+    await focusFirstError()
+    return
+  }
+  const { update, count } = pending.value
+  if (count === 0) {
+    nothingToSave.value = true
+    return
+  }
+  // La raison part avec un changement, jamais seule ; vide, elle ne part pas.
+  const body: CampaignUpdate = reason.value === '' ? update : { ...update, reason: reason.value }
+  sending.value = true
+  try {
+    await api.updateCampaign(campaignId.value, body)
+    await router.push({ name: 'campaign', params: { campaignId: campaignId.value } })
+  } catch (caught) {
+    const error = toApiError(caught)
+    if (error.kind === 'invalid') {
+      formError.value = { message: MESSAGES.invalid }
+    } else if (error.kind === 'conflict') {
+      await explainConflict(error.message, {
+        named: body.name !== undefined,
+        patterned: body.dataset_pattern !== undefined,
+      })
+    } else if (error.kind === 'notFound') {
+      gone.value = true
+    } else if (error.kind === 'forbidden') {
+      refused.value = true
+    } else if (error.kind === 'network' || error.kind === 'timeout') {
+      formError.value = { message: MESSAGES.lost }
+    } else {
+      formError.value = { message: error.message }
+    }
+  } finally {
+    sending.value = false
+  }
+}
+
+/**
+ * Un 409 a deux causes : la campagne a démarré entre-temps, ou le nom est pris dans son
+ * projet. L'écran relit la campagne pour savoir laquelle, sans lire la phrase du serveur.
+ */
+async function explainConflict(
+  message: string,
+  sent: { named: boolean; patterned: boolean },
+): Promise<void> {
+  await campaign.reload()
+  // Une relecture en échec garde l'ancien détail : elle ne prouve rien.
+  if (campaign.error.value !== null) {
+    formError.value = { message }
+    return
+  }
+  // Démarrée entre-temps, la campagne fige son motif (contrat 0.82) : il devient du texte.
+  if (sent.patterned && campaign.data.value?.state === 'started') {
+    startedMeanwhile.value = true
+    return
+  }
+  // « Nom pris » seulement si la demande portait un nom.
+  if (!sent.named) {
+    formError.value = { message }
+    return
+  }
+  nameError.value = CAMPAIGN_FORM_MESSAGES.name.taken
+  await nextTick()
+  nameField.value?.focus()
+}
+
+const title = computed(() =>
+  read.value ? campaignName(read.value) : `Campagne n° ${campaignId.value}`,
+)
+
+const loadError = computed(() => (read.value === null ? campaign.error.value : null))
+const blocked = computed(() => refused.value || loadError.value?.kind === 'forbidden')
+/** Un droit que l'écran ne connaît pas ne règle rien. */
+const unknownRight = computed(
+  () => campaign.data.value !== null && !canConfigure(campaign.data.value),
+)
+
+/** « par défaut : 1 », ou « par défaut : déduite du lot » ; la vraie valeur, en entier. */
+function defaultText(value: number | null): string {
+  return `par défaut : ${value === null ? 'déduite du lot' : formatThreshold(value)}`
+}
+
+/** Un seuil enregistré, pour une règle que la personne ne règle pas : tel qu'il est. */
+function readText(rule: Rule, param: string): string {
+  const unexpected = unexpectedValue(rule.code, param)
+  if (unexpected !== undefined) return `enregistré : « ${rawText(unexpected)} », forme inattendue`
+  const value = readThreshold(rule.code, param)
+  return value === null ? 'valeur par défaut' : formatThreshold(value)
+}
+
+const changeLine = computed(() => {
+  const count = pending.value.count
+  return count === 1
+    ? '1 modification non enregistrée.'
+    : `${formatNumber(count)} modifications non enregistrées.`
+})
+</script>
+
+<template>
+  <BreadcrumbNav
+    v-if="!blocked"
+    :items="[
+      { label: 'Campagnes', to: { name: 'campaigns' } },
+      { label: title, to: { name: 'campaign', params: { campaignId } } },
+      { label: 'Configurer' },
+    ]"
+  />
+  <h1 tabindex="-1" class="api-text">Configurer · {{ title }}</h1>
+
+  <AccessDeniedView v-if="blocked" :heading="false" />
+
+  <template v-else-if="gone || loadError?.kind === 'notFound'">
+    <p v-if="session.access === 'admin'">Cette campagne n'existe pas ou n'existe plus.</p>
+    <p v-else>Cette campagne est introuvable, ou ne vous est pas ouverte.</p>
+    <p><RouterLink :to="{ name: 'campaigns' }">Retour aux campagnes</RouterLink></p>
+  </template>
+
+  <AccessDeniedView v-else-if="unknownRight" :heading="false" />
+
+  <ErrorState
+    v-else-if="loadError"
+    :message="loadError.message"
+    :retryable="loadError.retryable"
+    @retry="campaign.reload"
+  />
+
+  <ErrorState
+    v-else-if="catalogue.error.value && read === null"
+    :message="catalogue.error.value.message"
+    :retryable="catalogue.error.value.retryable"
+    @retry="catalogue.reload"
+  />
+
+  <LoadingState v-else-if="read === null" label="Chargement de la campagne…" />
+
+  <form v-else ref="formElement" novalidate class="settings" @submit.prevent="submit">
+    <ErrorState v-if="formError" :message="formError.message" :retryable="false" />
+    <p v-if="startedMeanwhile" class="notice" role="alert">
+      La campagne a démarré entre-temps : son motif ne change plus.
+    </p>
+    <p v-if="nothingToSave" class="notice" role="status">Rien à enregistrer.</p>
+
+    <BaseField ref="nameField" v-model="name" label="Nom" :error="nameError" />
+    <!-- Démarrée, la campagne fige son motif (contrat 0.82) : du texte, qui ne part jamais. -->
+    <div v-if="patternFrozen" class="frozen">
+      <p class="frozen-label">Motif des noms de lots</p>
+      <p>
+        <code v-if="read.dataset_pattern !== null" class="pattern">{{ read.dataset_pattern }}</code>
+        <span v-else>aucun motif</span>
+      </p>
+      <p class="help">Le motif ne change plus après le démarrage.</p>
+    </div>
+    <BaseField
+      v-else
+      ref="patternField"
+      v-model="pattern"
+      label="Motif des noms de lots"
+      :error="patternError"
+      :help="PATTERN_HELP"
+    />
+
+    <!-- Des seuils entiers illisibles, enregistrés à la main : montrés tels quels (0.83). -->
+    <div v-if="allIllegible" class="illegible">
+      <p class="api-text">
+        Seuils enregistrés : « {{ rawText(read.thresholds) }} », forme inattendue.
+      </p>
+      <BaseButton v-if="!eraseAll" @click="eraseAll = true">Effacer la valeur illisible</BaseButton>
+      <p v-else class="help">La valeur illisible sera effacée à l'enregistrement.</p>
+    </div>
+
+    <section aria-labelledby="settings-rules-title">
+      <h2 id="settings-rules-title">Règles</h2>
+
+      <section
+        v-for="rule in rules"
+        :key="rule.code"
+        class="rule"
+        :aria-labelledby="`regle-${rule.code}`"
+      >
+        <h3 :id="`regle-${rule.code}`">
+          <code>{{ rule.code }}</code>
+        </h3>
+        <p class="description api-text">{{ rule.description }}</p>
+
+        <template v-if="canSetRule(read.right, rule)">
+          <div class="checkbox">
+            <input
+              :id="`ecarter-${rule.code}`"
+              v-model="checked[rule.code]"
+              type="checkbox"
+              @change="onToggle(rule)"
+            />
+            <label :for="`ecarter-${rule.code}`">Écarter cette règle pour la campagne</label>
+          </div>
+          <p v-if="checked[rule.code] && paramsOf(rule).length > 0" class="help">
+            Seuils masqués : la règle est écartée pour cette campagne.
+          </p>
+          <template v-else-if="!checked[rule.code]">
+            <!-- L'entrée de la règle, illisible : montrée telle quelle, effacée par un geste. -->
+            <div v-if="illegible(readEntry(rule.code))" class="illegible">
+              <p class="api-text">
+                enregistré : « {{ rawText(readEntry(rule.code)) }} », forme inattendue
+              </p>
+              <BaseButton v-if="!erased[rule.code]" @click="erased[rule.code] = true"
+                >Effacer la valeur illisible</BaseButton
+              >
+              <p v-else class="help">La valeur illisible sera effacée à l'enregistrement.</p>
+            </div>
+            <div v-for="param in paramsOf(rule)" :key="param.name" class="field threshold">
+              <label :for="`seuil-${rule.code}-${param.name}`">{{ param.name }}</label>
+              <div class="threshold-row">
+                <input
+                  :id="`seuil-${rule.code}-${param.name}`"
+                  v-model="texts[rule.code]![param.name]"
+                  type="text"
+                  inputmode="decimal"
+                  :aria-invalid="
+                    thresholdErrors[thresholdKey(rule.code, param.name)] ? 'true' : undefined
+                  "
+                  :aria-describedby="`seuil-${rule.code}-${param.name}-aide`"
+                />
+                <BaseButton @click="revert(rule, param.name)">Revenir au défaut</BaseButton>
+              </div>
+              <p :id="`seuil-${rule.code}-${param.name}-aide`" class="help">
+                <template v-if="unexpectedValue(rule.code, param.name) !== undefined"
+                  >enregistré : « {{ rawText(unexpectedValue(rule.code, param.name)) }} », forme
+                  inattendue ·
+                </template>
+                {{ defaultText(param.default) }}
+              </p>
+              <p v-if="thresholdErrors[thresholdKey(rule.code, param.name)]" class="field-error">
+                {{ thresholdErrors[thresholdKey(rule.code, param.name)] }}
+              </p>
+            </div>
+          </template>
+        </template>
+
+        <template v-else>
+          <p>Réglée par l'équipe QC-auto.</p>
+          <p v-if="read.disabled_rules.includes(rule.code)">Écartée pour cette campagne.</p>
+          <ul v-else-if="paramsOf(rule).length > 0" class="values">
+            <li v-for="param in paramsOf(rule)" :key="param.name">
+              {{ param.name }} : {{ readText(rule, param.name) }}
+            </li>
+          </ul>
+        </template>
+      </section>
+
+      <!-- Des codes écartés sortis du catalogue : personne ne les règle ni ne les renvoie. -->
+      <section v-for="code in retired" :key="code" class="rule" :aria-labelledby="`regle-${code}`">
+        <h3 :id="`regle-${code}`">
+          <code class="api-text">{{ code }}</code>
+        </h3>
+        <p>Écartée pour cette campagne, et sortie du catalogue des règles.</p>
+        <p v-if="read.right === 'admin'">
+          Ce code n'est plus dans le catalogue : il sera retiré de la liste dès que vous
+          enregistrerez les règles écartées.
+        </p>
+        <p v-else>Réglée par l'équipe QC-auto.</p>
+      </section>
+    </section>
+
+    <BaseField v-model="reason" label="Raison (facultative)" :error="reasonError" />
+
+    <p v-if="pending.count > 0" class="pending" aria-live="polite">{{ changeLine }}</p>
+
+    <div class="actions">
+      <BaseButton type="submit" variant="primary" :busy="sending">Enregistrer</BaseButton>
+      <BaseButton :disabled="pending.count === 0" @click="resetForm"
+        >Annuler les modifications</BaseButton
+      >
+    </div>
+  </form>
+</template>
+
+<style scoped>
+.settings {
+  max-width: 720px;
+}
+
+.rule {
+  border-top: 1px solid var(--color-border);
+  padding: 10px 0;
+}
+
+.rule h3 {
+  margin: 0 0 4px;
+  font-size: var(--font-size-base);
+}
+
+.description {
+  margin: 0 0 8px;
+  color: var(--color-text-muted);
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.field label {
+  display: block;
+  font-weight: 600;
+  font-size: var(--font-size-small);
+  margin-bottom: 2px;
+}
+
+.threshold-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.threshold-row input {
+  width: 10em;
+  font: inherit;
+  font-size: 15px;
+  padding: 5px 8px;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.threshold-row [aria-invalid='true'] {
+  border-color: var(--color-error-text);
+}
+
+.help,
+.field-error {
+  font-size: var(--font-size-min);
+  margin: 2px 0 0;
+}
+
+.help {
+  color: var(--color-text-muted);
+}
+
+.field-error {
+  color: var(--color-error-text);
+}
+
+.values {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.pending {
+  font-size: var(--font-size-small);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.frozen,
+.illegible {
+  margin-bottom: 14px;
+}
+
+.frozen-label {
+  font-weight: 600;
+  font-size: var(--font-size-small);
+  margin: 0 0 2px;
+}
+
+.frozen p,
+.illegible p {
+  margin: 0 0 4px;
+}
+
+.pattern {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+</style>

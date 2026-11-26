@@ -1,0 +1,449 @@
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {
+    "@typescript-eslint/eslint-plugin": {
+      "name": "@typescript-eslint/eslint-plugin",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": ["@typescript-eslint/type-utils", "@typescript-eslint/utils"],
+      "effects": ["typescript-eslint"],
+      "range": "6.16.0 - 8.72.2",
+      "nodes": ["node_modules/@typescript-eslint/eslint-plugin"],
+      "fixAvailable": true
+    },
+    "@typescript-eslint/parser": {
+      "name": "@typescript-eslint/parser",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": ["@typescript-eslint/typescript-estree"],
+      "effects": ["typescript-eslint"],
+      "range": "6.16.0 - 8.72.2",
+      "nodes": ["node_modules/@typescript-eslint/parser"],
+      "fixAvailable": true
+    },
+    "@typescript-eslint/type-utils": {
+      "name": "@typescript-eslint/type-utils",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": ["@typescript-eslint/typescript-estree", "@typescript-eslint/utils"],
+      "effects": ["@typescript-eslint/eslint-plugin"],
+      "range": "6.16.0 - 8.72.2",
+      "nodes": ["node_modules/@typescript-eslint/type-utils"],
+      "fixAvailable": true
+    },
+    "@typescript-eslint/typescript-estree": {
+      "name": "@typescript-eslint/typescript-estree",
+      "severity": "high",
+      "isDirect": false,
+      "via": ["minimatch", "tinyglobby"],
+      "effects": [
+        "@typescript-eslint/parser",
+        "@typescript-eslint/type-utils",
+        "@typescript-eslint/utils",
+        "typescript-eslint"
+      ],
+      "range": ">=6.16.0",
+      "nodes": ["node_modules/@typescript-eslint/typescript-estree"],
+      "fixAvailable": true
+    },
+    "@typescript-eslint/utils": {
+      "name": "@typescript-eslint/utils",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": ["@typescript-eslint/typescript-estree"],
+      "effects": [
+        "@typescript-eslint/eslint-plugin",
+        "@typescript-eslint/type-utils",
+        "typescript-eslint"
+      ],
+      "range": "6.16.0 - 8.72.2",
+      "nodes": ["node_modules/@typescript-eslint/utils"],
+      "fixAvailable": true
+    },
+    "@vitest/coverage-v8": {
+      "name": "@vitest/coverage-v8",
+      "severity": "high",
+      "isDirect": true,
+      "via": ["vitest"],
+      "effects": ["vitest"],
+      "range": ">=3.2.0-beta.1",
+      "nodes": ["node_modules/@vitest/coverage-v8"],
+      "fixAvailable": {
+        "name": "@vitest/coverage-v8",
+        "version": "3.1.4",
+        "isSemVerMajor": true
+      }
+    },
+    "@vue-macros/common": {
+      "name": "@vue-macros/common",
+      "severity": "high",
+      "isDirect": false,
+      "via": ["unplugin-utils"],
+      "effects": ["vue-router"],
+      "range": ">=3.0.0-alpha.0",
+      "nodes": ["node_modules/@vue-macros/common"],
+      "fixAvailable": {
+        "name": "vue-router",
+        "version": "4.6.5",
+        "isSemVerMajor": true
+      }
+    },
+    "@vue/eslint-config-typescript": {
+      "name": "@vue/eslint-config-typescript",
+      "severity": "high",
+      "isDirect": true,
+      "via": ["fast-glob"],
+      "effects": [],
+      "range": ">=14.1.0",
+      "nodes": ["node_modules/@vue/eslint-config-typescript"],
+      "fixAvailable": {
+        "name": "@vue/eslint-config-typescript",
+        "version": "14.0.1",
+        "isSemVerMajor": true
+      }
+    },
+    "@vue/language-core": {
+      "name": "@vue/language-core",
+      "severity": "high",
+      "isDirect": false,
+      "via": ["picomatch"],
+      "effects": ["vue-tsc"],
+      "range": ">=3.0.2",
+      "nodes": ["node_modules/@vue/language-core"],
+      "fixAvailable": {
+        "name": "vue-tsc",
+        "version": "3.0.1",
+        "isSemVerMajor": true
+      }
+    },
+    "@vue/test-utils": {
+      "name": "@vue/test-utils",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": ["js-beautify"],
+      "effects": [],
+      "range": ">=2.5.0",
+      "nodes": ["node_modules/@vue/test-utils"],
+      "fixAvailable": {
+        "name": "@vue/test-utils",
+        "version": "2.4.11",
+        "isSemVerMajor": true
+      }
+    },
+    "editorconfig": {
+      "name": "editorconfig",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": ["minimatch"],
+      "effects": ["js-beautify"],
+      "range": "1.0.3 - 3.0.2",
+      "nodes": ["node_modules/editorconfig"],
+      "fixAvailable": {
+        "name": "@vue/test-utils",
+        "version": "2.4.11",
+        "isSemVerMajor": true
+      }
+    },
+    "fast-glob": {
+      "name": "fast-glob",
+      "severity": "high",
+      "isDirect": false,
+      "via": ["micromatch"],
+      "effects": ["@vue/eslint-config-typescript"],
+      "range": ">=3.0.0",
+      "nodes": ["node_modules/fast-glob"],
+      "fixAvailable": {
+        "name": "@vue/eslint-config-typescript",
+        "version": "14.0.1",
+        "isSemVerMajor": true
+      }
+    },
+    "fdir": {
+      "name": "fdir",
+      "severity": "high",
+      "isDirect": false,
+      "via": ["picomatch"],
+      "effects": ["tinyglobby"],
+      "range": ">=5.2.1",
+      "nodes": ["node_modules/tinyglobby/node_modules/fdir"],
+      "fixAvailable": {
+        "name": "vue-router",
+        "version": "4.6.5",
+        "isSemVerMajor": true
+      }
+    },
+    "glob": {
+      "name": "glob",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1244013,
+          "name": "glob",
+          "dependency": "glob",
+          "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal",
+          "url": "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
+          "severity": "moderate",
+          "cwe": ["CWE-400"],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": ">=9.0.0 <=14.0.1"
+        },
+        "minimatch"
+      ],
+      "effects": ["js-beautify"],
+      "range": "9.0.0 - 14.0.1",
+      "nodes": ["node_modules/glob"],
+      "fixAvailable": {
+        "name": "@vue/test-utils",
+        "version": "2.4.11",
+        "isSemVerMajor": true
+      }
+    },
+    "js-beautify": {
+      "name": "js-beautify",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": ["editorconfig", "glob"],
+      "effects": ["@vue/test-utils"],
+      "range": ">=1.14.9",
+      "nodes": ["node_modules/js-beautify"],
+      "fixAvailable": {
+        "name": "@vue/test-utils",
+        "version": "2.4.11",
+        "isSemVerMajor": true
+      }
+    },
+    "micromatch": {
+      "name": "micromatch",
+      "severity": "high",
+      "isDirect": false,
+      "via": ["picomatch"],
+      "effects": ["fast-glob"],
+      "range": ">=4.0.0",
+      "nodes": ["node_modules/micromatch"],
+      "fixAvailable": {
+        "name": "@vue/eslint-config-typescript",
+        "version": "14.0.1",
+        "isSemVerMajor": true
+      }
+    },
+    "minimatch": {
+      "name": "minimatch",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1244623,
+          "name": "minimatch",
+          "dependency": "minimatch",
+          "title": "minimatch has potential denial of service via globparts amplification",
+          "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+          "severity": "moderate",
+          "cwe": ["CWE-405"],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": ">=7.0.0 <11.0.1"
+        }
+      ],
+      "effects": ["@typescript-eslint/typescript-estree", "editorconfig", "glob"],
+      "range": "7.0.0 - 11.0.0",
+      "nodes": ["node_modules/minimatch"],
+      "fixAvailable": {
+        "name": "@vue/test-utils",
+        "version": "2.4.11",
+        "isSemVerMajor": true
+      }
+    },
+    "picomatch": {
+      "name": "picomatch",
+      "severity": "high",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1247710,
+          "name": "picomatch",
+          "dependency": "picomatch",
+          "title": "picomatch vulnerable to ReDoS through single-branch repeated extglobs",
+          "url": "https://github.com/advisories/GHSA-fc5q-39xc-vjpf",
+          "severity": "high",
+          "cwe": ["CWE-1333"],
+          "cvss": {
+            "score": 7.5,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+          },
+          "range": "<=4.0.7"
+        }
+      ],
+      "effects": [
+        "@vue/language-core",
+        "fdir",
+        "micromatch",
+        "tinyglobby",
+        "unplugin",
+        "unplugin-utils",
+        "vite",
+        "vitest",
+        "vue-router"
+      ],
+      "range": "*",
+      "nodes": [
+        "node_modules/@vue/language-core/node_modules/picomatch",
+        "node_modules/picomatch",
+        "node_modules/tinyglobby/node_modules/picomatch",
+        "node_modules/unplugin-utils/node_modules/picomatch",
+        "node_modules/unplugin/node_modules/picomatch",
+        "node_modules/vite/node_modules/picomatch",
+        "node_modules/vitest/node_modules/picomatch",
+        "node_modules/vue-router/node_modules/picomatch"
+      ],
+      "fixAvailable": {
+        "name": "vue-router",
+        "version": "4.6.5",
+        "isSemVerMajor": true
+      }
+    },
+    "tinyglobby": {
+      "name": "tinyglobby",
+      "severity": "high",
+      "isDirect": false,
+      "via": ["fdir", "picomatch"],
+      "effects": ["@typescript-eslint/typescript-estree", "vite", "vitest", "vue-router"],
+      "range": "*",
+      "nodes": ["node_modules/tinyglobby"],
+      "fixAvailable": {
+        "name": "vue-router",
+        "version": "4.6.5",
+        "isSemVerMajor": true
+      }
+    },
+    "typescript-eslint": {
+      "name": "typescript-eslint",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "@typescript-eslint/eslint-plugin",
+        "@typescript-eslint/parser",
+        "@typescript-eslint/typescript-estree",
+        "@typescript-eslint/utils"
+      ],
+      "effects": [],
+      "range": "<=8.72.2",
+      "nodes": ["node_modules/typescript-eslint"],
+      "fixAvailable": true
+    },
+    "unplugin": {
+      "name": "unplugin",
+      "severity": "high",
+      "isDirect": false,
+      "via": ["picomatch"],
+      "effects": ["vue-router"],
+      "range": ">=2.3.0",
+      "nodes": ["node_modules/unplugin"],
+      "fixAvailable": {
+        "name": "vue-router",
+        "version": "4.6.5",
+        "isSemVerMajor": true
+      }
+    },
+    "unplugin-utils": {
+      "name": "unplugin-utils",
+      "severity": "high",
+      "isDirect": false,
+      "via": ["picomatch"],
+      "effects": ["@vue-macros/common", "vue-router"],
+      "range": "*",
+      "nodes": ["node_modules/unplugin-utils"],
+      "fixAvailable": {
+        "name": "vue-router",
+        "version": "4.6.5",
+        "isSemVerMajor": true
+      }
+    },
+    "vite": {
+      "name": "vite",
+      "severity": "high",
+      "isDirect": true,
+      "via": ["picomatch", "tinyglobby"],
+      "effects": ["vue-router"],
+      "range": ">=6.3.0-beta.0",
+      "nodes": ["node_modules/vite"],
+      "fixAvailable": {
+        "name": "vite",
+        "version": "6.2.7",
+        "isSemVerMajor": true
+      }
+    },
+    "vitest": {
+      "name": "vitest",
+      "severity": "high",
+      "isDirect": true,
+      "via": ["@vitest/coverage-v8", "picomatch", "tinyglobby"],
+      "effects": ["@vitest/coverage-v8"],
+      "range": ">=3.1.2",
+      "nodes": ["node_modules/vitest"],
+      "fixAvailable": {
+        "name": "vitest",
+        "version": "3.1.4",
+        "isSemVerMajor": true
+      }
+    },
+    "vue-router": {
+      "name": "vue-router",
+      "severity": "high",
+      "isDirect": true,
+      "via": [
+        "@vue-macros/common",
+        "picomatch",
+        "tinyglobby",
+        "unplugin",
+        "unplugin-utils",
+        "vite"
+      ],
+      "effects": [],
+      "range": ">=5.0.0-beta.0",
+      "nodes": ["node_modules/vue-router"],
+      "fixAvailable": {
+        "name": "vue-router",
+        "version": "4.6.5",
+        "isSemVerMajor": true
+      }
+    },
+    "vue-tsc": {
+      "name": "vue-tsc",
+      "severity": "high",
+      "isDirect": true,
+      "via": ["@vue/language-core"],
+      "effects": [],
+      "range": ">=3.0.2",
+      "nodes": ["node_modules/vue-tsc"],
+      "fixAvailable": {
+        "name": "vue-tsc",
+        "version": "3.0.1",
+        "isSemVerMajor": true
+      }
+    }
+  },
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 10,
+      "high": 16,
+      "critical": 0,
+      "total": 26
+    },
+    "dependencies": {
+      "prod": 86,
+      "dev": 232,
+      "optional": 34,
+      "peer": 1,
+      "peerOptional": 0,
+      "total": 351
+    }
+  }
+}

@@ -1,14 +1,22 @@
 import type { RouteRecordRaw } from 'vue-router'
 
 import { ACCESS_TYPES, landingRoute, type AccessType } from '@/auth/access'
+import { PERMISSIONS } from '@/auth/permissions'
 import { useSessionStore } from '@/auth/session'
+import CampaignCreateView from '@/views/CampaignCreateView.vue'
+import CampaignSettingsView from '@/views/CampaignSettingsView.vue'
+import CampaignStartView from '@/views/CampaignStartView.vue'
 import CampaignsView from '@/views/CampaignsView.vue'
+import CampaignStatsView from '@/views/CampaignStatsView.vue'
 import CampaignView from '@/views/CampaignView.vue'
+import GlobalStatsView from '@/views/GlobalStatsView.vue'
 import LaunchRunView from '@/views/LaunchRunView.vue'
 import LoginView from '@/views/LoginView.vue'
 import LotHistoryView from '@/views/LotHistoryView.vue'
 import LotsView from '@/views/LotsView.vue'
 import MyViolationsView from '@/views/MyViolationsView.vue'
+import ProjectsView from '@/views/ProjectsView.vue'
+import ProjectView from '@/views/ProjectView.vue'
 import RunDetailView from '@/views/RunDetailView.vue'
 import RunViolationsView from '@/views/RunViolationsView.vue'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
@@ -73,17 +81,84 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Lancer un contrôle', access: ['admin'], section: 'launch' },
   },
   {
+    // Les projets de l'appelant (contrat 0.70, ligne U) : l'écran d'arrivée du project
+    // manager ; l'admin n'y voit que des identifiants.
+    path: '/projets',
+    name: 'projects',
+    component: ProjectsView,
+    meta: { title: 'Projets', access: PM_AND_ADMIN, section: 'projects' },
+  },
+  {
+    // Un projet et ses campagnes. L'identifiant se vérifie dans l'écran, avant toute demande.
+    path: '/projets/:projectId',
+    name: 'project',
+    component: ProjectView,
+    meta: { title: 'Projet', access: PM_AND_ADMIN, section: 'projects' },
+  },
+  {
     path: '/campagnes',
     name: 'campaigns',
     component: CampaignsView,
-    // Lecture seule, pour l'admin (contrat 0.33). Le project manager attend D1.
-    meta: { title: 'Campagnes', access: ['admin'], section: 'campaigns' },
+    // Lecture seule, pour l'admin et le project manager, qui ne reçoit que les campagnes
+    // de ses projets (contrat 0.65, ADR 0006).
+    meta: { title: 'Campagnes', access: PM_AND_ADMIN, section: 'campaigns' },
+  },
+  {
+    // Créer une campagne (contrat 0.80, ligne I) : ouvert à qui a le droit de créer.
+    path: '/campagnes/nouvelle',
+    name: 'campaign-new',
+    component: CampaignCreateView,
+    meta: {
+      title: 'Nouvelle campagne',
+      access: PERMISSIONS['campaign.create'],
+      section: 'campaigns',
+    },
   },
   {
     path: '/campagnes/:campaignId(\\d+)',
     name: 'campaign',
     component: CampaignView,
-    meta: { title: 'Campagne', access: ['admin'], section: 'campaigns' },
+    meta: { title: 'Campagne', access: PM_AND_ADMIN, section: 'campaigns' },
+  },
+  {
+    // Configurer une campagne en préparation (contrat 0.79, ligne I) : ce que la personne
+    // règle se décide sur le droit que le serveur rend avec le détail.
+    path: '/campagnes/:campaignId(\\d+)/configurer',
+    name: 'campaign-settings',
+    component: CampaignSettingsView,
+    meta: {
+      title: 'Configurer la campagne',
+      access: PERMISSIONS['campaign.editSettings'],
+      section: 'campaigns',
+    },
+  },
+  {
+    // Démarrer une campagne en préparation (contrat 0.82, ligne I) : la page est la
+    // confirmation d'un geste sans retour.
+    path: '/campagnes/:campaignId(\\d+)/demarrer',
+    name: 'campaign-start',
+    component: CampaignStartView,
+    meta: {
+      title: 'Démarrer la campagne',
+      access: PERMISSIONS['campaign.start'],
+      section: 'campaigns',
+    },
+  },
+  {
+    // Les statistiques d'une campagne, pour l'admin et le project manager de ses projets
+    // (contrat 0.67, ligne R, première branche) : le serveur lui rend ses chiffres filtrés.
+    path: '/campagnes/:campaignId(\\d+)/statistiques',
+    name: 'campaign-stats',
+    component: CampaignStatsView,
+    meta: { title: 'Statistiques de la campagne', access: PM_AND_ADMIN, section: 'campaigns' },
+  },
+  {
+    // Les statistiques de l'ensemble, pour l'admin et le project manager, qui ne reçoit
+    // que les campagnes de ses projets (contrat 0.69, ligne R, seconde branche).
+    path: '/statistiques',
+    name: 'stats',
+    component: GlobalStatsView,
+    meta: { title: 'Statistiques', access: PM_AND_ADMIN, section: 'stats' },
   },
   {
     // Repli seulement : un écran refusé affiche « Accès refusé » à sa propre adresse.

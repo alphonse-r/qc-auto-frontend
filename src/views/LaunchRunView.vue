@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, type RouteLocationRaw } from 'vue-router'
 
 import { useApi } from '@/api'
 import { type ApiError, toApiError } from '@/api/errors'
@@ -10,7 +10,6 @@ import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
 import type { IconName } from '@/components/base/icons'
 import { formatNumber, plural } from '@/labels/format'
-import { useNotificationsStore, type LienDeNotification } from '@/stores/notifications'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
@@ -98,21 +97,24 @@ const SOURCES: { value: Source; label: string; hint: string; icon: IconName }[] 
 watch(source, () => {
   errors.value = {}
   failure.value = null
-  notifications.dismiss(bulle)
 })
 
 /** Le lot dont l'historique peut dire si un contrôle trop long a abouti : son nom, s'il est connu. */
 const historyLot = computed(() => (typeof route.query.lot === 'string' ? route.query.lot : null))
 
-/**
- * L'échec d'un lancement s'affiche dans une bulle (en haut à droite), avec le lien utile :
- * les campagnes si aucune ne correspond au lot (422), l'historique du lot si le contrôle a
- * dépassé le délai et a peut-être abouti. Le refus (403), lui, remplace le formulaire.
- */
-const notifications = useNotificationsStore()
-let bulle = 0
+/** Un lien de l'échec : un libellé et sa destination. */
+interface FailureLink {
+  label: string
+  to: RouteLocationRaw
+}
 
-function lienUtile(error: ApiError): LienDeNotification | undefined {
+/**
+ * L'échec d'un lancement reste au-dessus du formulaire, en role="alert" (ADR 0007), avec le
+ * lien utile : les campagnes si aucune ne correspond au lot (422), l'historique du lot si
+ * le contrôle a dépassé le délai et a peut-être abouti. Le refus (403), lui, remplace le
+ * formulaire.
+ */
+function lienUtile(error: ApiError): FailureLink | undefined {
   if (error.kind === 'invalid') {
     return { label: 'Voir les campagnes', to: { name: 'campaigns' } }
   }
@@ -126,6 +128,8 @@ function lienUtile(error: ApiError): LienDeNotification | undefined {
   }
   return undefined
 }
+
+const failureLink = computed(() => (failure.value ? lienUtile(failure.value) : undefined))
 
 function onFileChange(event: Event): void {
   file.value = (event.target as HTMLInputElement).files?.[0] ?? null
@@ -179,7 +183,6 @@ async function submit(): Promise<void> {
     return
   }
   failure.value = null
-  notifications.dismiss(bulle)
   result.value = null
   if (!(await validate())) {
     return
@@ -196,12 +199,6 @@ async function submit(): Promise<void> {
     successTitle.value?.focus()
   } catch (caught) {
     failure.value = toApiError(caught)
-    if (failure.value.kind !== 'forbidden') {
-      bulle = notifications.notify({
-        message: failure.value.message,
-        link: lienUtile(failure.value),
-      })
-    }
     if (failure.value.kind === 'forbidden') {
       // Le bouton qui avait le focus disparaît avec le formulaire : le focus va au titre.
       await nextTick()
@@ -222,7 +219,6 @@ async function submit(): Promise<void> {
 function reset(): void {
   result.value = null
   failure.value = null
-  notifications.dismiss(bulle)
   entryId.value = ''
   filePath.value = ''
   file.value = null
@@ -316,6 +312,18 @@ const waitingText = computed(() => {
           <button type="button" class="link-button text-sm" @click="reset">
             <AppIcon name="refresh" class="size-4" />Lancer un autre contrôle
           </button>
+        </p>
+      </div>
+    </div>
+
+    <div v-if="failure && !refused" class="failure callout callout-danger items-start" role="alert">
+      <AppIcon name="x-circle" class="callout-icon text-red-600" />
+      <div class="space-y-2">
+        <p class="api-text">{{ failure.message }}</p>
+        <p v-if="failureLink">
+          <RouterLink :to="failureLink.to" class="font-semibold">{{
+            failureLink.label
+          }}</RouterLink>
         </p>
       </div>
     </div>

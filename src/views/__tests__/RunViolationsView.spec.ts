@@ -206,9 +206,7 @@ describe("E5 Alertes d'un contrôle", () => {
   it("retire un filtre mal formé de l'adresse, et le dit", async () => {
     const { wrapper, router } = await openAlerts('/controles/42/alertes?regle=pas-valide')
     expect(router.currentRoute.value.query.regle).toBeUndefined()
-    // Dit dans une bulle, pas dans la page.
-    expect(wrapper.find('[role="alert"]').text()).toBe("Ce filtre n'est pas valide.")
-    expect(wrapper.find('main').text()).not.toContain("Ce filtre n'est pas valide.")
+    expect(wrapper.find('.notice').text()).toBe("Ce filtre n'est pas valide.")
     expect(rows(wrapper)).toHaveLength(7)
   })
 
@@ -244,7 +242,7 @@ describe("E5 Alertes d'un contrôle", () => {
     )
     await flushPromises()
     expect(router.currentRoute.value.query.regle).toBeUndefined()
-    expect(wrapper.find('[role="alert"]').text()).toBe("Ce filtre n'est pas valide.")
+    expect(wrapper.find('.notice').text()).toBe("Ce filtre n'est pas valide.")
   })
 
   it('filtre aussi par vidéo depuis la liste', async () => {
@@ -264,7 +262,7 @@ describe("E5 Alertes d'un contrôle", () => {
       },
     })
     expect(wrapper.find('[role="alert"]').text()).toContain('Demande refusée.')
-    expect(wrapper.text()).not.toContain("Ce filtre n'est pas valide.")
+    expect(wrapper.find('.notice').exists()).toBe(false)
   })
 
   it("pour un contrôle d'une vidéo, le dit dans le contexte", async () => {

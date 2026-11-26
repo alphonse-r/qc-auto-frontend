@@ -12,7 +12,8 @@ import type { IconName } from '@/components/base/icons'
  * `icon` : une icône décorative dans le champ, à gauche.
  * `revealable` (mot de passe) : un interrupteur « Afficher le mot de passe » dans le champ,
  * à droite. C'est une vraie case à cocher (rôle switch), placée après le champ : la
- * tabulation va du champ à l'interrupteur, puis au bouton d'envoi.
+ * tabulation va du champ à l'interrupteur, puis au bouton d'envoi. `conceal()` le remet
+ * à « masqué » : l'écran l'appelle là où il vide le mot de passe.
  */
 const model = defineModel<string>({ required: true })
 
@@ -55,6 +56,10 @@ const describedBy = computed(
 defineExpose({
   /** Donne le focus au champ, par exemple sur l'erreur à corriger. */
   focus: () => input.value?.focus(),
+  /** Masque de nouveau un mot de passe affiché (après un refus, un changement de compte). */
+  conceal: () => {
+    revealed.value = false
+  },
 })
 </script>
 
@@ -93,7 +98,7 @@ defineExpose({
         />
       </template>
     </div>
-    <p v-if="help" :id="helpId" class="field-help">{{ help }}</p>
+    <p v-if="help" :id="helpId" class="help field-help">{{ help }}</p>
     <p v-if="error" :id="errorId" class="field-error">
       <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0" />{{ error }}
     </p>

@@ -91,6 +91,11 @@ export function ruleRan(status: string): boolean {
 }
 
 /** L'auteur d'une réponse quand IDAH ne le donne pas (contrat 0.17). */
+/** La portée d'un contrôle dans une liste : « lot entier », ou la vidéo contrôlée. */
+export function runScopeLabel(run: { entry_id: string | null; media?: string | null }): string {
+  return run.entry_id === null ? 'lot entier' : run.media ? `une vidéo · ${run.media}` : 'une vidéo'
+}
+
 export const UNKNOWN_AUTHOR = 'Auteur inconnu'
 
 /** L'auteur d'une réponse tel que reçu, ou « Auteur inconnu » s'il manque. */

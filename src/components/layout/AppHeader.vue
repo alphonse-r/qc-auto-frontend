@@ -20,12 +20,20 @@ const NAVIGATION: Record<AccessType, NavLink[]> = {
   operator: [
     { label: 'Mes alertes', name: 'my-violations', section: 'my-violations', icon: 'inbox' },
   ],
-  // Les campagnes du project manager attendent D1 : il ne les voit pas encore.
-  projectManager: [{ label: 'Lots', name: 'lots', section: 'lots', icon: 'layers' }],
+  // Ses projets d'abord, son écran d'arrivée (contrat 0.70) ; ses campagnes, en lecture
+  // seule (contrat 0.65), et l'ensemble de leurs statistiques (contrat 0.69).
+  projectManager: [
+    { label: 'Projets', name: 'projects', section: 'projects', icon: 'folder' },
+    { label: 'Lots', name: 'lots', section: 'lots', icon: 'layers' },
+    { label: 'Campagnes', name: 'campaigns', section: 'campaigns', icon: 'target' },
+    { label: 'Statistiques', name: 'stats', section: 'stats', icon: 'activity' },
+  ],
   admin: [
     { label: 'Lots', name: 'lots', section: 'lots', icon: 'layers' },
-    { label: 'Campagnes', name: 'campaigns', section: 'campaigns', icon: 'folder' },
+    { label: 'Campagnes', name: 'campaigns', section: 'campaigns', icon: 'target' },
+    { label: 'Projets', name: 'projects', section: 'projects', icon: 'folder' },
     { label: 'Lancer un contrôle', name: 'launch', section: 'launch', icon: 'play' },
+    { label: 'Statistiques', name: 'stats', section: 'stats', icon: 'activity' },
   ],
 }
 

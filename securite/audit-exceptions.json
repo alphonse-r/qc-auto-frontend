@@ -1,0 +1,4 @@
+{
+  "explication": "Avis npm acceptés pour un temps par scripts/audit-npm.mjs (docs/plans/frontend-ci.md du dossier de travail, section 12). Chacun porte sa raison, sa preuve, la décision qui l'accepte et une expiration à 31 jours au plus de cette décision. Le renouveler est une nouvelle décision du propriétaire.",
+  "exceptions": []
+}

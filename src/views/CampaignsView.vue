@@ -3,27 +3,28 @@ import { computed, onMounted, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { useApi } from '@/api'
+import { useSessionStore } from '@/auth/session'
 import AppIcon from '@/components/base/AppIcon.vue'
-import DateTime from '@/components/common/DateTime.vue'
+import CampaignsTable from '@/components/campaigns/CampaignsTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
-import TableScroll from '@/components/common/TableScroll.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
-import { campaignName } from '@/labels/campaign'
-import { formatNumber, formatRange, plural } from '@/labels/format'
+import { formatRange, plural } from '@/labels/format'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
- * E8 Campagnes, en lecture seule, pour l'admin (contrat 0.33). Aucun champ, aucun bouton
- * d'action, aucun état : la création, la modification et le démarrage attendent D1 et D2.
+ * E8 Campagnes, en lecture seule, pour l'admin et le project manager (contrat 0.33 et
+ * 0.65). Le serveur ne rend au project manager que les campagnes de ses projets. Aucun
+ * champ, aucun bouton d'action, aucun état : l'écriture attend ses routes.
  *
  * Le motif de lots est du texte : affiché tel quel, jamais interprété, et aucune liste de
  * lots n'en est déduite dans le navigateur.
  */
 const api = useApi()
+const session = useSessionStore()
 const { offset, goTo } = usePageOffset()
 
 const campaigns = useResource((signal) =>
@@ -52,7 +53,17 @@ function countLine(page: { total: number; limit: number; offset: number; count: 
         Les consignes enregistrées pour chaque groupe de lots : règles désactivées et seuils.
       </p>
     </div>
-    <span class="chip self-start py-1"><AppIcon name="lock" class="size-3.5" />Lecture seule</span>
+    <!-- Refusé par le serveur, l'écran ne propose rien que le refus ne prévoit. -->
+    <RouterLink
+      v-if="session.allows('campaign.create') && !refused"
+      :to="{ name: 'campaign-new' }"
+      class="action-link self-start"
+    >
+      Nouvelle campagne
+    </RouterLink>
+    <span v-else-if="!refused" class="chip self-start py-1"
+      ><AppIcon name="lock" class="size-3.5" />Lecture seule</span
+    >
   </div>
 
   <section aria-labelledby="campaigns-title" class="card overflow-hidden">
@@ -96,58 +107,17 @@ function countLine(page: { total: number; limit: number; offset: number; count: 
     </div>
 
     <template v-else-if="campaigns.data.value">
+      <!-- Liste vide : pour le project manager, aucune campagne n'est liée à ses projets (ADR 0006). -->
       <div v-if="campaigns.data.value.total === 0" class="card-body">
-        <EmptyState icon="folder">Aucune campagne enregistrée.</EmptyState>
+        <EmptyState icon="target">{{
+          session.access === 'admin'
+            ? 'Aucune campagne enregistrée.'
+            : "Aucune campagne n'est liée à vos projets."
+        }}</EmptyState>
       </div>
 
       <template v-else>
-        <TableScroll label="Tableau des campagnes">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Campagne</th>
-                <th scope="col">Lots concernés (motif)</th>
-                <th scope="col" class="num">Règles désactivées</th>
-                <th scope="col" class="num">Seuils enregistrés</th>
-                <th scope="col">Créée le</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="campaign in campaigns.data.value.campaigns" :key="campaign.id">
-                <td class="min-w-48">
-                  <RouterLink
-                    :to="{ name: 'campaign', params: { campaignId: campaign.id } }"
-                    class="inline-flex items-center gap-2 font-semibold text-slate-900 no-underline hover:text-brand-700 hover:underline"
-                    ><AppIcon name="folder" class="size-4 shrink-0 text-slate-400" />{{
-                      campaignName(campaign)
-                    }}</RouterLink
-                  >
-                </td>
-                <td>
-                  <code v-if="campaign.dataset_pattern !== null" class="pattern code-chip">{{
-                    campaign.dataset_pattern
-                  }}</code>
-                  <template v-else>
-                    <span class="none text-slate-500 italic">aucun motif</span
-                    ><span class="visually-hidden">, </span
-                    ><span class="hint block text-xs text-slate-500"
-                      >jamais déduite d'un nom de lot</span
-                    >
-                  </template>
-                </td>
-                <td class="num font-medium text-slate-900 tabular-nums">
-                  {{ formatNumber(campaign.disabled_rules_count) }}
-                </td>
-                <td class="num font-medium text-slate-900 tabular-nums">
-                  {{ formatNumber(campaign.thresholds_count) }}
-                </td>
-                <td class="whitespace-nowrap text-slate-600">
-                  <DateTime :value="campaign.created_at" />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </TableScroll>
+        <CampaignsTable :campaigns="campaigns.data.value.campaigns" />
         <div class="card-footer">
           <PaginationBar
             :offset="campaigns.data.value.offset"

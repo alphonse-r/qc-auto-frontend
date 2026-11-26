@@ -3,9 +3,10 @@ import { ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
 /**
- * Les notifications « bulle » : les messages d'erreur ne s'affichent plus dans la zone qui a
- * échoué, mais dans une bulle en haut à droite (NotificationStack.vue), qui disparaît d'elle-
- * même après `DUREE_DES_NOTIFICATIONS_MS`.
+ * Les notifications « bulle » : les messages passagers (« Ce filtre n'est pas valide. »),
+ * dans une bulle en haut à droite (NotificationStack.vue), qui disparaît d'elle-même après
+ * `DUREE_DES_NOTIFICATIONS_MS`. Une erreur de chargement, elle, reste dans sa zone
+ * (ErrorState, ADR 0007).
  *
  * - Le délai s'arrête tant que la bulle est survolée ou a le focus : on a le temps de la lire
  *   et d'atteindre ses boutons (WCAG 2.2.1).

@@ -23,6 +23,7 @@ import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { originLabel, ruleRan } from '@/labels'
 import { formatNumber, formatRange, plural } from '@/labels/format'
+import { lotRoute } from '@/router/lotLink'
 
 /**
  * E4 Détail d'un contrôle (maquette e4-detail-controle.html) : résumé, comparaison au
@@ -104,7 +105,10 @@ function scopeLine(current: Run): string {
     v-if="ready && data"
     :items="[
       { label: 'Lots', to: { name: 'lots' } },
-      { label: data.dataset, to: { name: 'lot', params: { dataset: data.dataset } } },
+      {
+        label: data.dataset,
+        to: lotRoute(session.access, data.dataset, data.platform_project_id),
+      },
       { label: `Contrôle n° ${data.run_id}` },
     ]"
   />
@@ -161,8 +165,14 @@ function scopeLine(current: Run): string {
   <LoadingState v-if="run.loading.value" label="Chargement du contrôle…" />
 
   <template v-else-if="run.error.value">
+    <!-- Pour le project manager, un contrôle qui n'est pas de ses projets répond comme un
+         inconnu : l'écran n'affirme pas qu'il n'existe pas (ADR 0005, S4). -->
     <EmptyState v-if="run.error.value.kind === 'notFound'" icon="search">
-      Ce contrôle n'existe pas ou n'existe plus.
+      {{
+        session.access === 'admin'
+          ? "Ce contrôle n'existe pas ou n'existe plus."
+          : 'Ce contrôle est introuvable, ou ne vous est pas ouvert.'
+      }}
       <template #action>
         <RouterLink :to="{ name: 'lots' }" class="font-semibold">Retour aux lots</RouterLink>
       </template>
@@ -266,14 +276,14 @@ function scopeLine(current: Run): string {
           plural(data.rules.length, 'règle', 'règles')
         }}</span>
       </div>
-      <!-- Le journal s'affiche sans le catalogue : l'erreur ne part qu'en bulle. -->
-      <ErrorState
-        v-if="catalogue.error.value"
-        :message="catalogue.error.value.message"
-        :retryable="catalogue.error.value.retryable"
-        :placeholder="false"
-        @retry="catalogue.reload"
-      />
+      <!-- Le journal s'affiche sans le catalogue : l'erreur se dit au-dessus du tableau. -->
+      <div v-if="catalogue.error.value" class="px-5">
+        <ErrorState
+          :message="catalogue.error.value.message"
+          :retryable="catalogue.error.value.retryable"
+          @retry="catalogue.reload"
+        />
+      </div>
       <TableScroll label="Tableau des règles">
         <table class="data-table">
           <thead>
