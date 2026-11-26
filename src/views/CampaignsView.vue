@@ -4,7 +4,6 @@ import { RouterLink } from 'vue-router'
 
 import { useApi } from '@/api'
 import { useSessionStore } from '@/auth/session'
-import AppIcon from '@/components/base/AppIcon.vue'
 import CampaignsTable from '@/components/campaigns/CampaignsTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -61,9 +60,6 @@ function countLine(page: { total: number; limit: number; offset: number; count: 
     >
       Nouvelle campagne
     </RouterLink>
-    <span v-else-if="!refused" class="chip self-start py-1"
-      ><AppIcon name="lock" class="size-3.5" />Lecture seule</span
-    >
   </div>
 
   <section aria-labelledby="campaigns-title" class="card overflow-hidden">
