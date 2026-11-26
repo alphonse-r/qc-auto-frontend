@@ -250,7 +250,7 @@ function scopeLine(current: Run): string {
         v-if="data.warnings && data.warnings.length > 0"
         class="warnings callout callout-warning items-start"
       >
-        <AppIcon name="alert" class="callout-icon text-yellow-600" />
+        <AppIcon name="alert" class="callout-icon text-yellow-700" />
         <div>
           <h3 class="font-semibold">Avertissements du contrôle</h3>
           <p v-for="(warning, index) in data.warnings" :key="index" class="api-text mt-1">

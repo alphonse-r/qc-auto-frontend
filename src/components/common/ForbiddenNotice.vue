@@ -17,7 +17,7 @@ const session = useSessionStore()
 
 <template>
   <div class="callout callout-warning items-start">
-    <AppIcon name="lock" class="callout-icon text-yellow-600" />
+    <AppIcon name="lock" class="callout-icon text-yellow-700" />
     <div class="space-y-1">
       <p class="font-medium">{{ message }}</p>
       <p v-if="session.access">

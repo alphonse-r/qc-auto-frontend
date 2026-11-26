@@ -303,7 +303,7 @@ const waitingText = computed(() => {
           :key="index"
           class="api-text warning flex gap-2 text-sm text-slate-900"
         >
-          <AppIcon name="alert" class="mt-0.5 size-4 shrink-0 text-yellow-600" />{{ warning }}
+          <AppIcon name="alert" class="mt-0.5 size-4 shrink-0 text-yellow-700" />{{ warning }}
         </p>
         <p class="links flex flex-wrap items-center gap-4 pt-1">
           <RouterLink :to="{ name: 'run', params: { runId: result.run_id } }" class="action-link"

@@ -147,7 +147,7 @@ async function submit(): Promise<void> {
           <p class="subtitle">Contrôle qualité des annotations vidéo.</p>
 
           <div v-if="expired" class="notice callout callout-warning mt-6" role="status">
-            <AppIcon name="clock" class="callout-icon text-yellow-600" />
+            <AppIcon name="clock" class="callout-icon text-yellow-700" />
             <p>Votre session a expiré. Reconnectez-vous pour revenir à la page demandée.</p>
           </div>
 
