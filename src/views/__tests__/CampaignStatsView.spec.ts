@@ -220,16 +220,16 @@ function lignes(element: DOMWrapper<Element>) {
 }
 
 /**
- * La barre d'une ligne : l'unique élément qui porte une largeur, caché aux lecteurs d'écran
- * (lui-même ou un de ses parents dans la ligne).
+ * La barre d'une ligne : l'unique rectangle SVG `.bar`, qui porte sa largeur en pour cent, caché
+ * aux lecteurs d'écran (lui-même ou un de ses parents dans la ligne). Lu dans l'attribut
+ * `width` depuis le passage des barres en SVG (accord du chef de projet, qa non lancée).
  */
 function largeur(ligne: DOMWrapper<Element>): string {
   const barres = ligne
-    .findAll('[style]')
-    .filter((element) => (element.element as HTMLElement).style.width !== '')
+    .findAll('rect.bar')
     .filter((element) => ligne.element.contains(element.element.closest('[aria-hidden="true"]')))
   expect(barres, 'une barre par ligne').toHaveLength(1)
-  return (barres[0]!.element as HTMLElement).style.width
+  return barres[0]!.attributes('width')!
 }
 
 /** Le champ de date relié au libellé `libelle`. */

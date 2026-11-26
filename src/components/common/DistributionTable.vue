@@ -7,9 +7,10 @@ import { formatNumber } from '@/labels/format'
  * barre horizontale proportionnelle au total. Aucune bibliothèque de graphiques : la barre
  * est une autre vue du nombre écrit à côté (cadrage des statistiques, section 6).
  *
- * La barre est cachée aux lecteurs d'écran, qui lisent le nombre. Sa largeur est un nombre
- * calculé ici, borné de 0 à 100, passé en objet à `:style` : aucun texte venu de l'API
- * n'entre dans un style (revue d'architect).
+ * La barre est cachée aux lecteurs d'écran, qui lisent le nombre. C'est un rectangle SVG
+ * dont l'attribut `width` est un nombre calculé ici, borné de 0 à 100, en pour cent :
+ * aucun style posé par le code (la CSP et la règle des graphiques du collègue), aucun texte
+ * venu de l'API dans un attribut (revue d'architect).
  */
 const props = defineProps<{
   /** Le nom de la zone défilante, qui commence par « Tableau » (regles.md, section 8). */
@@ -48,15 +49,20 @@ function widthOf(count: number): number {
               <span class="number min-w-16 text-right font-medium text-slate-900 tabular-nums">{{
                 formatNumber(row.count)
               }}</span>
-              <span
-                class="track h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100"
+              <svg
+                class="track h-1.5 min-w-24 flex-1"
                 aria-hidden="true"
+                focusable="false"
+                preserveAspectRatio="none"
               >
-                <span
-                  class="bar block h-full rounded-full bg-brand-600"
-                  :style="{ width: `${widthOf(row.count)}%` }"
-                ></span>
-              </span>
+                <rect width="100%" height="100%" rx="3" class="fill-slate-100" />
+                <rect
+                  class="bar fill-brand-600"
+                  :width="`${widthOf(row.count)}%`"
+                  height="100%"
+                  rx="3"
+                />
+              </svg>
             </div>
           </td>
         </tr>

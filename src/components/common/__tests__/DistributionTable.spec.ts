@@ -12,13 +12,16 @@ describe('DistributionTable, une répartition en barres écrites à la main', ()
 
   it('donne à chaque barre sa part du total, bornée de 0 à 100', () => {
     const widths = (wrapper: ReturnType<typeof mountWith>) =>
-      wrapper.findAll('.bar').map((bar) => bar.attributes('style'))
-    expect(widths(mountWith([{ count: 1 }, { count: 2 }], 3))).toEqual([
-      'width: 33.3%;',
-      'width: 66.7%;',
-    ])
+      wrapper.findAll('rect.bar').map((bar) => bar.attributes('width'))
+    expect(widths(mountWith([{ count: 1 }, { count: 2 }], 3))).toEqual(['33.3%', '66.7%'])
     // Un compte plus grand que le total ne dépasse pas la largeur, un total nul donne zéro.
-    expect(widths(mountWith([{ count: 5 }], 3))).toEqual(['width: 100%;'])
-    expect(widths(mountWith([{ count: 0 }], 0))).toEqual(['width: 0%;'])
+    expect(widths(mountWith([{ count: 5 }], 3))).toEqual(['100%'])
+    expect(widths(mountWith([{ count: 0 }], 0))).toEqual(['0%'])
+  })
+
+  it("ne pose aucun style : la largeur est un attribut du SVG, caché aux lecteurs d'écran", () => {
+    const wrapper = mountWith([{ count: 1 }], 2)
+    expect(wrapper.find('[style]').exists()).toBe(false)
+    expect(wrapper.find('rect.bar').element.closest('[aria-hidden="true"]')).not.toBeNull()
   })
 })
