@@ -8,6 +8,7 @@ import type { AccessType } from '@/auth/access'
 import { CAMPAIGN_ANNOTATORS, CAMPAIGN_STATS } from '@/mocks/fixtures/stats'
 import { fakeToken } from '@/mocks/session'
 import { createFakeTransport, type FakeReply, type FakeRequest } from '@/mocks/transport'
+import { bySeverityOrder } from '@/labels/severityOrder'
 import { TEST_API_BASE_URL } from '../../../tests/support/api'
 import { mountAs } from '../../../tests/support/mountAs'
 import { expectServerRefusal, FORBIDDEN_REPLY } from '../../../tests/support/refusal'
@@ -361,10 +362,13 @@ describe("Statistiques d'une campagne : l'activité, la photo, les répartitions
     expect(regles[5]!.text()).toContain('règle sortie du catalogue')
 
     const gravites = lignes(zone(wrapper, 'Alertes par gravité'))
+    // Les gravités de Bloquante à Info, quel que soit le compte, « sortie du catalogue » en
+    // dernier (décision du chef de projet, 2026-11-26) ; règles et destinataires gardent
+    // l'ordre du serveur.
     const attenduesGravite = [
       ['Élevée', '160'],
-      ['Faible', '90'],
       ['Moyenne', '56'],
+      ['Faible', '90'],
       ['sortie du catalogue', '4'],
     ]
     expect(gravites).toHaveLength(4)
@@ -392,7 +396,10 @@ describe("Statistiques d'une campagne : l'activité, la photo, les répartitions
     const total = CAMPAIGN_STATS[3]!.open_alerts.total
     const comptes = {
       'Alertes par règle': CAMPAIGN_STATS[3]!.open_alerts.by_rule.map((r) => r.count),
-      'Alertes par gravité': CAMPAIGN_STATS[3]!.open_alerts.by_severity.map((r) => r.count),
+      // Les gravités sont affichées de Bloquante à Info : comparées après le même tri.
+      'Alertes par gravité': bySeverityOrder(CAMPAIGN_STATS[3]!.open_alerts.by_severity).map(
+        (r) => r.count,
+      ),
       'Alertes par destinataire': CAMPAIGN_STATS[3]!.open_alerts.by_recipient.map((r) => r.count),
     }
     for (const [titre, attendus] of Object.entries(comptes)) {

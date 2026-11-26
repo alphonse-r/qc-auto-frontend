@@ -8,6 +8,7 @@ import RecipientBadge from '@/components/common/RecipientBadge.vue'
 import SeverityBadge from '@/components/common/SeverityBadge.vue'
 import { formatNumber } from '@/labels/format'
 import { formatDay } from '@/labels/period'
+import { bySeverityOrder } from '@/labels/severityOrder'
 
 /**
  * Ce que montrent l'écran d'une campagne et l'écran d'ensemble (plan
@@ -37,6 +38,9 @@ defineSlots<{
 const rulesByCode = computed(
   () => new Map<string, Rule>((props.catalogue ?? []).map((rule) => [rule.code, rule])),
 )
+/** Les gravités de Bloquante à Info, quel que soit le compte (tranché le 2026-11-26). */
+const severities = computed(() => bySeverityOrder(props.openAlerts.by_severity))
+
 /** Un code est « sorti du catalogue » seulement si le catalogue a bien été lu. */
 const ruleOutOfCatalogue = (code: string) =>
   props.catalogue !== null && !rulesByCode.value.has(code)
@@ -207,7 +211,7 @@ function failedRunsWarning(count: number): string {
         <DistributionTable
           label="Tableau des alertes par gravité"
           heading="Gravité"
-          :rows="openAlerts.by_severity"
+          :rows="severities"
           :total="openAlerts.total"
         >
           <template #label="{ row }">

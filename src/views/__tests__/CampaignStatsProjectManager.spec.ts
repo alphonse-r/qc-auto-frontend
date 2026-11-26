@@ -191,10 +191,12 @@ describe("Statistiques d'une campagne, pour le project manager : ses chiffres (p
       expect(nombres(regles[i]!)).toContain(n)
     }
     const attendues = {
+      // Les gravités de Bloquante à Info, quel que soit le compte (décision du chef de projet,
+      // 2026-11-26) ; les destinataires gardent l'ordre du serveur.
       'Alertes par gravité': [
         ['Élevée', '120'],
-        ['Faible', '90'],
         ['Moyenne', '56'],
+        ['Faible', '90'],
       ],
       'Alertes par destinataire': [
         ['Annotateur', '260'],
