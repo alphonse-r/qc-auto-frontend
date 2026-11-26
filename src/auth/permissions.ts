@@ -27,8 +27,8 @@ export const PERMISSIONS = {
    */
   'campaign.create': ['projectManager', 'admin'],
   /**
-   * La configuration d'une campagne en préparation : son nom et son motif (contrat 0.79).
-   * Le référentiel de secours, chemin de fichier du serveur, ne se règle pas à l'écran.
+   * La configuration d'une campagne : son nom, et son motif tant que ses réglages ne sont
+   * pas actifs (contrats 0.79 et 0.82). L'écran Configurer s'ouvre par elle.
    */
   'campaign.editSettings': ['projectManager', 'admin'],
   /**
