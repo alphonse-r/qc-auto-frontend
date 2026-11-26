@@ -7,12 +7,8 @@ import {
   RUN_VIOLATIONS,
   RUNS,
 } from '@/mocks/fixtures/runs'
-import { CAMPAIGNS, countThresholds } from '@/mocks/fixtures/campaigns'
-import {
-  createFakeTransport,
-  UNREADABLE_REFERENTIAL_FILE_LOT,
-  UNREADABLE_REFERENTIAL_LOT,
-} from '@/mocks/transport'
+import { countThresholds } from '@/mocks/fixtures/campaigns'
+import { createFakeTransport, UNREADABLE_ONTOLOGY_LOT } from '@/mocks/transport'
 import { FAKE_IDAH_TOKENS, fakeToken } from '@/mocks/session'
 import { createTestApi, TEST_API_BASE_URL } from '../../../tests/support/api'
 
@@ -243,83 +239,35 @@ describe('le faux serveur, campagnes', () => {
   })
 })
 
-/** Le référentiel de campagne illisible (contrat 0.39). */
-describe('le faux serveur, référentiel de campagne illisible', () => {
-  /** La phrase du contrat, recopiée telle quelle. */
+/** Le lot illisible, ontologie comprise (contrat 0.94). */
+describe("le faux serveur, lot à l'ontologie illisible", () => {
+  /** La phrase constante du serveur, recopiée telle quelle. */
   const PHRASE =
-    'La campagne de ce lot déclare un référentiel illisible : corrigez-le en base avant de ' +
-    'contrôler ce lot. Le nom de la campagne est dans les journaux du serveur.'
+    "Le lot n'a pas pu être lu : ses données n'ont pas pu être calculées ; le détail est " +
+    'dans les journaux du serveur'
 
-  it("refuse en 422, avec la phrase du contrat, le contrôle du lot ou d'une de ses vidéos", async () => {
+  it("refuse en 422, avec la phrase constante, le contrôle du lot ou d'une de ses vidéos", async () => {
     const { api } = createTestApi('admin')
-    await expect(api.launchDatasetRun(UNREADABLE_REFERENTIAL_LOT)).rejects.toMatchObject({
+    await expect(api.launchDatasetRun(UNREADABLE_ONTOLOGY_LOT)).rejects.toMatchObject({
       kind: 'invalid',
       status: 422,
       message: PHRASE,
     })
     await expect(
-      api.launchEntryRun(UNREADABLE_REFERENTIAL_LOT, 'demo_court_01'),
+      api.launchEntryRun(UNREADABLE_ONTOLOGY_LOT, 'demo_court_01'),
     ).rejects.toMatchObject({ kind: 'invalid', status: 422, message: PHRASE })
-    // Un corps mal formé est refusé avant : la campagne n'est pas lue.
-    await expect(
-      api.launchEntryRun(UNREADABLE_REFERENTIAL_LOT, 'pas valide !'),
-    ).rejects.toMatchObject({ kind: 'invalid', detail: null })
+    // Un corps mal formé est refusé avant : le lot n'est pas lu.
+    await expect(api.launchEntryRun(UNREADABLE_ONTOLOGY_LOT, 'pas valide !')).rejects.toMatchObject(
+      { kind: 'invalid', detail: null },
+    )
   })
 
-  it('désigne un lot de la campagne n° 7, sans interpréter son motif', () => {
-    const campaign = CAMPAIGNS.find((candidate) => candidate.id === 7)!
-    // Comparaison littérale : le motif tel qu'écrit, puis sa partie fixe, « LOT_ESSAI_ ».
-    expect(campaign.dataset_pattern).toBe('LOT\\_ESSAI\\_%')
-    expect(UNREADABLE_REFERENTIAL_LOT.startsWith('LOT_ESSAI_')).toBe(true)
-  })
-})
-
-/** Le fichier de référentiel illisible (contrat 0.40). */
-describe('le faux serveur, fichier de référentiel illisible', () => {
-  /** La phrase du contrat, recopiée telle quelle. */
-  const PHRASE =
-    "Le référentiel de la campagne de ce lot est illisible : son fichier est absent, ou n'est " +
-    'pas une liste de classes en JSON. Corrigez-le avant de contrôler ce lot. Le nom de la ' +
-    'campagne est dans les journaux du serveur.'
-
-  it("refuse en 422, avec la phrase du contrat, le contrôle du lot ou d'une de ses vidéos", async () => {
+  it('ne refuse plus les lots des anciens refus du référentiel (contrat 0.94)', async () => {
     const { api } = createTestApi('admin')
-    await expect(api.launchDatasetRun(UNREADABLE_REFERENTIAL_FILE_LOT)).rejects.toMatchObject({
-      kind: 'invalid',
-      status: 422,
-      message: PHRASE,
-    })
-    await expect(
-      api.launchEntryRun(UNREADABLE_REFERENTIAL_FILE_LOT, 'demo_court_01'),
-    ).rejects.toMatchObject({ kind: 'invalid', status: 422, message: PHRASE })
-    // Un corps mal formé est refusé avant : la campagne n'est pas lue.
-    await expect(
-      api.launchEntryRun(UNREADABLE_REFERENTIAL_FILE_LOT, 'pas valide !'),
-    ).rejects.toMatchObject({ kind: 'invalid', detail: null })
-  })
-
-  it('désigne un lot de la campagne n° 3, dont un autre lot passe', async () => {
-    const campaign = CAMPAIGNS.find((candidate) => candidate.id === 3)!
-    // Comparaison littérale : le motif tel qu'écrit, puis sa partie fixe, « LOT_DEMO_ ».
-    expect(campaign.dataset_pattern).toBe('LOT\\_DEMO\\_%')
-    expect(UNREADABLE_REFERENTIAL_FILE_LOT.startsWith('LOT_DEMO_')).toBe(true)
-    // LOT_DEMO_01 porte sa propre nomenclature : le fichier n'est pas lu, le contrôle passe.
-    const run = await createTestApi('admin').api.launchDatasetRun('LOT_DEMO_01')
-    expect(run.run_id).toBeGreaterThan(0)
-  })
-
-  it('a sa propre phrase, distincte de celle du référentiel illisible (contrat 0.39)', async () => {
-    const { api } = createTestApi('admin')
-    const messageOf = (lot: string) =>
-      api.launchDatasetRun(lot).then(
-        () => null,
-        (error: Error) => error.message,
-      )
-    const file = await messageOf(UNREADABLE_REFERENTIAL_FILE_LOT)
-    const column = await messageOf(UNREADABLE_REFERENTIAL_LOT)
-    expect(file).toBe(PHRASE)
-    expect(column).not.toBeNull()
-    expect(file).not.toBe(column)
+    for (const lot of ['LOT_ESSAI_01', 'LOT_DEMO_SANS_NOMENCLATURE']) {
+      expect((await api.launchDatasetRun(lot)).run_id, lot).toBeGreaterThan(0)
+      expect((await api.launchEntryRun(lot, 'demo_court_01')).run_id, lot).toBeGreaterThan(0)
+    }
   })
 })
 

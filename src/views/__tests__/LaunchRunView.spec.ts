@@ -156,28 +156,14 @@ describe('E7 Lancer un contrôle', () => {
     expect(document.activeElement).toBe(wrapper.find('main h1').element)
   })
 
-  it("affiche le refus d'un référentiel illisible comme les autres 422, sans lien vers les campagnes", async () => {
-    const { wrapper } = await openLaunch('/lancer?lot=LOT_ESSAI_01')
+  it("affiche le refus d'un lot à l'ontologie illisible comme les autres 422, sans lien vers les campagnes", async () => {
+    const { wrapper } = await openLaunch('/lancer?lot=LOT_ONTOLOGIE_ILLISIBLE')
     await submit(wrapper)
     const alert = wrapper.find('[role="alert"]')
-    // La phrase du contrat 0.39, en entier : la campagne fautive se trouve par le lien.
+    // La phrase constante du serveur, en entier (contrat 0.94).
     expect(alert.find('.api-text').text()).toBe(
-      'La campagne de ce lot déclare un référentiel illisible : corrigez-le en base avant de ' +
-        'contrôler ce lot. Le nom de la campagne est dans les journaux du serveur.',
-    )
-    // Contrat 0.94 : plus de lien vers les campagnes sur un 422 (suite 4 d'architect).
-    expect(alert.find('a').exists()).toBe(false)
-  })
-
-  it("affiche le refus d'un fichier de référentiel illisible comme les autres 422, sans lien vers les campagnes", async () => {
-    const { wrapper } = await openLaunch('/lancer?lot=LOT_DEMO_SANS_NOMENCLATURE')
-    await submit(wrapper)
-    const alert = wrapper.find('[role="alert"]')
-    // La phrase du contrat 0.40, en entier.
-    expect(alert.find('.api-text').text()).toBe(
-      "Le référentiel de la campagne de ce lot est illisible : son fichier est absent, ou n'est " +
-        'pas une liste de classes en JSON. Corrigez-le avant de contrôler ce lot. Le nom de la ' +
-        'campagne est dans les journaux du serveur.',
+      "Le lot n'a pas pu être lu : ses données n'ont pas pu être calculées ; le détail est " +
+        'dans les journaux du serveur',
     )
     // Contrat 0.94 : plus de lien vers les campagnes sur un 422 (suite 4 d'architect).
     expect(alert.find('a').exists()).toBe(false)
