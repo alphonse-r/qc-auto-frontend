@@ -7,9 +7,11 @@ import { toApiError } from '@/api/errors'
 import type { CampaignDetail } from '@/api/types'
 import { canStart } from '@/auth/campaignRights'
 import { useSessionStore } from '@/auth/session'
+import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import { useResource } from '@/composables/useResource'
@@ -158,24 +160,39 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
       { label: 'Démarrer' },
     ]"
   />
-  <h1 tabindex="-1" class="api-text">Démarrer · {{ title }}</h1>
+  <div class="page-header">
+    <div class="flex min-w-0 items-start gap-4">
+      <span class="icon-tile mt-0.5 hidden sm:grid"><AppIcon name="play" class="size-5" /></span>
+      <h1 tabindex="-1" class="page-title api-text">Démarrer · {{ title }}</h1>
+    </div>
+  </div>
 
   <AccessDeniedView v-if="blocked" :heading="false" />
 
-  <template v-else-if="missing">
-    <p v-if="session.access === 'admin'">Cette campagne n'existe pas ou n'existe plus.</p>
-    <p v-else>Cette campagne est introuvable, ou ne vous est pas ouverte.</p>
-    <p><RouterLink :to="{ name: 'campaigns' }">Retour aux campagnes</RouterLink></p>
-  </template>
-
-  <template v-else-if="startedAlready">
-    <p>Cette campagne a déjà démarré.</p>
-    <p>
-      <RouterLink :to="{ name: 'campaign', params: { campaignId } }"
-        >Retour à la campagne</RouterLink
+  <EmptyState v-else-if="missing" icon="search">
+    {{
+      session.access === 'admin'
+        ? "Cette campagne n'existe pas ou n'existe plus."
+        : 'Cette campagne est introuvable, ou ne vous est pas ouverte.'
+    }}
+    <template #action>
+      <RouterLink :to="{ name: 'campaigns' }" class="btn btn-secondary no-underline"
+        ><AppIcon name="arrow-left" class="size-4" />Retour aux campagnes</RouterLink
       >
-    </p>
-  </template>
+    </template>
+  </EmptyState>
+
+  <div v-else-if="startedAlready" class="callout callout-info items-start">
+    <AppIcon name="info" class="callout-icon text-sky-600" />
+    <div class="space-y-2">
+      <p>Cette campagne a déjà démarré.</p>
+      <p>
+        <RouterLink :to="{ name: 'campaign', params: { campaignId } }" class="font-semibold"
+          >Retour à la campagne</RouterLink
+        >
+      </p>
+    </div>
+  </div>
 
   <ErrorState
     v-else-if="campaign.error.value"
@@ -188,93 +205,97 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
 
   <AccessDeniedView v-else-if="unknownRight" :heading="false" />
 
-  <template v-else>
-    <section aria-labelledby="start-what-title">
-      <h2 id="start-what-title">Ce que vous démarrez</h2>
-      <ul class="context">
+  <div v-else class="mx-auto max-w-3xl space-y-8">
+    <section aria-labelledby="start-what-title" class="card overflow-hidden">
+      <div class="card-header">
+        <h2 id="start-what-title" class="section-title">Ce que vous démarrez</h2>
+      </div>
+      <ul class="context card-body space-y-2 text-sm text-slate-700">
         <li class="api-text">Campagne : {{ campaignName(detail) }}</li>
         <li class="api-text">Projet : {{ projectText(detail) }}</li>
         <li v-if="detail.dataset_pattern !== null">
-          Motif des noms de lots : <code class="pattern">{{ detail.dataset_pattern }}</code>
+          Motif des noms de lots :
+          <code class="pattern code-chip break-all">{{ detail.dataset_pattern }}</code>
         </li>
-        <li v-else>Cette campagne n'a pas de motif : elle ne s'appliquera à aucun lot.</li>
+        <li v-else class="callout callout-warning">
+          <AppIcon name="alert" class="callout-icon text-yellow-700" />Cette campagne n'a pas de
+          motif : elle ne s'appliquera à aucun lot.
+        </li>
       </ul>
     </section>
 
-    <section aria-labelledby="start-effects-title">
-      <h2 id="start-effects-title">Ce que démarrer change</h2>
-      <p>Le démarrage est sans retour.</p>
-      <p>
-        La campagne règle les lots dès le contrôle suivant. Les contrôles déjà enregistrés gardent
-        la leur.
-      </p>
-      <p>Elle entre dans les statistiques.</p>
-      <p>Quand plusieurs campagnes démarrées retiennent un même lot, le serveur choisit :</p>
-      <ol>
-        <li>une campagne du projet du lot passe avant une campagne sans projet ;</li>
-        <li>puis celle dont le motif est le plus long ;</li>
-        <li>puis celle au plus petit identifiant.</li>
-      </ol>
+    <section aria-labelledby="start-effects-title" class="card overflow-hidden">
+      <div class="card-header">
+        <h2 id="start-effects-title" class="section-title">Ce que démarrer change</h2>
+      </div>
+      <div class="card-body space-y-3 text-sm text-slate-700">
+        <p class="callout callout-warning font-medium">
+          <AppIcon name="alert" class="callout-icon text-yellow-700" />Le démarrage est sans retour.
+        </p>
+        <p>
+          La campagne règle les lots dès le contrôle suivant. Les contrôles déjà enregistrés gardent
+          la leur.
+        </p>
+        <p>Elle entre dans les statistiques.</p>
+        <p>Quand plusieurs campagnes démarrées retiennent un même lot, le serveur choisit :</p>
+        <ol class="list-decimal space-y-1 ps-5">
+          <li>une campagne du projet du lot passe avant une campagne sans projet ;</li>
+          <li>puis celle dont le motif est le plus long ;</li>
+          <li>puis celle au plus petit identifiant.</li>
+        </ol>
+      </div>
     </section>
 
-    <section aria-labelledby="start-neighbours-title">
-      <h2 id="start-neighbours-title">
-        {{
-          detail.platform_project_id === null
-            ? 'Campagnes démarrées sans projet'
-            : 'Campagnes démarrées du même projet'
-        }}
-      </h2>
-      <LoadingState v-if="neighbours.loading.value" label="Chargement des campagnes…" />
-      <ErrorState
-        v-else-if="neighbours.error.value"
-        :message="neighbours.error.value.message"
-        :retryable="neighbours.error.value.retryable"
-        @retry="neighbours.reload"
-      />
-      <template v-else-if="neighbours.data.value">
-        <p v-if="started.length === 0">
+    <section aria-labelledby="start-neighbours-title" class="card overflow-hidden">
+      <div class="card-header">
+        <h2 id="start-neighbours-title" class="section-title">
           {{
             detail.platform_project_id === null
-              ? 'Aucune autre campagne démarrée sans projet.'
-              : 'Aucune autre campagne démarrée dans ce projet.'
+              ? 'Campagnes démarrées sans projet'
+              : 'Campagnes démarrées du même projet'
           }}
-        </p>
-        <ul v-else class="neighbours">
-          <li v-for="other in started" :key="other.id">
-            <span class="api-text">{{ campaignName(other) }}</span> ·
-            <code v-if="other.dataset_pattern !== null" class="pattern">{{
-              other.dataset_pattern
-            }}</code>
-            <span v-else>aucun motif</span>
-          </li>
-        </ul>
-      </template>
+        </h2>
+      </div>
+      <div class="card-body">
+        <LoadingState v-if="neighbours.loading.value" label="Chargement des campagnes…" />
+        <ErrorState
+          v-else-if="neighbours.error.value"
+          :message="neighbours.error.value.message"
+          :retryable="neighbours.error.value.retryable"
+          @retry="neighbours.reload"
+        />
+        <template v-else-if="neighbours.data.value">
+          <p v-if="started.length === 0" class="text-sm text-slate-600">
+            {{
+              detail.platform_project_id === null
+                ? 'Aucune autre campagne démarrée sans projet.'
+                : 'Aucune autre campagne démarrée dans ce projet.'
+            }}
+          </p>
+          <ul v-else class="neighbours divide-y divide-slate-100 text-sm">
+            <li v-for="other in started" :key="other.id" class="py-2 first:pt-0 last:pb-0">
+              <span class="api-text font-medium text-slate-900">{{ campaignName(other) }}</span> ·
+              <code v-if="other.dataset_pattern !== null" class="pattern code-chip break-all">{{
+                other.dataset_pattern
+              }}</code>
+              <span v-else class="text-slate-600">aucun motif</span>
+            </li>
+          </ul>
+        </template>
+      </div>
     </section>
 
     <!-- « Démarrer » attend que la liste soit affichée : on ne démarre pas sans l'avoir lue. -->
-    <form v-if="listShown" novalidate class="start" @submit.prevent="submit">
-      <ErrorState v-if="formError" :message="formError.message" :retryable="false" />
-      <BaseField v-model="reason" label="Raison (facultative)" :error="reasonError" />
-      <BaseButton type="submit" variant="primary" :busy="sending">Démarrer</BaseButton>
+    <form v-if="listShown" novalidate class="start card" @submit.prevent="submit">
+      <div class="card-body space-y-5">
+        <ErrorState v-if="formError" :message="formError.message" :retryable="false" />
+        <BaseField v-model="reason" label="Raison (facultative)" :error="reasonError" />
+      </div>
+      <div class="card-footer">
+        <BaseButton type="submit" variant="primary" :busy="sending" icon="play"
+          >Démarrer</BaseButton
+        >
+      </div>
     </form>
-  </template>
+  </div>
 </template>
-
-<style scoped>
-.context,
-.neighbours {
-  padding-left: 20px;
-}
-
-.pattern {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-small);
-  overflow-wrap: anywhere;
-}
-
-.start {
-  max-width: 560px;
-  margin-top: 16px;
-}
-</style>

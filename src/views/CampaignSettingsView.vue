@@ -7,9 +7,11 @@ import { toApiError } from '@/api/errors'
 import type { CampaignDetail, CampaignUpdate, Rule, RuleParam } from '@/api/types'
 import { canConfigure, canSetRule } from '@/auth/campaignRights'
 import { useSessionStore } from '@/auth/session'
+import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import { useResource } from '@/composables/useResource'
@@ -422,15 +424,27 @@ const changeLine = computed(() => {
       { label: 'Configurer' },
     ]"
   />
-  <h1 tabindex="-1" class="api-text">Configurer · {{ title }}</h1>
+  <div class="page-header">
+    <div class="flex min-w-0 items-start gap-4">
+      <span class="icon-tile mt-0.5 hidden sm:grid"><AppIcon name="sliders" class="size-5" /></span>
+      <h1 tabindex="-1" class="page-title api-text">Configurer · {{ title }}</h1>
+    </div>
+  </div>
 
   <AccessDeniedView v-if="blocked" :heading="false" />
 
-  <template v-else-if="gone || loadError?.kind === 'notFound'">
-    <p v-if="session.access === 'admin'">Cette campagne n'existe pas ou n'existe plus.</p>
-    <p v-else>Cette campagne est introuvable, ou ne vous est pas ouverte.</p>
-    <p><RouterLink :to="{ name: 'campaigns' }">Retour aux campagnes</RouterLink></p>
-  </template>
+  <EmptyState v-else-if="gone || loadError?.kind === 'notFound'" icon="search">
+    {{
+      session.access === 'admin'
+        ? "Cette campagne n'existe pas ou n'existe plus."
+        : 'Cette campagne est introuvable, ou ne vous est pas ouverte.'
+    }}
+    <template #action>
+      <RouterLink :to="{ name: 'campaigns' }" class="btn btn-secondary no-underline"
+        ><AppIcon name="arrow-left" class="size-4" />Retour aux campagnes</RouterLink
+      >
+    </template>
+  </EmptyState>
 
   <AccessDeniedView v-else-if="unknownRight" :heading="false" />
 
@@ -450,247 +464,201 @@ const changeLine = computed(() => {
 
   <LoadingState v-else-if="read === null" label="Chargement de la campagne…" />
 
-  <form v-else ref="formElement" novalidate class="settings" @submit.prevent="submit">
-    <ErrorState v-if="formError" :message="formError.message" :retryable="false" />
-    <p v-if="startedMeanwhile" class="notice" role="alert">
-      La campagne a démarré entre-temps : son motif ne change plus.
-    </p>
-    <p v-if="nothingToSave" class="notice" role="status">Rien à enregistrer.</p>
-
-    <BaseField ref="nameField" v-model="name" label="Nom" :error="nameError" />
-    <!-- Démarrée, la campagne fige son motif (contrat 0.82) : du texte, qui ne part jamais. -->
-    <div v-if="patternFrozen" class="frozen">
-      <p class="frozen-label">Motif des noms de lots</p>
-      <p>
-        <code v-if="read.dataset_pattern !== null" class="pattern">{{ read.dataset_pattern }}</code>
-        <span v-else>aucun motif</span>
+  <form
+    v-else
+    ref="formElement"
+    novalidate
+    class="settings mx-auto max-w-3xl space-y-8"
+    @submit.prevent="submit"
+  >
+    <div v-if="formError || startedMeanwhile || nothingToSave" class="space-y-3">
+      <ErrorState v-if="formError" :message="formError.message" :retryable="false" />
+      <p v-if="startedMeanwhile" class="notice callout callout-warning" role="alert">
+        <AppIcon name="alert" class="callout-icon text-yellow-700" />La campagne a démarré
+        entre-temps : son motif ne change plus.
       </p>
-      <p class="help">Le motif ne change plus après le démarrage.</p>
+      <p v-if="nothingToSave" class="notice callout callout-info" role="status">
+        <AppIcon name="info" class="callout-icon text-sky-600" />Rien à enregistrer.
+      </p>
     </div>
-    <BaseField
-      v-else
-      ref="patternField"
-      v-model="pattern"
-      label="Motif des noms de lots"
-      :error="patternError"
-      :help="PATTERN_HELP"
-    />
+
+    <div class="card">
+      <div class="card-body space-y-5">
+        <BaseField ref="nameField" v-model="name" label="Nom" :error="nameError" />
+        <!-- Démarrée, la campagne fige son motif (contrat 0.82) : du texte, qui ne part jamais. -->
+        <div v-if="patternFrozen" class="frozen">
+          <p class="frozen-label field-label">Motif des noms de lots</p>
+          <p>
+            <code v-if="read.dataset_pattern !== null" class="pattern code-chip break-all">{{
+              read.dataset_pattern
+            }}</code>
+            <span v-else class="text-sm text-slate-600">aucun motif</span>
+          </p>
+          <p class="help field-help">Le motif ne change plus après le démarrage.</p>
+        </div>
+        <BaseField
+          v-else
+          ref="patternField"
+          v-model="pattern"
+          label="Motif des noms de lots"
+          :error="patternError"
+          :help="PATTERN_HELP"
+        />
+      </div>
+    </div>
 
     <!-- Des seuils entiers illisibles, enregistrés à la main : montrés tels quels (0.83). -->
-    <div v-if="allIllegible" class="illegible">
+    <div v-if="allIllegible" class="illegible callout callout-warning block space-y-2">
       <p class="api-text">
         Seuils enregistrés : « {{ rawText(read.thresholds) }} », forme inattendue.
       </p>
-      <BaseButton v-if="!eraseAll" @click="eraseAll = true">Effacer la valeur illisible</BaseButton>
-      <p v-else class="help">La valeur illisible sera effacée à l'enregistrement.</p>
+      <BaseButton v-if="!eraseAll" size="sm" @click="eraseAll = true"
+        >Effacer la valeur illisible</BaseButton
+      >
+      <p v-else class="help text-[13px]">La valeur illisible sera effacée à l'enregistrement.</p>
     </div>
 
-    <section aria-labelledby="settings-rules-title">
-      <h2 id="settings-rules-title">Règles</h2>
+    <section aria-labelledby="settings-rules-title" class="card overflow-hidden">
+      <div class="card-header">
+        <h2 id="settings-rules-title" class="section-title">Règles</h2>
+      </div>
 
-      <section
-        v-for="rule in rules"
-        :key="rule.code"
-        class="rule"
-        :aria-labelledby="`regle-${rule.code}`"
-      >
-        <h3 :id="`regle-${rule.code}`">
-          <code>{{ rule.code }}</code>
-        </h3>
-        <p class="description api-text">{{ rule.description }}</p>
-
-        <template v-if="canSetRule(read.right, rule)">
-          <div class="checkbox">
-            <input
-              :id="`ecarter-${rule.code}`"
-              v-model="checked[rule.code]"
-              type="checkbox"
-              @change="onToggle(rule)"
-            />
-            <label :for="`ecarter-${rule.code}`">Écarter cette règle pour la campagne</label>
+      <div class="px-5">
+        <section
+          v-for="rule in rules"
+          :key="rule.code"
+          class="rule space-y-3 border-b border-slate-100 py-5 last:border-b-0"
+          :aria-labelledby="`regle-${rule.code}`"
+        >
+          <div>
+            <h3 :id="`regle-${rule.code}`">
+              <code class="code-chip">{{ rule.code }}</code>
+            </h3>
+            <p class="description api-text mt-1 text-sm text-slate-600">{{ rule.description }}</p>
           </div>
-          <p v-if="checked[rule.code] && paramsOf(rule).length > 0" class="help">
-            Seuils masqués : la règle est écartée pour cette campagne.
-          </p>
-          <template v-else-if="!checked[rule.code]">
-            <!-- L'entrée de la règle, illisible : montrée telle quelle, effacée par un geste. -->
-            <div v-if="illegible(readEntry(rule.code))" class="illegible">
-              <p class="api-text">
-                enregistré : « {{ rawText(readEntry(rule.code)) }} », forme inattendue
-              </p>
-              <BaseButton v-if="!erased[rule.code]" @click="erased[rule.code] = true"
-                >Effacer la valeur illisible</BaseButton
+
+          <template v-if="canSetRule(read.right, rule)">
+            <div class="checkbox flex items-center gap-2 text-sm">
+              <input
+                :id="`ecarter-${rule.code}`"
+                v-model="checked[rule.code]"
+                class="size-4 rounded border-slate-300 accent-brand-600"
+                type="checkbox"
+                @change="onToggle(rule)"
+              />
+              <label :for="`ecarter-${rule.code}`">Écarter cette règle pour la campagne</label>
+            </div>
+            <p v-if="checked[rule.code] && paramsOf(rule).length > 0" class="help field-help">
+              Seuils masqués : la règle est écartée pour cette campagne.
+            </p>
+            <template v-else-if="!checked[rule.code]">
+              <!-- L'entrée de la règle, illisible : montrée telle quelle, effacée par un geste. -->
+              <div
+                v-if="illegible(readEntry(rule.code))"
+                class="illegible callout callout-warning block space-y-2"
               >
-              <p v-else class="help">La valeur illisible sera effacée à l'enregistrement.</p>
-            </div>
-            <div v-for="param in paramsOf(rule)" :key="param.name" class="field threshold">
-              <label :for="`seuil-${rule.code}-${param.name}`">{{ param.name }}</label>
-              <div class="threshold-row">
-                <input
-                  :id="`seuil-${rule.code}-${param.name}`"
-                  v-model="texts[rule.code]![param.name]"
-                  type="text"
-                  inputmode="decimal"
-                  :aria-invalid="
-                    thresholdErrors[thresholdKey(rule.code, param.name)] ? 'true' : undefined
-                  "
-                  :aria-describedby="`seuil-${rule.code}-${param.name}-aide`"
-                />
-                <BaseButton @click="revert(rule, param.name)">Revenir au défaut</BaseButton>
+                <p class="api-text">
+                  enregistré : « {{ rawText(readEntry(rule.code)) }} », forme inattendue
+                </p>
+                <BaseButton v-if="!erased[rule.code]" size="sm" @click="erased[rule.code] = true"
+                  >Effacer la valeur illisible</BaseButton
+                >
+                <p v-else class="help text-[13px]">
+                  La valeur illisible sera effacée à l'enregistrement.
+                </p>
               </div>
-              <p :id="`seuil-${rule.code}-${param.name}-aide`" class="help">
-                <template v-if="unexpectedValue(rule.code, param.name) !== undefined"
-                  >enregistré : « {{ rawText(unexpectedValue(rule.code, param.name)) }} », forme
-                  inattendue ·
-                </template>
-                {{ defaultText(param.default) }}
-              </p>
-              <p v-if="thresholdErrors[thresholdKey(rule.code, param.name)]" class="field-error">
-                {{ thresholdErrors[thresholdKey(rule.code, param.name)] }}
-              </p>
-            </div>
+              <div v-for="param in paramsOf(rule)" :key="param.name" class="field threshold">
+                <label :for="`seuil-${rule.code}-${param.name}`" class="field-label mono">{{
+                  param.name
+                }}</label>
+                <div class="threshold-row flex flex-wrap items-center gap-3">
+                  <input
+                    :id="`seuil-${rule.code}-${param.name}`"
+                    v-model="texts[rule.code]![param.name]"
+                    class="input w-32 tabular-nums"
+                    type="text"
+                    inputmode="decimal"
+                    :aria-invalid="
+                      thresholdErrors[thresholdKey(rule.code, param.name)] ? 'true' : undefined
+                    "
+                    :aria-describedby="`seuil-${rule.code}-${param.name}-aide`"
+                  />
+                  <BaseButton variant="ghost" size="sm" @click="revert(rule, param.name)"
+                    >Revenir au défaut</BaseButton
+                  >
+                </div>
+                <p :id="`seuil-${rule.code}-${param.name}-aide`" class="help field-help">
+                  <template v-if="unexpectedValue(rule.code, param.name) !== undefined"
+                    >enregistré : « {{ rawText(unexpectedValue(rule.code, param.name)) }} », forme
+                    inattendue ·
+                  </template>
+                  {{ defaultText(param.default) }}
+                </p>
+                <p v-if="thresholdErrors[thresholdKey(rule.code, param.name)]" class="field-error">
+                  <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0" />{{
+                    thresholdErrors[thresholdKey(rule.code, param.name)]
+                  }}
+                </p>
+              </div>
+            </template>
           </template>
-        </template>
 
-        <template v-else>
-          <p>Réglée par l'équipe QC-auto.</p>
-          <p v-if="read.disabled_rules.includes(rule.code)">Écartée pour cette campagne.</p>
-          <ul v-else-if="paramsOf(rule).length > 0" class="values">
-            <li v-for="param in paramsOf(rule)" :key="param.name">
-              {{ param.name }} : {{ readText(rule, param.name) }}
-            </li>
-          </ul>
-        </template>
-      </section>
+          <template v-else>
+            <p class="flex items-center gap-2 text-sm text-slate-600">
+              <AppIcon name="lock" class="size-4 text-slate-500" />Réglée par l'équipe QC-auto.
+            </p>
+            <p v-if="read.disabled_rules.includes(rule.code)" class="text-sm text-slate-600">
+              Écartée pour cette campagne.
+            </p>
+            <ul
+              v-else-if="paramsOf(rule).length > 0"
+              class="values mt-2 space-y-1 text-sm text-slate-600"
+            >
+              <li v-for="param in paramsOf(rule)" :key="param.name">
+                {{ param.name }} : {{ readText(rule, param.name) }}
+              </li>
+            </ul>
+          </template>
+        </section>
 
-      <!-- Des codes écartés sortis du catalogue : personne ne les règle ni ne les renvoie. -->
-      <section v-for="code in retired" :key="code" class="rule" :aria-labelledby="`regle-${code}`">
-        <h3 :id="`regle-${code}`">
-          <code class="api-text">{{ code }}</code>
-        </h3>
-        <p>Écartée pour cette campagne, et sortie du catalogue des règles.</p>
-        <p v-if="read.right === 'admin'">
-          Ce code n'est plus dans le catalogue : il sera retiré de la liste dès que vous
-          enregistrerez les règles écartées.
-        </p>
-        <p v-else>Réglée par l'équipe QC-auto.</p>
-      </section>
+        <!-- Des codes écartés sortis du catalogue : personne ne les règle ni ne les renvoie. -->
+        <section
+          v-for="code in retired"
+          :key="code"
+          class="rule space-y-2 border-b border-slate-100 py-5 text-sm text-slate-600 last:border-b-0"
+          :aria-labelledby="`regle-${code}`"
+        >
+          <h3 :id="`regle-${code}`">
+            <code class="api-text code-chip">{{ code }}</code>
+          </h3>
+          <p>Écartée pour cette campagne, et sortie du catalogue des règles.</p>
+          <p v-if="read.right === 'admin'">
+            Ce code n'est plus dans le catalogue : il sera retiré de la liste dès que vous
+            enregistrerez les règles écartées.
+          </p>
+          <p v-else>Réglée par l'équipe QC-auto.</p>
+        </section>
+      </div>
     </section>
 
-    <BaseField v-model="reason" label="Raison (facultative)" :error="reasonError" />
+    <div class="card">
+      <div class="card-body">
+        <BaseField v-model="reason" label="Raison (facultative)" :error="reasonError" />
+      </div>
+    </div>
 
-    <p v-if="pending.count > 0" class="pending" aria-live="polite">{{ changeLine }}</p>
-
-    <div class="actions">
-      <BaseButton type="submit" variant="primary" :busy="sending">Enregistrer</BaseButton>
-      <BaseButton :disabled="pending.count === 0" @click="resetForm"
-        >Annuler les modifications</BaseButton
-      >
+    <div
+      class="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur"
+    >
+      <p v-if="pending.count > 0" class="pending me-auto text-sm text-slate-600" aria-live="polite">
+        {{ changeLine }}
+      </p>
+      <div class="actions flex flex-wrap gap-3">
+        <BaseButton type="submit" variant="primary" :busy="sending">Enregistrer</BaseButton>
+        <BaseButton :disabled="pending.count === 0" @click="resetForm"
+          >Annuler les modifications</BaseButton
+        >
+      </div>
     </div>
   </form>
 </template>
-
-<style scoped>
-.settings {
-  max-width: 720px;
-}
-
-.rule {
-  border-top: 1px solid var(--color-border);
-  padding: 10px 0;
-}
-
-.rule h3 {
-  margin: 0 0 4px;
-  font-size: var(--font-size-base);
-}
-
-.description {
-  margin: 0 0 8px;
-  color: var(--color-text-muted);
-}
-
-.checkbox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
-.field label {
-  display: block;
-  font-weight: 600;
-  font-size: var(--font-size-small);
-  margin-bottom: 2px;
-}
-
-.threshold-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.threshold-row input {
-  width: 10em;
-  font: inherit;
-  font-size: 15px;
-  padding: 5px 8px;
-  border: 1px solid var(--color-control-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-}
-
-.threshold-row [aria-invalid='true'] {
-  border-color: var(--color-error-text);
-}
-
-.help,
-.field-error {
-  font-size: var(--font-size-min);
-  margin: 2px 0 0;
-}
-
-.help {
-  color: var(--color-text-muted);
-}
-
-.field-error {
-  color: var(--color-error-text);
-}
-
-.values {
-  margin: 0;
-  padding-left: 20px;
-}
-
-.pending {
-  font-size: var(--font-size-small);
-}
-
-.actions {
-  display: flex;
-  gap: 8px;
-}
-
-.frozen,
-.illegible {
-  margin-bottom: 14px;
-}
-
-.frozen-label {
-  font-weight: 600;
-  font-size: var(--font-size-small);
-  margin: 0 0 2px;
-}
-
-.frozen p,
-.illegible p {
-  margin: 0 0 4px;
-}
-
-.pattern {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-small);
-  overflow-wrap: anywhere;
-}
-</style>

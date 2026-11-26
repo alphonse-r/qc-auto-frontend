@@ -6,7 +6,7 @@ import BaseButton from '@/components/base/BaseButton.vue'
  * Une zone qui n'a pas pu charger : ce qui s'est passé, en une phrase, et « Réessayer » si
  * l'écran le permet (regles.md, section 7). La phrase reste dans la zone, en
  * `role="alert"`, et ne s'efface pas d'elle-même (ADR 0007) ; les bulles de notification
- * servent aux messages passagers. Jamais de trace technique : le message vient de la table
+ * servent aux confirmations. Jamais de trace technique : le message vient de la table
  * d'erreurs du client de l'API, ou d'un `detail` reçu, affiché comme du texte.
  */
 withDefaults(defineProps<{ message: string; retryable?: boolean }>(), { retryable: true })

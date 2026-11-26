@@ -73,17 +73,23 @@ function describe(change: CampaignChange): string {
 </script>
 
 <template>
-  <section aria-labelledby="history-title">
-    <h2 id="history-title">Historique des réglages</h2>
-    <LoadingState v-if="history.loading.value" label="Chargement de l'historique…" />
-    <ErrorState
-      v-else-if="history.error.value"
-      :message="history.error.value.message"
-      :retryable="history.error.value.retryable"
-      @retry="history.reload"
-    />
+  <section aria-labelledby="history-title" class="card overflow-hidden">
+    <div class="card-header">
+      <h2 id="history-title" class="section-title">Historique des réglages</h2>
+    </div>
+    <div v-if="history.loading.value || history.error.value" class="px-5">
+      <LoadingState v-if="history.loading.value" label="Chargement de l'historique…" />
+      <ErrorState
+        v-else-if="history.error.value"
+        :message="history.error.value.message"
+        :retryable="history.error.value.retryable"
+        @retry="history.reload"
+      />
+    </div>
     <template v-else-if="history.data.value">
-      <EmptyState v-if="history.data.value.total === 0">Aucun changement enregistré.</EmptyState>
+      <div v-if="history.data.value.total === 0" class="card-body">
+        <EmptyState icon="history">Aucun changement enregistré.</EmptyState>
+      </div>
       <template v-else>
         <TableScroll label="Tableau de l'historique des réglages">
           <table class="data-table">
@@ -97,7 +103,9 @@ function describe(change: CampaignChange): string {
             </thead>
             <tbody>
               <tr v-for="(change, index) in history.data.value.changes" :key="index">
-                <td><DateTime :value="change.changed_at" /></td>
+                <td class="whitespace-nowrap text-slate-600">
+                  <DateTime :value="change.changed_at" />
+                </td>
                 <td>
                   <template v-if="change.by_caller">Vous</template>
                   <LaunchedBy v-else-if="change.changed_by" :value="change.changed_by" />
@@ -109,13 +117,15 @@ function describe(change: CampaignChange): string {
             </tbody>
           </table>
         </TableScroll>
-        <PaginationBar
-          :offset="history.data.value.offset"
-          :limit="history.data.value.limit"
-          :count="history.data.value.changes.length"
-          :total="history.data.value.total"
-          @change="goTo"
-        />
+        <div class="card-footer">
+          <PaginationBar
+            :offset="history.data.value.offset"
+            :limit="history.data.value.limit"
+            :count="history.data.value.changes.length"
+            :total="history.data.value.total"
+            @change="goTo"
+          />
+        </div>
       </template>
     </template>
   </section>

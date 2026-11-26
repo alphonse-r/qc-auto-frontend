@@ -51,7 +51,7 @@ describe('ErrorState', () => {
     const { wrapper, store } = monter({ message: '<img src=x onerror=alert(1)>' })
     expect(wrapper.find('.error[role="alert"]').text()).toContain('<img src=x onerror=alert(1)>')
     expect(wrapper.find('img').exists()).toBe(false)
-    // La bulle sert aux messages passagers (ADR 0007) : aucune pour une zone en erreur.
+    // La bulle sert aux confirmations (ADR 0007) : aucune pour une zone en erreur.
     expect(store.notifications).toEqual([])
   })
 

@@ -6,9 +6,11 @@ import { useApi } from '@/api'
 import { toApiError } from '@/api/errors'
 import type { ProjectSummary } from '@/api/types'
 import { useSessionStore } from '@/auth/session'
+import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import { useResource } from '@/composables/useResource'
@@ -233,7 +235,11 @@ const projectDescribedBy = computed(
     v-if="!hidden"
     :items="[{ label: 'Campagnes', to: { name: 'campaigns' } }, { label: 'Nouvelle campagne' }]"
   />
-  <h1 tabindex="-1">Nouvelle campagne</h1>
+  <div class="page-header">
+    <div class="max-w-3xl">
+      <h1 tabindex="-1" class="page-title">Nouvelle campagne</h1>
+    </div>
+  </div>
 
   <!-- 403 du serveur, à l'envoi ou sur la liste des projets : « accès refusé ». -->
   <AccessDeniedView v-if="hidden" :heading="false" />
@@ -250,135 +256,102 @@ const projectDescribedBy = computed(
     @retry="projects.reload"
   />
 
-  <p v-else-if="!isAdmin && projects.data.value?.length === 0">
+  <EmptyState v-else-if="!isAdmin && projects.data.value?.length === 0" icon="folder">
     Vous n'êtes responsable d'aucun projet : aucune campagne ne peut être créée.
-  </p>
+  </EmptyState>
 
-  <form v-else-if="!waitingForProjects" novalidate class="create" @submit.prevent="submit">
-    <ErrorState v-if="formError" :message="formError.message" :retryable="false" />
-    <p v-if="formError?.lost">
-      <RouterLink :to="{ name: 'campaigns' }">Voir les campagnes</RouterLink>
-    </p>
-
-    <BaseField ref="nameField" v-model="name" label="Nom" :error="nameError" />
-    <BaseField
-      ref="patternField"
-      v-model="pattern"
-      label="Motif des noms de lots"
-      :error="patternError"
-      :help="PATTERN_HELP"
-    />
-
-    <div class="field">
-      <label :for="projectFieldId">Projet</label>
-      <select
-        v-if="!isAdmin"
-        :id="projectFieldId"
-        ref="projectControl"
-        v-model="projectId"
-        :aria-invalid="projectError ? 'true' : undefined"
-        :aria-describedby="projectDescribedBy"
-      >
-        <option value="">Choisissez un projet</option>
-        <option
-          v-for="project in projects.data.value!"
-          :key="project.platform_project_id"
-          :value="project.platform_project_id"
+  <form
+    v-else-if="!waitingForProjects"
+    novalidate
+    class="create card max-w-3xl"
+    @submit.prevent="submit"
+  >
+    <div class="card-body space-y-5">
+      <ErrorState v-if="formError" :message="formError.message" :retryable="false" />
+      <p v-if="formError?.lost" class="text-sm">
+        <RouterLink :to="{ name: 'campaigns' }" class="font-semibold"
+          >Voir les campagnes</RouterLink
         >
-          {{ projectLabel(project.name, project.platform_project_id) }}
-        </option>
-      </select>
-      <template v-else>
-        <input
+      </p>
+
+      <BaseField ref="nameField" v-model="name" label="Nom" :error="nameError" />
+      <BaseField
+        ref="patternField"
+        v-model="pattern"
+        label="Motif des noms de lots"
+        :error="patternError"
+        :help="PATTERN_HELP"
+      />
+
+      <div class="field">
+        <label :for="projectFieldId" class="field-label">Projet</label>
+        <select
+          v-if="!isAdmin"
           :id="projectFieldId"
           ref="projectControl"
           v-model="projectId"
-          type="text"
-          :list="`${projectFieldId}-suggestions`"
-          :disabled="withoutProject"
+          class="select w-full"
           :aria-invalid="projectError ? 'true' : undefined"
           :aria-describedby="projectDescribedBy"
-        />
-        <datalist :id="`${projectFieldId}-suggestions`">
+        >
+          <option value="">Choisissez un projet</option>
           <option
-            v-for="project in projects.data.value ?? []"
+            v-for="project in projects.data.value!"
             :key="project.platform_project_id"
             :value="project.platform_project_id"
+          >
+            {{ projectLabel(project.name, project.platform_project_id) }}
+          </option>
+        </select>
+        <template v-else>
+          <input
+            :id="projectFieldId"
+            ref="projectControl"
+            v-model="projectId"
+            class="input"
+            type="text"
+            :list="`${projectFieldId}-suggestions`"
+            :disabled="withoutProject"
+            :aria-invalid="projectError ? 'true' : undefined"
+            :aria-describedby="projectDescribedBy"
           />
-        </datalist>
-        <p :id="projectHelpId" class="help">
-          L'identifiant du projet ne se modifie plus après la création.
+          <datalist :id="`${projectFieldId}-suggestions`">
+            <option
+              v-for="project in projects.data.value ?? []"
+              :key="project.platform_project_id"
+              :value="project.platform_project_id"
+            />
+          </datalist>
+          <p :id="projectHelpId" class="help field-help">
+            L'identifiant du projet ne se modifie plus après la création.
+          </p>
+          <p
+            v-if="unknownToAdmin"
+            :id="projectWarningId"
+            class="warning mt-1.5 flex items-start gap-1.5 text-[13px] text-slate-800"
+          >
+            <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0 text-yellow-700" />
+            Aucune campagne ne porte encore ce projet : vérifiez l'identifiant.
+          </p>
+        </template>
+        <p v-if="projectError" :id="projectErrorId" class="field-error">
+          <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0" />{{ projectError }}
         </p>
-        <p v-if="unknownToAdmin" :id="projectWarningId" class="warning">
-          Aucune campagne ne porte encore ce projet : vérifiez l'identifiant.
-        </p>
-      </template>
-      <p v-if="projectError" :id="projectErrorId" class="field-error">{{ projectError }}</p>
+      </div>
+
+      <div v-if="isAdmin" class="checkbox inline-flex items-center gap-2 text-sm">
+        <input
+          :id="withoutProjectId"
+          v-model="withoutProject"
+          class="size-4 rounded border-slate-300 accent-brand-600"
+          type="checkbox"
+        />
+        <label :for="withoutProjectId">Sans projet</label>
+      </div>
     </div>
 
-    <div v-if="isAdmin" class="checkbox">
-      <input :id="withoutProjectId" v-model="withoutProject" type="checkbox" />
-      <label :for="withoutProjectId">Sans projet</label>
+    <div class="card-footer">
+      <BaseButton type="submit" variant="primary" :busy="sending">Créer la campagne</BaseButton>
     </div>
-
-    <BaseButton type="submit" variant="primary" :busy="sending">Créer la campagne</BaseButton>
   </form>
 </template>
-
-<style scoped>
-.create {
-  max-width: 560px;
-}
-
-.field {
-  margin-bottom: 14px;
-}
-
-.field label {
-  display: block;
-  font-weight: 600;
-  font-size: var(--font-size-small);
-  margin-bottom: 2px;
-}
-
-.field select,
-.field input {
-  width: 100%;
-  font: inherit;
-  font-size: 15px;
-  padding: 5px 8px;
-  border: 1px solid var(--color-control-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-}
-
-.field [aria-invalid='true'] {
-  border-color: var(--color-error-text);
-}
-
-.help,
-.warning,
-.field-error {
-  font-size: var(--font-size-min);
-  margin: 2px 0 0;
-}
-
-.help {
-  color: var(--color-text-muted);
-}
-
-.warning {
-  color: var(--color-text);
-}
-
-.field-error {
-  color: var(--color-error-text);
-}
-
-.checkbox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 16px;
-}
-</style>

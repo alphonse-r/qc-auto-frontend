@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CampaignState } from '@/api/types'
+import AppIcon from '@/components/base/AppIcon.vue'
 import DateTime from '@/components/common/DateTime.vue'
 
 /**
@@ -23,10 +24,19 @@ withDefaults(
     <template v-if="variant === 'sentence'"
       >En préparation : cette campagne ne s'applique encore à aucun lot.</template
     >
-    <template v-else>En préparation</template>
+    <span
+      v-else
+      class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-slate-700 ring-1 ring-slate-300 ring-inset"
+      ><AppIcon name="clock" class="size-3.5" />En préparation</span
+    >
   </template>
-  <template v-else-if="state === 'started' && startedAt !== null"
-    >Démarrée le <DateTime :value="startedAt"
-  /></template>
+  <template v-else-if="state === 'started' && startedAt !== null">
+    <template v-if="variant === 'sentence'">Démarrée le <DateTime :value="startedAt" /></template>
+    <span
+      v-else
+      class="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-emerald-800 ring-1 ring-emerald-200 ring-inset"
+      ><AppIcon name="play" class="size-3.5" />Démarrée le <DateTime :value="startedAt"
+    /></span>
+  </template>
   <span v-else-if="state !== undefined" class="api-text">{{ state }}</span>
 </template>

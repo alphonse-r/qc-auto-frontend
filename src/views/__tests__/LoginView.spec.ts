@@ -208,8 +208,7 @@ describe("E1 Connexion, avec le compte de l'équipe QC-auto", () => {
     )
     expect((password.element as HTMLInputElement).value).toBe('un mot de passe')
     expect(wrapper.find('form button').attributes('disabled')).toBeUndefined()
-    // Pas de « Réessayer » dans le message d'échec.
-    expect(wrapper.findAll('[role="alert"] button').map((b) => b.text())).not.toContain('Réessayer')
+    expect(wrapper.find('[role="alert"] button').exists()).toBe(false)
   })
 
   it('joue le 429 et la panne avec les e-mails réservés des données fictives', async () => {
