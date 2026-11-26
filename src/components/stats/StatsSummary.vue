@@ -149,44 +149,47 @@ function failedRunsWarning(count: number): string {
       <slot name="export" table="by_rule" />
     </section>
 
-    <section aria-labelledby="by-severity-title" class="card mb-8 overflow-hidden">
-      <div class="card-header">
-        <h2 id="by-severity-title" class="section-title">Alertes par gravité</h2>
-      </div>
-      <DistributionTable
-        label="Tableau des alertes par gravité"
-        heading="Gravité"
-        :rows="openAlerts.by_severity"
-        :total="openAlerts.total"
-      >
-        <template #label="{ row }">
-          <span v-if="row.severity === null" class="remark block text-[13px] text-slate-600"
-            >sortie du catalogue</span
-          >
-          <SeverityBadge v-else :value="row.severity" />
-        </template>
-      </DistributionTable>
-      <slot name="export" table="by_severity" />
-    </section>
+    <!-- Gravité et destinataire côte à côte sur grand écran ; « par règle » en pleine largeur. -->
+    <div class="mb-8 grid gap-8 lg:grid-cols-2">
+      <section aria-labelledby="by-severity-title" class="card overflow-hidden">
+        <div class="card-header">
+          <h2 id="by-severity-title" class="section-title">Alertes par gravité</h2>
+        </div>
+        <DistributionTable
+          label="Tableau des alertes par gravité"
+          heading="Gravité"
+          :rows="openAlerts.by_severity"
+          :total="openAlerts.total"
+        >
+          <template #label="{ row }">
+            <span v-if="row.severity === null" class="remark block text-[13px] text-slate-600"
+              >sortie du catalogue</span
+            >
+            <SeverityBadge v-else :value="row.severity" />
+          </template>
+        </DistributionTable>
+        <slot name="export" table="by_severity" />
+      </section>
 
-    <section aria-labelledby="by-recipient-title" class="card mb-8 overflow-hidden">
-      <div class="card-header">
-        <h2 id="by-recipient-title" class="section-title">Alertes par destinataire</h2>
-      </div>
-      <DistributionTable
-        label="Tableau des alertes par destinataire"
-        heading="Destinataire"
-        :rows="openAlerts.by_recipient"
-        :total="openAlerts.total"
-      >
-        <template #label="{ row }">
-          <span v-if="row.recipient === null" class="remark block text-[13px] text-slate-600"
-            >sortie du catalogue</span
-          >
-          <RecipientBadge v-else :value="row.recipient" />
-        </template>
-      </DistributionTable>
-      <slot name="export" table="by_recipient" />
-    </section>
+      <section aria-labelledby="by-recipient-title" class="card overflow-hidden">
+        <div class="card-header">
+          <h2 id="by-recipient-title" class="section-title">Alertes par destinataire</h2>
+        </div>
+        <DistributionTable
+          label="Tableau des alertes par destinataire"
+          heading="Destinataire"
+          :rows="openAlerts.by_recipient"
+          :total="openAlerts.total"
+        >
+          <template #label="{ row }">
+            <span v-if="row.recipient === null" class="remark block text-[13px] text-slate-600"
+              >sortie du catalogue</span
+            >
+            <RecipientBadge v-else :value="row.recipient" />
+          </template>
+        </DistributionTable>
+        <slot name="export" table="by_recipient" />
+      </section>
+    </div>
   </template>
 </template>

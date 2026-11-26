@@ -38,17 +38,18 @@ function widthOf(count: number): number {
       <thead>
         <tr>
           <th scope="col">{{ heading }}</th>
-          <th scope="col" class="count num min-w-56">Alertes</th>
+          <th scope="col" class="count num w-64">Alertes</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="(row, index) in rows" :key="index">
           <td><slot name="label" :row="row" /></td>
-          <td class="count min-w-56">
+          <td class="count w-64">
             <div class="flex items-center gap-3">
-              <span class="number min-w-16 text-right font-medium text-slate-900 tabular-nums">{{
-                formatNumber(row.count)
-              }}</span>
+              <span
+                class="number w-16 shrink-0 text-right font-medium text-slate-900 tabular-nums"
+                >{{ formatNumber(row.count) }}</span
+              >
               <svg
                 class="track h-1.5 min-w-24 flex-1"
                 aria-hidden="true"
