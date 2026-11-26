@@ -36,14 +36,15 @@ describe("E8 Campagnes, en lecture seule pour l'admin", () => {
     expect(wrapper.find('[data-page-count]').text()).toBe('4 campagnes')
     expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual([
       'Campagne',
+      'État',
       'Lots concernés (motif)',
       'Règles désactivées',
       'Seuils enregistrés',
       'Créée le',
-      'État',
     ])
     const rows = wrapper.findAll('tbody tr').map((row) => row.findAll('td').map((td) => td.text()))
-    expect(rows.map((cells) => cells.slice(0, 4))).toEqual([
+    // L'état passe en deuxième colonne (proposition tranchée le 2026-11-26) : on le saute ici.
+    expect(rows.map((cells) => [cells[0], ...cells.slice(2, 5)])).toEqual([
       ['Campagne démo', 'LOT\\_DEMO\\_%', '1', '2'],
       ['Campagne démo B', 'LOT\\_DEMO\\_B\\_%', '1', '1'],
       ['Campagne essai', "aucun motif, jamais déduite d'un nom de lot", '0', '0'],

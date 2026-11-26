@@ -12,7 +12,8 @@ import { formatNumber } from '@/labels/format'
 /**
  * Le tableau des campagnes, une ligne par campagne menant à E9 : celui de E8, et celui de
  * l'écran d'un projet (plan frontend-projets.md). Le motif de lots est du texte, affiché
- * tel quel, jamais interprété. L'état, en dernière colonne (contrat 0.78).
+ * tel quel, jamais interprété. L'état, en deuxième colonne (contrat 0.78) : c'est ce
+ * qu'on cherche d'abord (direction de design, proposition tranchée le 2026-11-26).
  */
 defineProps<{ campaigns: readonly CampaignSummary[] }>()
 </script>
@@ -23,11 +24,11 @@ defineProps<{ campaigns: readonly CampaignSummary[] }>()
       <thead>
         <tr>
           <th scope="col">Campagne</th>
+          <th scope="col">État</th>
           <th scope="col">Lots concernés (motif)</th>
           <th scope="col" class="num">Règles désactivées</th>
           <th scope="col" class="num">Seuils enregistrés</th>
           <th scope="col">Créée le</th>
-          <th scope="col">État</th>
         </tr>
       </thead>
       <tbody>
@@ -41,6 +42,7 @@ defineProps<{ campaigns: readonly CampaignSummary[] }>()
               }}</RouterLink
             >
           </td>
+          <td><CampaignState :state="campaign.state" :started-at="campaign.started_at" /></td>
           <td>
             <code v-if="campaign.dataset_pattern !== null" class="pattern code-chip">{{
               campaign.dataset_pattern
@@ -60,7 +62,6 @@ defineProps<{ campaigns: readonly CampaignSummary[] }>()
           <td class="whitespace-nowrap text-slate-600">
             <DateTime :value="campaign.created_at" />
           </td>
-          <td><CampaignState :state="campaign.state" :started-at="campaign.started_at" /></td>
         </tr>
       </tbody>
     </table>
