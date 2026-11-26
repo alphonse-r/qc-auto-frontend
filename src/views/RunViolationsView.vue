@@ -437,11 +437,11 @@ function detailSummary(violation: Violation): string {
 
       <template v-else-if="violations.data.value">
         <div v-if="violations.data.value.total === 0" class="card-body">
-          <EmptyState v-if="activeFilters.length > 0" icon="filter">
+          <EmptyState v-if="activeFilters.length > 0" icon="search">
             Aucune alerte ne correspond à ces filtres.
             <template #action>
               <button type="button" class="link-button" @click="clearFilters">
-                Retirer les filtres
+                Effacer les filtres
               </button>
             </template>
           </EmptyState>
