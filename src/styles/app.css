@@ -277,7 +277,7 @@
 
   .input,
   .select {
-    @apply block w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-[15px] text-slate-900 shadow-sm ring-1 ring-slate-300 transition ring-inset placeholder:text-slate-400 hover:ring-slate-400 focus:ring-2 focus:ring-brand-600 focus:outline-none aria-invalid:ring-2 aria-invalid:ring-red-500;
+    @apply block w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-[15px] text-slate-900 shadow-sm ring-1 ring-slate-300 transition ring-inset placeholder:text-slate-500 hover:ring-slate-400 focus:ring-2 focus:ring-brand-600 focus:outline-none aria-invalid:ring-2 aria-invalid:ring-red-500;
   }
 
   .select {
@@ -326,7 +326,7 @@
   }
 
   .data-table thead th {
-    @apply border-b border-slate-200 bg-slate-50/80 px-4 py-3 text-xs font-semibold tracking-wide whitespace-nowrap text-slate-500 uppercase first:pl-5 last:pr-5;
+    @apply border-b border-slate-200 bg-slate-50/80 px-4 py-3 text-xs font-semibold tracking-wide whitespace-nowrap text-slate-600 uppercase first:pl-5 last:pr-5;
   }
 
   .data-table tbody td {

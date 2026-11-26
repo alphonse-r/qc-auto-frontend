@@ -21,7 +21,7 @@ const TONES = {
   emerald: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
   red: 'bg-red-50 text-red-600 ring-red-100',
   slate: 'bg-slate-100 text-slate-500 ring-slate-200',
-  yellow: 'bg-yellow-50 text-yellow-600 ring-yellow-100',
+  yellow: 'bg-yellow-50 text-yellow-700 ring-yellow-100',
 } as const
 </script>
 

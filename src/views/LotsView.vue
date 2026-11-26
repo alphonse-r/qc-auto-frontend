@@ -131,7 +131,9 @@ async function openLot(): Promise<void> {
         >{{ formatNumber(runs.data.value.total) }}</span
       >
       <span v-else-if="runs.loading.value" class="skeleton block h-7 w-16"></span>
-      <span v-else class="text-2xl font-semibold text-slate-400">–</span>
+      <span v-else class="text-2xl font-semibold text-slate-500"
+        ><span aria-hidden="true">–</span><span class="visually-hidden">aucune valeur</span></span
+      >
     </StatCard>
     <StatCard
       label="État du service"
@@ -163,7 +165,9 @@ async function openLot(): Promise<void> {
         >{{ formatNumber(health.data.value.rules) }}</span
       >
       <span v-else-if="health.loading.value" class="skeleton block h-7 w-12"></span>
-      <span v-else class="text-2xl font-semibold text-slate-400">–</span>
+      <span v-else class="text-2xl font-semibold text-slate-500"
+        ><span aria-hidden="true">–</span><span class="visually-hidden">aucune valeur</span></span
+      >
     </StatCard>
   </dl>
 
