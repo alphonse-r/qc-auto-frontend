@@ -38,20 +38,38 @@ function widthOf(count: number): number {
       <thead>
         <tr>
           <th scope="col">{{ heading }}</th>
-          <th scope="col" class="count num w-40 sm:w-64">Alertes</th>
+          <th scope="col" class="count num w-16 sm:w-64">Alertes</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="(row, index) in rows" :key="index">
-          <td><slot name="label" :row="row" /></td>
-          <td class="count w-40 sm:w-64">
+          <td>
+            <slot name="label" :row="row" />
+            <!-- Sur petit écran, la barre passe sous le libellé : elle ne sort plus de la carte
+                 (revue visuelle d'ux-designer). La même largeur, calculée ici. -->
+            <svg
+              class="track-mobile mt-2 block h-1.5 w-full max-w-60 sm:hidden"
+              aria-hidden="true"
+              focusable="false"
+              preserveAspectRatio="none"
+            >
+              <rect width="100%" height="100%" rx="3" class="fill-slate-100" />
+              <rect
+                class="bar-mobile fill-brand-600"
+                :width="`${widthOf(row.count)}%`"
+                height="100%"
+                rx="3"
+              />
+            </svg>
+          </td>
+          <td class="count w-16 sm:w-64">
             <div class="flex items-center gap-3">
               <span
                 class="number w-12 shrink-0 sm:w-16 text-right font-medium text-slate-900 tabular-nums"
                 >{{ formatNumber(row.count) }}</span
               >
               <svg
-                class="track h-1.5 min-w-12 flex-1"
+                class="track hidden h-1.5 min-w-12 flex-1 sm:block"
                 aria-hidden="true"
                 focusable="false"
                 preserveAspectRatio="none"

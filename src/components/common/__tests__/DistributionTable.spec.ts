@@ -24,4 +24,13 @@ describe('DistributionTable, une répartition en barres écrites à la main', ()
     expect(wrapper.find('[style]').exists()).toBe(false)
     expect(wrapper.find('rect.bar').element.closest('[aria-hidden="true"]')).not.toBeNull()
   })
+
+  it('sur petit écran, une barre sous le libellé, de la même largeur, cachée elle aussi', () => {
+    const wrapper = mountWith([{ count: 1 }, { count: 2 }], 3)
+    const mobile = wrapper.findAll('rect.bar-mobile')
+    expect(mobile.map((bar) => bar.attributes('width'))).toEqual(['33.3%', '66.7%'])
+    expect(mobile.every((bar) => bar.element.closest('[aria-hidden="true"]') !== null)).toBe(true)
+    // Dans la cellule du libellé, la barre de grand écran restant dans celle du compte.
+    expect(mobile[0]!.element.closest('td')!.classList.contains('count')).toBe(false)
+  })
 })
