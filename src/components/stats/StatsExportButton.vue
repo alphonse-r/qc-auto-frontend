@@ -3,7 +3,8 @@ import BaseButton from '@/components/base/BaseButton.vue'
 
 /**
  * Le bouton « Télécharger en CSV » d'un tableau de statistiques (plan
- * frontend-statistiques-export.md), et l'alerte de son dernier échec, juste dessous. Le
+ * frontend-statistiques-export.md), et l'alerte de son dernier échec, juste dessous. Il se
+ * place dans l'en-tête de la carte du tableau, à droite (action secondaire). Le
  * bouton occupé garde le focus ; inactif, il attend la fin d'un calcul, et un clic est
  * ignoré. Aucune relance automatique.
  */
@@ -19,7 +20,7 @@ const emit = defineEmits<{ click: [] }>()
 </script>
 
 <template>
-  <div class="export space-y-2 px-5 py-4">
+  <div class="export flex flex-col items-end gap-2">
     <BaseButton :busy="busy" :inactive="inactive" size="sm" icon="file" @click="emit('click')">{{
       label
     }}</BaseButton>

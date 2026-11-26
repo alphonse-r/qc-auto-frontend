@@ -324,6 +324,21 @@ const annotatorsZone = computed(
   <section v-if="datasetsZone" aria-labelledby="datasets-title" class="card mb-8 overflow-hidden">
     <div class="card-header">
       <h2 id="datasets-title" class="section-title">Alertes par lot</h2>
+      <!-- L'export, en action secondaire, dès qu'un tableau non vide est affiché. -->
+      <StatsExportButton
+        v-if="
+          !stats.loading.value &&
+          !datasets.loading.value &&
+          !datasets.error.value &&
+          datasets.data.value &&
+          datasets.data.value.total > 0
+        "
+        label="Télécharger en CSV"
+        :busy="exporter.running.value === 'datasets'"
+        :inactive="exportsInactive"
+        :error="exportError('datasets')"
+        @click="exportTable('datasets')"
+      />
     </div>
     <div
       v-if="
@@ -378,13 +393,6 @@ const annotatorsZone = computed(
             @change="goToLots"
           />
         </div>
-        <StatsExportButton
-          label="Télécharger en CSV"
-          :busy="exporter.running.value === 'datasets'"
-          :inactive="exportsInactive"
-          :error="exportError('datasets')"
-          @click="exportTable('datasets')"
-        />
       </template>
     </template>
   </section>
@@ -396,6 +404,20 @@ const annotatorsZone = computed(
   >
     <div class="card-header">
       <h2 id="annotators-title" class="section-title">Alertes par annotateur</h2>
+      <!-- Le fichier porte des e-mails : le bouton le dit, lecteur d'écran compris. -->
+      <StatsExportButton
+        v-if="
+          !stats.loading.value &&
+          !annotators.loading.value &&
+          !annotators.error.value &&
+          annotators.data.value
+        "
+        label="Télécharger en CSV (le fichier contient des adresses e-mail)"
+        :busy="exporter.running.value === 'annotators'"
+        :inactive="exportsInactive"
+        :error="exportError('annotators')"
+        @click="exportTable('annotators')"
+      />
     </div>
     <div class="space-y-1 px-5 pt-4">
       <p class="help text-sm text-slate-600">
@@ -476,14 +498,6 @@ const annotatorsZone = computed(
           @change="goTo"
         />
       </div>
-      <!-- Le fichier porte des e-mails : le bouton le dit, lecteur d'écran compris. -->
-      <StatsExportButton
-        label="Télécharger en CSV (le fichier contient des adresses e-mail)"
-        :busy="exporter.running.value === 'annotators'"
-        :inactive="exportsInactive"
-        :error="exportError('annotators')"
-        @click="exportTable('annotators')"
-      />
     </template>
   </section>
 </template>

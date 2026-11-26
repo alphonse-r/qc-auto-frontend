@@ -26,8 +26,8 @@ const props = defineProps<{
 }>()
 
 /**
- * Sous la photo, ce qui est propre à l'écran (le dernier contrôle d'une campagne) ; sous
- * chaque répartition, son bouton de téléchargement.
+ * Sous la photo, ce qui est propre à l'écran (le dernier contrôle d'une campagne) ; dans
+ * l'en-tête de chaque répartition, son bouton de téléchargement.
  */
 defineSlots<{
   'last-run'?(): unknown
@@ -175,6 +175,7 @@ function failedRunsWarning(count: number): string {
     <section aria-labelledby="by-rule-title" class="card mb-8 overflow-hidden">
       <div class="card-header">
         <h2 id="by-rule-title" class="section-title">Alertes par règle</h2>
+        <slot name="export" table="by_rule" />
       </div>
       <DistributionTable
         label="Tableau des alertes par règle"
@@ -194,7 +195,6 @@ function failedRunsWarning(count: number): string {
           >
         </template>
       </DistributionTable>
-      <slot name="export" table="by_rule" />
     </section>
 
     <!-- Gravité et destinataire côte à côte sur grand écran ; « par règle » en pleine largeur. -->
@@ -202,6 +202,7 @@ function failedRunsWarning(count: number): string {
       <section aria-labelledby="by-severity-title" class="card overflow-hidden">
         <div class="card-header">
           <h2 id="by-severity-title" class="section-title">Alertes par gravité</h2>
+          <slot name="export" table="by_severity" />
         </div>
         <DistributionTable
           label="Tableau des alertes par gravité"
@@ -216,12 +217,12 @@ function failedRunsWarning(count: number): string {
             <SeverityBadge v-else :value="row.severity" />
           </template>
         </DistributionTable>
-        <slot name="export" table="by_severity" />
       </section>
 
       <section aria-labelledby="by-recipient-title" class="card overflow-hidden">
         <div class="card-header">
           <h2 id="by-recipient-title" class="section-title">Alertes par destinataire</h2>
+          <slot name="export" table="by_recipient" />
         </div>
         <DistributionTable
           label="Tableau des alertes par destinataire"
@@ -236,7 +237,6 @@ function failedRunsWarning(count: number): string {
             <RecipientBadge v-else :value="row.recipient" />
           </template>
         </DistributionTable>
-        <slot name="export" table="by_recipient" />
       </section>
     </div>
   </template>

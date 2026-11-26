@@ -227,6 +227,14 @@ const exportError = (table: GlobalExportTable) =>
     <section aria-labelledby="campaigns-title" class="card mb-8 overflow-hidden">
       <div class="card-header">
         <h2 id="campaigns-title" class="section-title">Alertes par campagne</h2>
+        <StatsExportButton
+          v-if="stats.data.value.total > 0"
+          label="Télécharger en CSV"
+          :busy="exporter.running.value === 'campaigns'"
+          :inactive="exportsInactive"
+          :error="exportError('campaigns')"
+          @click="exportTable('campaigns')"
+        />
       </div>
       <!-- Pour un projet, la phrase du projet ; sinon, pour le project manager, aucune
            campagne n'est liée à ses projets (ADR 0006). -->
@@ -264,13 +272,6 @@ const exportError = (table: GlobalExportTable) =>
             @change="goTo"
           />
         </div>
-        <StatsExportButton
-          label="Télécharger en CSV"
-          :busy="exporter.running.value === 'campaigns'"
-          :inactive="exportsInactive"
-          :error="exportError('campaigns')"
-          @click="exportTable('campaigns')"
-        />
       </template>
     </section>
   </template>
