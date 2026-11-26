@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import type { OpenAlerts, Rule, StatsActivity, StatsDay } from '@/api/types'
+import AppIcon from '@/components/base/AppIcon.vue'
 import DistributionTable from '@/components/common/DistributionTable.vue'
 import RecipientBadge from '@/components/common/RecipientBadge.vue'
 import SeverityBadge from '@/components/common/SeverityBadge.vue'
@@ -54,29 +55,58 @@ function failedRunsWarning(count: number): string {
       Activité du {{ formatDay(period.from) }} au {{ formatDay(period.to) }}
     </h2>
     <div class="figures mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <p class="figure flex flex-col rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
-        <span class="value text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{{
-          formatNumber(activity.runs)
-        }}</span>
-        <span class="caption text-[13px] text-slate-600">{{
-          activity.runs < 2 ? 'contrôle' : 'contrôles'
-        }}</span>
+      <!-- La forme des StatCard de la page Lots (revue visuelle d'ux-designer) : l'icône est
+           décorative, la valeur se lit avant son libellé. -->
+      <p
+        class="figure flex items-center gap-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-200/80"
+      >
+        <span
+          class="icon-tile size-10 shrink-0 bg-brand-50 text-brand-600 ring-brand-100"
+          aria-hidden="true"
+          ><AppIcon name="history" class="size-5"
+        /></span>
+        <span class="flex min-w-0 flex-col">
+          <span class="value text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{{
+            formatNumber(activity.runs)
+          }}</span>
+          <span class="caption text-[13px] text-slate-600">{{
+            activity.runs < 2 ? 'contrôle' : 'contrôles'
+          }}</span>
+        </span>
       </p>
-      <p class="figure flex flex-col rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
-        <span class="value text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{{
-          formatNumber(activity.datasets)
-        }}</span>
-        <span class="caption text-[13px] text-slate-600">{{
-          activity.datasets < 2 ? 'lot' : 'lots'
-        }}</span>
+      <p
+        class="figure flex items-center gap-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-200/80"
+      >
+        <span
+          class="icon-tile size-10 shrink-0 bg-brand-50 text-brand-600 ring-brand-100"
+          aria-hidden="true"
+          ><AppIcon name="layers" class="size-5"
+        /></span>
+        <span class="flex min-w-0 flex-col">
+          <span class="value text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{{
+            formatNumber(activity.datasets)
+          }}</span>
+          <span class="caption text-[13px] text-slate-600">{{
+            activity.datasets < 2 ? 'lot' : 'lots'
+          }}</span>
+        </span>
       </p>
-      <p class="figure flex flex-col rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
-        <span class="value text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{{
-          formatNumber(activity.entries)
-        }}</span>
-        <span class="caption text-[13px] text-slate-600">{{
-          activity.entries < 2 ? 'vidéo contrôlée' : 'vidéos contrôlées'
-        }}</span>
+      <p
+        class="figure flex items-center gap-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-200/80"
+      >
+        <span
+          class="icon-tile size-10 shrink-0 bg-brand-50 text-brand-600 ring-brand-100"
+          aria-hidden="true"
+          ><AppIcon name="film" class="size-5"
+        /></span>
+        <span class="flex min-w-0 flex-col">
+          <span class="value text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{{
+            formatNumber(activity.entries)
+          }}</span>
+          <span class="caption text-[13px] text-slate-600">{{
+            activity.entries < 2 ? 'vidéo contrôlée' : 'vidéos contrôlées'
+          }}</span>
+        </span>
       </p>
     </div>
     <!-- Une phrase, une seule fois, sous les compteurs de l'activité (contrat 0.63). -->
@@ -91,23 +121,41 @@ function failedRunsWarning(count: number): string {
       Alertes au dernier contrôle de chaque vidéo, au {{ formatDay(period.to) }}
     </h2>
     <div class="figures mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <p class="figure flex flex-col rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
-        <span class="value text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{{
-          formatNumber(openAlerts.total)
-        }}</span>
-        <span class="caption text-[13px] text-slate-600">{{
-          openAlerts.total < 2 ? 'alerte' : 'alertes'
-        }}</span>
+      <p
+        class="figure flex items-center gap-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-200/80"
+      >
+        <span
+          class="icon-tile size-10 shrink-0 bg-yellow-50 text-yellow-700 ring-yellow-100"
+          aria-hidden="true"
+          ><AppIcon name="alert" class="size-5"
+        /></span>
+        <span class="flex min-w-0 flex-col">
+          <span class="value text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{{
+            formatNumber(openAlerts.total)
+          }}</span>
+          <span class="caption text-[13px] text-slate-600">{{
+            openAlerts.total < 2 ? 'alerte' : 'alertes'
+          }}</span>
+        </span>
       </p>
-      <p class="figure flex flex-col rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
-        <span class="value text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{{
-          formatNumber(openAlerts.covered_entries)
-        }}</span>
-        <span class="caption text-[13px] text-slate-600">{{
-          openAlerts.covered_entries < 2
-            ? 'vidéo au dernier contrôle'
-            : 'vidéos au dernier contrôle'
-        }}</span>
+      <p
+        class="figure flex items-center gap-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-200/80"
+      >
+        <span
+          class="icon-tile size-10 shrink-0 bg-slate-100 text-slate-500 ring-slate-200"
+          aria-hidden="true"
+          ><AppIcon name="film" class="size-5"
+        /></span>
+        <span class="flex min-w-0 flex-col">
+          <span class="value text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{{
+            formatNumber(openAlerts.covered_entries)
+          }}</span>
+          <span class="caption text-[13px] text-slate-600">{{
+            openAlerts.covered_entries < 2
+              ? 'vidéo au dernier contrôle'
+              : 'vidéos au dernier contrôle'
+          }}</span>
+        </span>
       </p>
     </div>
     <slot name="last-run" />
