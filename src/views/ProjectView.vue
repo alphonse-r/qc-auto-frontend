@@ -247,7 +247,7 @@ const refused = computed(() => campaigns.error.value?.kind === 'forbidden')
       <div class="card-header">
         <h2 id="project-lots-title" class="section-title">Lots du projet</h2>
       </div>
-      <p class="help px-5 pt-4 text-[13px] text-slate-600">
+      <p class="help px-5 pt-4 pb-3 text-[13px] text-slate-600">
         Statut lu dans IDAH à l'instant : il ne change rien aux contrôles.
       </p>
       <div v-if="projectLots.loading.value || projectLots.error.value" class="px-5">
