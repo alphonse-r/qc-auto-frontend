@@ -139,7 +139,7 @@ export const routes: RouteRecordRaw[] = [
     name: 'campaign-start',
     component: CampaignStartView,
     meta: {
-      title: 'Démarrer la campagne',
+      title: 'Activer les réglages',
       access: PERMISSIONS['campaign.start'],
       section: 'campaigns',
     },

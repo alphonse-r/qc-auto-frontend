@@ -82,7 +82,7 @@ describe('La page du démarrage : compléments', () => {
     expect(wrapper.find('main form').exists()).toBe(false)
     await section.find('[role="alert"] button').trigger('click')
     await flushPromises()
-    expect(text(wrapper)).toContain('Aucune autre campagne démarrée dans ce projet.')
+    expect(text(wrapper)).toContain('Aucune autre campagne aux réglages actifs dans ce projet.')
     expect(wrapper.find('main form').exists()).toBe(true)
   })
 
@@ -167,7 +167,7 @@ describe("Le réglage d'une campagne démarrée : compléments", () => {
   it('une campagne démarrée sans motif : « aucun motif », en texte', async () => {
     const { wrapper } = await open('/campagnes/9/configurer', 'admin')
     expect(text(wrapper)).toContain('aucun motif')
-    expect(text(wrapper)).toContain('Le motif ne change plus après le démarrage.')
+    expect(text(wrapper)).toContain("Le motif ne change plus après l'activation des réglages.")
   })
 
   it("une valeur en texte d'une règle qu'il ne règle pas : montrée telle quelle", async () => {

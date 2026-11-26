@@ -47,16 +47,18 @@ const REGLER_7 = `PATCH /campaigns/${MAL_REMPLIE}`
 const TRK = 'TRK_KEYFRAME_SPACING'
 const GEO = 'GEO_OUT_OF_BOUNDS'
 
-const SANS_RETOUR = 'Le démarrage est sans retour.'
+const SANS_RETOUR = "L'activation est sans retour."
 const CONTROLE_SUIVANT =
   'La campagne règle les lots dès le contrôle suivant. Les contrôles déjà enregistrés ' +
   'gardent la leur.'
 const STATISTIQUES = 'Elle entre dans les statistiques.'
-const AUCUNE_AUTRE = 'Aucune autre campagne démarrée dans ce projet.'
-const DEJA = 'Cette campagne a déjà démarré.'
-const REFUS_422 = "La campagne n'a pas démarré : le serveur refuse une valeur."
+const AUCUNE_AUTRE = 'Aucune autre campagne aux réglages actifs dans ce projet.'
+const DEJA = 'Les réglages de cette campagne sont déjà actifs.'
+// Après un 409 de l'activation : la phrase de l'écran (contrat 0.96).
+const DEJA_409 = 'Réglages déjà activés.'
+const REFUS_422 = "Les réglages n'ont pas été activés : le serveur refuse une valeur."
 const PERDUE =
-  "La réponse du serveur n'est pas arrivée : la campagne a peut-être démarré. Regardez " +
+  "La réponse du serveur n'est pas arrivée : les réglages ont peut-être été activés. Regardez " +
   'son état avant de renvoyer.'
 const INTROUVABLE = 'Cette campagne est introuvable, ou ne vous est pas ouverte.'
 const EFFACER = 'Effacer la valeur illisible'
@@ -189,7 +191,7 @@ describe('Démarrer une campagne : qui, et par où', () => {
       const { wrapper, router } = await ouvrir(`/campagnes/${EN_PREPARATION}`, {}, acces)
       const lien = wrapper
         .findAll('main a')
-        .find((a) => a.text().startsWith('Démarrer la campagne'))
+        .find((a) => a.text().startsWith('Activer les réglages'))
       expect(lien?.attributes('href')).toBe(DEMARRER)
       await lien!.trigger('click')
       await flushPromises()
@@ -199,7 +201,7 @@ describe('Démarrer une campagne : qui, et par où', () => {
 
     it(`témoin : ${acces}, une campagne démarrée n’a pas de lien pour démarrer`, async () => {
       const { wrapper } = await ouvrir(`/campagnes/${DEMARREE}`, {}, acces)
-      expect(texte(wrapper)).not.toContain('Démarrer la campagne')
+      expect(texte(wrapper)).not.toContain('Activer les réglages')
     })
   }
 
@@ -242,7 +244,7 @@ describe('Démarrer une campagne : ce que la page fait relire', () => {
 
   it('les campagnes démarrées du même projet, avec leur motif', async () => {
     const { wrapper } = await ouvrir(DEMARRER)
-    const section = zone(wrapper, 'Campagnes démarrées du même projet')
+    const section = zone(wrapper, 'Campagnes aux réglages actifs du même projet')
     expect(section.text()).toContain('Campagne démo')
     expect(section.text()).toContain('LOT\\_DEMO\\_%')
     expect(section.text()).not.toContain('Campagne démo B')
@@ -272,7 +274,7 @@ describe('Démarrer une campagne : ce que la page fait relire', () => {
         return { status: 200, body: page }
       },
     })
-    const section = zone(wrapper, 'Campagnes démarrées du même projet')
+    const section = zone(wrapper, 'Campagnes aux réglages actifs du même projet')
     expect(section.text()).toContain('Campagne démo')
     expect(section.text()).not.toContain('Campagne préparée QA')
   })
@@ -311,7 +313,7 @@ describe('Démarrer une campagne : ce que la page fait relire', () => {
         detail.platform_project_id = null
       },
     })
-    const section = zone(wrapper, 'Campagnes démarrées')
+    const section = zone(wrapper, 'Campagnes aux réglages actifs')
     expect(section.text()).toContain('Campagne essai')
     expect(section.text()).not.toContain('LOT\\_DEMO\\_%')
     // Une campagne du projet d'un lot passe toujours avant une campagne sans projet.
@@ -332,7 +334,7 @@ describe('Démarrer une campagne : l’envoi et les refus', () => {
     expect([null, {}]).toContainEqual(lancements[0]!.json)
     expect(router.currentRoute.value.path).toBe(`/campagnes/${EN_PREPARATION}`)
     expect([de(demandes, DETAIL).length, de(demandes, HISTORIQUE).length]).toEqual([2, 1])
-    expect(zone(wrapper, 'Historique des réglages').text()).toContain('Campagne démarrée')
+    expect(zone(wrapper, 'Historique des réglages').text()).toContain('Réglages activés')
   })
 
   it('la raison part avec le démarrage', async () => {
@@ -347,7 +349,7 @@ describe('Démarrer une campagne : l’envoi et les refus', () => {
     const { wrapper, demandes } = await ouvrir(DEMARRER, { [LANCER]: reponse.handler })
     await envoyer(wrapper)
     await envoyer(wrapper)
-    const demarrer = bouton(wrapper.find('main'), 'Démarrer')
+    const demarrer = bouton(wrapper.find('main'), 'Activer les réglages')
     expect(demarrer?.attributes('aria-busy') ?? demarrer?.attributes('disabled')).toBeDefined()
     expect(de(demandes, LANCER)).toHaveLength(1)
     reponse.liberer(NOTER)
@@ -368,7 +370,7 @@ describe('Démarrer une campagne : l’envoi et les refus', () => {
       [LANCER]: { status: 409, body: { detail: 'Campagne déjà démarrée' } },
     })
     await envoyer(wrapper)
-    expect(texte(wrapper)).toContain(DEJA)
+    expect(texte(wrapper)).toContain(DEJA_409)
     expect(wrapper.findAll('main a').map((a) => a.attributes('href'))).toContain(
       `/campagnes/${EN_PREPARATION}`,
     )
@@ -554,7 +556,7 @@ describe('L’historique : le démarrage et les seuils remis en forme', () => {
       },
     })
     const section = zone(wrapper, 'Historique des réglages')
-    expect(section.text()).toContain('Campagne démarrée')
+    expect(section.text()).toContain('Réglages activés')
     expect(section.text()).toContain(`Seuils de ${GEO} remis en forme`)
     expect(section.text()).toContain('Seuils remis en forme')
     expect(section.text()).toContain('<b>x</b>')
@@ -576,6 +578,6 @@ describe('Régler une campagne démarrée : le 409 d’un nom', () => {
     await envoyer(wrapper)
     expect(de(demandes, `PATCH /campaigns/${DEMARREE}`)).toHaveLength(1)
     expect(texte(wrapper)).toContain('Une campagne de ce nom existe déjà dans ce projet.')
-    expect(texte(wrapper)).not.toContain('La campagne a démarré entre-temps')
+    expect(texte(wrapper)).not.toContain('Les réglages ont été activés entre-temps')
   })
 })

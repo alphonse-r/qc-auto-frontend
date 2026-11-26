@@ -546,7 +546,7 @@ describe('L’état d’une campagne', () => {
     const { wrapper } = await ouvrir('/campagnes', {}, 'admin')
     expect(cellule(wrapper, 'Campagne démo B', 'État')).toBe('En préparation')
     const etat = cellule(wrapper, 'Campagne démo', 'État')
-    expect(etat).toBe(`Démarrée le ${cellule(wrapper, 'Campagne démo', 'Créée le')}`)
+    expect(etat).toBe(`Réglages actifs depuis le ${cellule(wrapper, 'Campagne démo', 'Créée le')}`)
   })
 
   it('l’écran d’un projet porte la même colonne', async () => {
@@ -566,7 +566,7 @@ describe('L’état d’une campagne', () => {
 
   it('E9 démarrée : « Démarrée le », et pas de « Créée par » sans auteur', async () => {
     const { wrapper } = await ouvrir('/campagnes/3', {}, 'admin')
-    expect(texte(wrapper)).toMatch(/Démarrée le/)
+    expect(texte(wrapper)).toMatch(/Réglages actifs depuis le/)
     expect(texte(wrapper)).not.toContain(EN_PREPARATION)
     expect(texte(wrapper)).not.toContain('Créée par')
   })

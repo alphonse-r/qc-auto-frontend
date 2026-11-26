@@ -4,7 +4,8 @@ import AppIcon from '@/components/base/AppIcon.vue'
 import DateTime from '@/components/common/DateTime.vue'
 
 /**
- * L'état d'une campagne (contrat 0.78) : « En préparation », ou « Démarrée le » et sa date.
+ * L'état d'une campagne (contrat 0.78) : « En préparation », ou « Réglages actifs depuis le » et sa date
+ * (décision du propriétaire du 2026-11-25 ; l'API garde `started`).
  * `cell` pour le tableau des campagnes ; `sentence` pour le détail, qui dit aussi ce
  * qu'implique la préparation. Un état inconnu s'affiche tel quel, comme du texte ; un
  * serveur d'avant le contrat 0.78, qui n'envoie pas d'état, ne fait rien afficher.
@@ -36,7 +37,7 @@ withDefaults(
   <span
     v-else-if="state === 'started' && startedAt !== null"
     class="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-emerald-800 ring-1 ring-emerald-200 ring-inset"
-    ><AppIcon name="play" class="size-3.5" />Démarrée le <DateTime :value="startedAt"
+    ><AppIcon name="play" class="size-3.5" />Réglages actifs depuis le <DateTime :value="startedAt"
   /></span>
   <span v-else-if="state !== undefined" class="api-text">{{ state }}</span>
 </template>

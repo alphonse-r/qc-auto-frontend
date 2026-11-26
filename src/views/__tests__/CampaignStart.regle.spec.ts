@@ -18,7 +18,7 @@ describe('Démarrer une campagne : la règle de choix repliée', () => {
     expect((details.element as HTMLDetailsElement).open).toBe(false)
     expect(details.find('summary').text()).toBe('Elle peut reprendre des lots à une autre campagne')
     expect(details.findAll('ol li')).toHaveLength(3)
-    // Le reste de « Ce que démarrer change » reste visible, hors du repli.
-    expect(details.text()).not.toContain('Le démarrage est sans retour.')
+    // Le reste de « Ce que l'activation change » reste visible, hors du repli.
+    expect(details.text()).not.toContain("L'activation est sans retour.")
   })
 })

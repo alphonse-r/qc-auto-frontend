@@ -535,8 +535,8 @@ const changeLine = computed(() => {
     <div v-if="formError || startedMeanwhile || nothingToSave" class="space-y-3">
       <ErrorState v-if="formError" :message="formError.message" :retryable="false" />
       <p v-if="startedMeanwhile" class="notice callout callout-warning" role="alert">
-        <AppIcon name="alert" class="callout-icon text-yellow-700" />La campagne a démarré
-        entre-temps : son motif ne change plus.
+        <AppIcon name="alert" class="callout-icon text-yellow-700" />Les réglages ont été activés
+        entre-temps : le motif ne change plus.
       </p>
       <p v-if="nothingToSave" class="notice callout callout-info" role="status">
         <AppIcon name="info" class="callout-icon text-sky-600" />Rien à enregistrer.
@@ -555,7 +555,7 @@ const changeLine = computed(() => {
             }}</code>
             <span v-else class="text-sm text-slate-600">aucun motif</span>
           </p>
-          <p class="help field-help">Le motif ne change plus après le démarrage.</p>
+          <p class="help field-help">Le motif ne change plus après l'activation des réglages.</p>
         </div>
         <BaseField
           v-else

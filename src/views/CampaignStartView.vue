@@ -102,8 +102,8 @@ const sending = ref(false)
 watch(reason, () => (reasonError.value = ''))
 
 const MESSAGES = {
-  invalid: "La campagne n'a pas démarré : le serveur refuse une valeur.",
-  lost: "La réponse du serveur n'est pas arrivée : la campagne a peut-être démarré. Regardez son état avant de renvoyer.",
+  invalid: "Les réglages n'ont pas été activés : le serveur refuse une valeur.",
+  lost: "La réponse du serveur n'est pas arrivée : les réglages ont peut-être été activés. Regardez son état avant de renvoyer.",
 } as const
 
 async function submit(): Promise<void> {
@@ -157,13 +157,13 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
     :items="[
       { label: 'Campagnes', to: { name: 'campaigns' } },
       { label: title, to: { name: 'campaign', params: { campaignId } } },
-      { label: 'Démarrer' },
+      { label: 'Activer les réglages' },
     ]"
   />
   <div class="page-header">
     <div class="flex min-w-0 items-start gap-4">
       <span class="icon-tile mt-0.5 hidden sm:grid"><AppIcon name="play" class="size-5" /></span>
-      <h1 tabindex="-1" class="page-title api-text">Démarrer · {{ title }}</h1>
+      <h1 tabindex="-1" class="page-title api-text">Activer les réglages · {{ title }}</h1>
     </div>
   </div>
 
@@ -185,7 +185,14 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
   <div v-else-if="startedAlready" class="callout callout-info items-start">
     <AppIcon name="info" class="callout-icon text-sky-600" />
     <div class="space-y-2">
-      <p>Cette campagne a déjà démarré.</p>
+      <!-- Après un 409 de l'activation, la phrase de l'écran, jamais le detail du serveur. -->
+      <p>
+        {{
+          alreadyStarted
+            ? 'Réglages déjà activés.'
+            : 'Les réglages de cette campagne sont déjà actifs.'
+        }}
+      </p>
       <p>
         <RouterLink :to="{ name: 'campaign', params: { campaignId } }" class="font-semibold"
           >Retour à la campagne</RouterLink
@@ -208,7 +215,7 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
   <div v-else class="max-w-3xl space-y-8">
     <section aria-labelledby="start-what-title" class="card overflow-hidden">
       <div class="card-header">
-        <h2 id="start-what-title" class="section-title">Ce que vous démarrez</h2>
+        <h2 id="start-what-title" class="section-title">Ce que vous activez</h2>
       </div>
       <ul class="context card-body space-y-2 text-sm text-slate-700">
         <li class="api-text">Campagne : {{ campaignName(detail) }}</li>
@@ -226,11 +233,11 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
 
     <section aria-labelledby="start-effects-title" class="card overflow-hidden">
       <div class="card-header">
-        <h2 id="start-effects-title" class="section-title">Ce que démarrer change</h2>
+        <h2 id="start-effects-title" class="section-title">Ce que l'activation change</h2>
       </div>
       <div class="card-body space-y-3 text-sm text-slate-700">
         <p class="callout callout-warning font-medium">
-          <AppIcon name="alert" class="callout-icon text-yellow-700" />Le démarrage est sans retour.
+          <AppIcon name="alert" class="callout-icon text-yellow-700" />L'activation est sans retour.
         </p>
         <p>
           La campagne règle les lots dès le contrôle suivant. Les contrôles déjà enregistrés gardent
@@ -244,7 +251,10 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
             Elle peut reprendre des lots à une autre campagne
           </summary>
           <div class="space-y-2 px-4 pb-4">
-            <p>Quand plusieurs campagnes démarrées retiennent un même lot, le serveur choisit :</p>
+            <p>
+              Quand plusieurs campagnes aux réglages actifs retiennent un même lot, le serveur
+              choisit :
+            </p>
             <ol class="list-decimal space-y-1 ps-5">
               <li>une campagne du projet du lot passe avant une campagne sans projet ;</li>
               <li>puis celle dont le motif est le plus long ;</li>
@@ -260,8 +270,8 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
         <h2 id="start-neighbours-title" class="section-title">
           {{
             detail.platform_project_id === null
-              ? 'Campagnes démarrées sans projet'
-              : 'Campagnes démarrées du même projet'
+              ? 'Campagnes aux réglages actifs sans projet'
+              : 'Campagnes aux réglages actifs du même projet'
           }}
         </h2>
       </div>
@@ -277,8 +287,8 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
           <p v-if="started.length === 0" class="text-sm text-slate-600">
             {{
               detail.platform_project_id === null
-                ? 'Aucune autre campagne démarrée sans projet.'
-                : 'Aucune autre campagne démarrée dans ce projet.'
+                ? 'Aucune autre campagne aux réglages actifs sans projet.'
+                : 'Aucune autre campagne aux réglages actifs dans ce projet.'
             }}
           </p>
           <ul v-else class="neighbours divide-y divide-slate-100 text-sm">
@@ -294,7 +304,7 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
       </div>
     </section>
 
-    <!-- « Démarrer » attend que la liste soit affichée : on ne démarre pas sans l'avoir lue. -->
+    <!-- « Activer les réglages » attend que la liste soit affichée : on n'active pas sans l'avoir lue. -->
     <form v-if="listShown" novalidate class="start card" @submit.prevent="submit">
       <div class="card-body space-y-5">
         <ErrorState v-if="formError" :message="formError.message" :retryable="false" />
@@ -302,7 +312,7 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
       </div>
       <div class="card-footer">
         <BaseButton type="submit" variant="primary" :busy="sending" icon="play"
-          >Démarrer</BaseButton
+          >Activer les réglages</BaseButton
         >
       </div>
     </form>

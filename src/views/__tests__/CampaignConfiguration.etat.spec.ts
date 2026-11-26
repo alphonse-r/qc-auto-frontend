@@ -9,7 +9,7 @@ import { mountAs } from '../../../tests/support/mountAs'
  * (revue visuelle d'ux-designer) : on sait ce qu'on règle avant de toucher un champ.
  */
 describe("Configurer une campagne : l'état sous le titre", () => {
-  it('en préparation, puis démarrée', async () => {
+  it('en préparation, puis aux réglages actifs', async () => {
     const preparation = await mountAs('admin', App, '/campagnes/11/configurer')
     await flushPromises()
     expect(preparation.wrapper.find('main .page-header').text()).toContain('En préparation')
@@ -17,6 +17,6 @@ describe("Configurer une campagne : l'état sous le titre", () => {
 
     const started = await mountAs('admin', App, '/campagnes/3/configurer')
     await flushPromises()
-    expect(started.wrapper.find('main .page-header').text()).toMatch(/Démarrée le/)
+    expect(started.wrapper.find('main .page-header').text()).toMatch(/Réglages actifs depuis le/)
   })
 })

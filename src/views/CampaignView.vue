@@ -138,7 +138,7 @@ const thresholds = computed(() =>
           <RouterLink
             :to="{ name: 'campaign-start', params: { campaignId } }"
             class="btn btn-secondary no-underline"
-            ><AppIcon name="play" class="size-4" />Démarrer la campagne…</RouterLink
+            ><AppIcon name="play" class="size-4" />Activer les réglages…</RouterLink
           >
         </p>
       </div>

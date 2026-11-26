@@ -61,8 +61,8 @@ const PERDUE =
 const RIEN = 'Rien à enregistrer.'
 // Ligne I, troisième branche (plan frontend-campagnes-demarrage.md, section 3) : une
 // campagne démarrée se règle, sauf son motif.
-const MOTIF_FIGE = 'Le motif ne change plus après le démarrage.'
-const ENTRE_TEMPS = 'La campagne a démarré entre-temps : son motif ne change plus.'
+const MOTIF_FIGE = "Le motif ne change plus après l'activation des réglages."
+const ENTRE_TEMPS = 'Les réglages ont été activés entre-temps : le motif ne change plus.'
 const INTROUVABLE = 'Cette campagne est introuvable, ou ne vous est pas ouverte.'
 
 type Reponse = FakeReply | ((request: FakeRequest) => FakeReply | Promise<FakeReply>)

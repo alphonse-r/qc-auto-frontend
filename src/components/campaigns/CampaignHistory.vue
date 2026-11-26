@@ -58,7 +58,7 @@ function describe(change: CampaignChange): string {
   if (change.field === 'disabled_rule' && typeof change.new_value === 'boolean') {
     return `Règle ${code} ${change.new_value ? 'écartée' : 'reprise'}`
   }
-  if (change.field === 'state' && change.new_value === 'started') return 'Campagne démarrée'
+  if (change.field === 'state' && change.new_value === 'started') return 'Réglages activés'
   // Des seuils enregistrés sous une forme inattendue, remis en forme (contrat 0.83).
   if (change.field === 'threshold' && change.param === null) {
     const target = change.rule_code === null ? 'Seuils' : `Seuils de ${code}`
