@@ -205,7 +205,7 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
 
   <AccessDeniedView v-else-if="unknownRight" :heading="false" />
 
-  <div v-else class="mx-auto max-w-3xl space-y-8">
+  <div v-else class="max-w-3xl space-y-8">
     <section aria-labelledby="start-what-title" class="card overflow-hidden">
       <div class="card-header">
         <h2 id="start-what-title" class="section-title">Ce que vous démarrez</h2>

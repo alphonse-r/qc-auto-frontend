@@ -98,6 +98,9 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
+    /* La barre d'enregistrement collante de Configurer ne recouvre jamais le champ qui
+       reçoit le focus en tabulant vers le bas (revue d'architect). */
+    scroll-padding-bottom: 6rem;
   }
 
   body {

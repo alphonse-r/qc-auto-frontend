@@ -11,6 +11,7 @@ import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
+import CampaignState from '@/components/campaigns/CampaignState.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
@@ -436,7 +437,12 @@ const changeLine = computed(() => {
   <div class="page-header">
     <div class="flex min-w-0 items-start gap-4">
       <span class="icon-tile mt-0.5 hidden sm:grid"><AppIcon name="sliders" class="size-5" /></span>
-      <h1 tabindex="-1" class="page-title api-text">Configurer · {{ title }}</h1>
+      <div class="min-w-0">
+        <h1 tabindex="-1" class="page-title api-text">Configurer · {{ title }}</h1>
+        <p v-if="read" class="mt-2">
+          <CampaignState :state="read.state" :started-at="read.started_at" />
+        </p>
+      </div>
     </div>
   </div>
 
@@ -477,7 +483,7 @@ const changeLine = computed(() => {
     v-else
     ref="formElement"
     novalidate
-    class="settings mx-auto max-w-3xl space-y-8"
+    class="settings max-w-3xl space-y-8"
     @submit.prevent="submit"
   >
     <div v-if="formError || startedMeanwhile || nothingToSave" class="space-y-3">
@@ -662,7 +668,7 @@ const changeLine = computed(() => {
     </div>
 
     <div
-      class="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur"
+      class="sticky bottom-4 flex flex-wrap items-center gap-3 rounded-2xl bg-white/95 px-5 py-3 shadow-float ring-1 ring-slate-200 backdrop-blur"
     >
       <p v-if="pending.count > 0" class="pending me-auto text-sm text-slate-600" aria-live="polite">
         {{ changeLine }}

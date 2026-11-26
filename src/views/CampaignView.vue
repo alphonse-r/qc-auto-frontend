@@ -82,7 +82,7 @@ const thresholds = computed(() =>
           v-if="!campaign.loading.value && !campaign.error.value && campaign.data.value"
           class="context mt-3 flex flex-wrap gap-2"
         >
-          <li class="chip">
+          <li class="flex items-center">
             <CampaignState
               :state="campaign.data.value.state"
               :started-at="campaign.data.value.started_at"
