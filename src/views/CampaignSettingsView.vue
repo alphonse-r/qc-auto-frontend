@@ -27,6 +27,7 @@ import {
   reasonProblem,
 } from '@/labels/campaignForm'
 import { formatNumber } from '@/labels/format'
+import { familySummary, groupByFamily } from '@/labels/ruleFamily'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
@@ -140,6 +141,29 @@ function rawText(value: unknown): string {
 // Le formulaire ne s'affiche qu'une fois le détail et le catalogue arrivés.
 const rules = computed<Rule[]>(() => catalogue.data.value!)
 const settable = computed(() => rules.value.filter((rule) => canSetRule(read.value!.right, rule)))
+/** Les règles par famille, dans l'ordre du catalogue (contrat 0.95, affichage seulement). */
+const families = computed(() => groupByFamily(rules.value))
+
+/**
+ * Le résumé d'une famille : ce que l'écran montre à la personne. Une règle qu'elle règle
+ * compte comme écartée si sa case est cochée ; une règle en lecture seule, si elle est
+ * écartée. Un seuil compte comme modifié s'il porte la puce « Modifié ».
+ */
+function familyLine(members: readonly Rule[]): string {
+  const current = read.value!
+  let disabled = 0
+  let modified = 0
+  for (const rule of members) {
+    if (canSetRule(current.right, rule)) {
+      if (checked[rule.code]) disabled += 1
+      else modified += paramsOf(rule).filter((param) => differsFromDefault(rule, param)).length
+    } else if (current.disabled_rules.includes(rule.code)) {
+      disabled += 1
+    }
+  }
+  return familySummary(members.length, disabled, modified)
+}
+
 /** Les codes écartés qui ne sont plus dans le catalogue : personne ne les règle. */
 const retired = computed(() =>
   read.value!.disabled_rules.filter((code) => !rules.value.some((r) => r.code === code)),
@@ -538,120 +562,138 @@ const changeLine = computed(() => {
         <h2 id="settings-rules-title" class="section-title">Règles</h2>
       </div>
 
-      <div class="px-5">
-        <section
-          v-for="rule in rules"
-          :key="rule.code"
-          class="rule space-y-3 border-b border-slate-100 py-5 last:border-b-0"
-          :aria-labelledby="`regle-${rule.code}`"
+      <!-- Une famille par préfixe de code, repliable, ouverte au départ (contrat 0.95). -->
+      <details
+        v-for="family in families"
+        :key="family.label"
+        class="family border-b border-slate-100"
+        open
+      >
+        <summary
+          class="flex cursor-pointer flex-wrap items-baseline justify-between gap-x-3 gap-y-1 bg-slate-50/60 px-5 py-3"
         >
-          <!-- La description en titre, le code en petit après (Configurer v2, contrat 0.95). -->
-          <h3 :id="`regle-${rule.code}`" class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span class="description api-text font-medium text-slate-900">{{
-              rule.description
-            }}</span>
-            <code class="code-chip text-[12px]">{{ rule.code }}</code>
-          </h3>
+          <h3 class="text-sm font-semibold text-slate-900">{{ family.label }}</h3>
+          <span class="family-summary text-[13px] text-slate-600">{{
+            familyLine(family.rules)
+          }}</span>
+        </summary>
+        <div class="px-5">
+          <section
+            v-for="rule in family.rules"
+            :key="rule.code"
+            class="rule space-y-3 border-b border-slate-100 py-5 last:border-b-0"
+            :aria-labelledby="`regle-${rule.code}`"
+          >
+            <!-- La description en titre, le code en petit après (Configurer v2, contrat 0.95). -->
+            <h4 :id="`regle-${rule.code}`" class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span class="description api-text font-medium text-slate-900">{{
+                rule.description
+              }}</span>
+              <code class="code-chip text-[12px]">{{ rule.code }}</code>
+            </h4>
 
-          <template v-if="canSetRule(read.right, rule)">
-            <div class="checkbox flex items-center gap-2 text-sm">
-              <input
-                :id="`ecarter-${rule.code}`"
-                v-model="checked[rule.code]"
-                class="size-4 rounded border-slate-300 accent-brand-600"
-                type="checkbox"
-                @change="onToggle(rule)"
-              />
-              <label :for="`ecarter-${rule.code}`">Écarter cette règle pour la campagne</label>
-            </div>
-            <p v-if="checked[rule.code] && paramsOf(rule).length > 0" class="help field-help">
-              Seuils masqués : la règle est écartée pour cette campagne.
-            </p>
-            <template v-else-if="!checked[rule.code]">
-              <!-- L'entrée de la règle, illisible : montrée telle quelle, effacée par un geste. -->
-              <div
-                v-if="illegible(readEntry(rule.code))"
-                class="illegible callout callout-warning block space-y-2"
-              >
-                <p class="api-text">
-                  enregistré : « {{ rawText(readEntry(rule.code)) }} », forme inattendue
-                </p>
-                <BaseButton v-if="!erased[rule.code]" size="sm" @click="erased[rule.code] = true"
-                  >Effacer la valeur illisible</BaseButton
-                >
-                <p v-else class="help text-[13px]">
-                  La valeur illisible sera effacée à l'enregistrement.
-                </p>
-              </div>
-              <!-- Un seuil sur une ligne : nom, champ, défaut, actions ; empilé sous 640 px. -->
-              <div
-                v-for="param in paramsOf(rule)"
-                :key="param.name"
-                class="field threshold gap-x-3 gap-y-1 sm:grid sm:grid-cols-[12rem_8rem_1fr_auto] sm:items-center"
-              >
-                <label
-                  :for="`seuil-${rule.code}-${param.name}`"
-                  class="field-label mono mb-0 break-all"
-                  >{{ param.name }}</label
-                >
+            <template v-if="canSetRule(read.right, rule)">
+              <div class="checkbox flex items-center gap-2 text-sm">
                 <input
-                  :id="`seuil-${rule.code}-${param.name}`"
-                  v-model="texts[rule.code]![param.name]"
-                  class="input w-32 tabular-nums"
-                  type="text"
-                  inputmode="decimal"
-                  :aria-invalid="
-                    thresholdErrors[thresholdKey(rule.code, param.name)] ? 'true' : undefined
-                  "
-                  :aria-describedby="`seuil-${rule.code}-${param.name}-aide`"
+                  :id="`ecarter-${rule.code}`"
+                  v-model="checked[rule.code]"
+                  class="size-4 rounded border-slate-300 accent-brand-600"
+                  type="checkbox"
+                  @change="onToggle(rule)"
                 />
-                <p :id="`seuil-${rule.code}-${param.name}-aide`" class="help field-help sm:mt-0">
-                  <template v-if="unexpectedValue(rule.code, param.name) !== undefined"
-                    >enregistré : « {{ rawText(unexpectedValue(rule.code, param.name)) }} », forme
-                    inattendue ·
-                  </template>
-                  {{ defaultText(param.default) }}
-                </p>
-                <div class="threshold-row flex flex-wrap items-center gap-2">
-                  <BaseButton variant="ghost" size="sm" @click="revert(rule, param.name)"
-                    >Revenir au défaut</BaseButton
-                  >
-                  <span
-                    v-if="differsFromDefault(rule, param)"
-                    class="modified inline-flex items-center rounded-md bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-800 ring-1 ring-brand-200 ring-inset"
-                    >Modifié</span
-                  >
-                </div>
-                <p
-                  v-if="thresholdErrors[thresholdKey(rule.code, param.name)]"
-                  class="field-error sm:col-span-4"
-                >
-                  <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0" />{{
-                    thresholdErrors[thresholdKey(rule.code, param.name)]
-                  }}
-                </p>
+                <label :for="`ecarter-${rule.code}`">Écarter cette règle pour la campagne</label>
               </div>
+              <p v-if="checked[rule.code] && paramsOf(rule).length > 0" class="help field-help">
+                Seuils masqués : la règle est écartée pour cette campagne.
+              </p>
+              <template v-else-if="!checked[rule.code]">
+                <!-- L'entrée de la règle, illisible : montrée telle quelle, effacée par un geste. -->
+                <div
+                  v-if="illegible(readEntry(rule.code))"
+                  class="illegible callout callout-warning block space-y-2"
+                >
+                  <p class="api-text">
+                    enregistré : « {{ rawText(readEntry(rule.code)) }} », forme inattendue
+                  </p>
+                  <BaseButton v-if="!erased[rule.code]" size="sm" @click="erased[rule.code] = true"
+                    >Effacer la valeur illisible</BaseButton
+                  >
+                  <p v-else class="help text-[13px]">
+                    La valeur illisible sera effacée à l'enregistrement.
+                  </p>
+                </div>
+                <!-- Un seuil sur une ligne : nom, champ, défaut, actions ; empilé sous 640 px. -->
+                <div
+                  v-for="param in paramsOf(rule)"
+                  :key="param.name"
+                  class="field threshold gap-x-3 gap-y-1 sm:grid sm:grid-cols-[12rem_8rem_1fr_auto] sm:items-center"
+                >
+                  <label
+                    :for="`seuil-${rule.code}-${param.name}`"
+                    class="field-label mono mb-0 break-all"
+                    >{{ param.name }}</label
+                  >
+                  <input
+                    :id="`seuil-${rule.code}-${param.name}`"
+                    v-model="texts[rule.code]![param.name]"
+                    class="input w-32 tabular-nums"
+                    type="text"
+                    inputmode="decimal"
+                    :aria-invalid="
+                      thresholdErrors[thresholdKey(rule.code, param.name)] ? 'true' : undefined
+                    "
+                    :aria-describedby="`seuil-${rule.code}-${param.name}-aide`"
+                  />
+                  <p :id="`seuil-${rule.code}-${param.name}-aide`" class="help field-help sm:mt-0">
+                    <template v-if="unexpectedValue(rule.code, param.name) !== undefined"
+                      >enregistré : « {{ rawText(unexpectedValue(rule.code, param.name)) }} », forme
+                      inattendue ·
+                    </template>
+                    {{ defaultText(param.default) }}
+                  </p>
+                  <div class="threshold-row flex flex-wrap items-center gap-2">
+                    <BaseButton variant="ghost" size="sm" @click="revert(rule, param.name)"
+                      >Revenir au défaut</BaseButton
+                    >
+                    <span
+                      v-if="differsFromDefault(rule, param)"
+                      class="modified inline-flex items-center rounded-md bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-800 ring-1 ring-brand-200 ring-inset"
+                      >Modifié</span
+                    >
+                  </div>
+                  <p
+                    v-if="thresholdErrors[thresholdKey(rule.code, param.name)]"
+                    class="field-error sm:col-span-4"
+                  >
+                    <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0" />{{
+                      thresholdErrors[thresholdKey(rule.code, param.name)]
+                    }}
+                  </p>
+                </div>
+              </template>
             </template>
-          </template>
 
-          <template v-else>
-            <p class="flex items-center gap-2 text-sm text-slate-600">
-              <AppIcon name="lock" class="size-4 text-slate-500" />Réglée par l'équipe QC-auto.
-            </p>
-            <p v-if="read.disabled_rules.includes(rule.code)" class="text-sm text-slate-600">
-              Écartée pour cette campagne.
-            </p>
-            <ul
-              v-else-if="paramsOf(rule).length > 0"
-              class="values mt-2 space-y-1 text-sm text-slate-600"
-            >
-              <li v-for="param in paramsOf(rule)" :key="param.name">
-                {{ param.name }} : {{ readText(rule, param.name) }}
-              </li>
-            </ul>
-          </template>
-        </section>
+            <template v-else>
+              <p class="flex items-center gap-2 text-sm text-slate-600">
+                <AppIcon name="lock" class="size-4 text-slate-500" />Réglée par l'équipe QC-auto.
+              </p>
+              <p v-if="read.disabled_rules.includes(rule.code)" class="text-sm text-slate-600">
+                Écartée pour cette campagne.
+              </p>
+              <ul
+                v-else-if="paramsOf(rule).length > 0"
+                class="values mt-2 space-y-1 text-sm text-slate-600"
+              >
+                <li v-for="param in paramsOf(rule)" :key="param.name">
+                  {{ param.name }} : {{ readText(rule, param.name) }}
+                </li>
+              </ul>
+            </template>
+          </section>
+        </div>
+      </details>
 
+      <div v-if="retired.length > 0" class="px-5">
         <!-- Des codes écartés sortis du catalogue : personne ne les règle ni ne les renvoie. -->
         <section
           v-for="code in retired"
