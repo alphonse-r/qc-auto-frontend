@@ -67,6 +67,10 @@ const initials = computed(() => {
   return session.access ? ACCESS_LABELS[session.access].charAt(0) : ''
 })
 
+/** Le nom de la personne connectée, s'il est connu (jamais son e-mail), et son type d'accès. */
+const personName = computed(() => session.me?.name?.trim() ?? '')
+const accessLabel = computed(() => (session.access ? ACCESS_LABELS[session.access] : ''))
+
 /** Se déconnecter : oublier le jeton, sans appel à l'API (ADR 0004). */
 async function signOut(): Promise<void> {
   await flow.signOut()
@@ -124,9 +128,15 @@ async function signOut(): Promise<void> {
           data-test="avatar"
           >{{ initials }}</span
         >
-        <span data-test="display-name" class="text-sm leading-tight font-medium text-slate-700">{{
-          session.displayName
-        }}</span>
+        <!-- Le nom, puis le type d'accès en étiquette (proposition tranchée le 2026-11-26) : la
+             personne sait ce qu'elle peut faire. Lu « Admin · Nom » comme avant, sans e-mail. -->
+        <span
+          data-test="display-name"
+          class="flex items-center gap-2 text-sm leading-tight font-medium text-slate-700"
+          ><template v-if="personName"
+            >{{ personName }}<span class="visually-hidden">{{ ' · ' }}</span></template
+          ><span class="chip py-0.5 text-xs">{{ accessLabel }}</span></span
+        >
         <button type="button" class="btn btn-ghost btn-sm text-slate-600" @click="signOut">
           <AppIcon name="log-out" class="size-4" /><span class="sr-only sm:not-sr-only"
             >Se déconnecter</span
