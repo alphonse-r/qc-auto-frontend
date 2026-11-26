@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 
 import { useApi } from '@/api'
 import CampaignsTable from '@/components/campaigns/CampaignsTable.vue'
+import AppIcon from '@/components/base/AppIcon.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import DateTime from '@/components/common/DateTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -114,66 +115,87 @@ const refused = computed(() => campaigns.error.value?.kind === 'forbidden')
     v-if="!refused"
     :items="[{ label: 'Projets', to: { name: 'projects' } }, { label: title }]"
   />
-  <h1 tabindex="-1" class="api-text">{{ title }}</h1>
+  <div class="page-header">
+    <div class="flex min-w-0 items-start gap-4">
+      <span class="icon-tile mt-0.5 hidden sm:grid"><AppIcon name="folder" class="size-5" /></span>
+      <h1 tabindex="-1" class="page-title api-text">{{ title }}</h1>
+    </div>
+    <!-- Les statistiques du projet : l'écran d'ensemble restreint par ?projet= (plan, section 4). -->
+    <p v-if="valid && !refused" class="self-start">
+      <RouterLink
+        :to="{ name: 'stats', query: { projet: projectId } }"
+        class="btn btn-secondary no-underline"
+        ><AppIcon name="activity" class="size-4" />Statistiques du projet</RouterLink
+      >
+    </p>
+  </div>
 
-  <p v-if="!valid">Projet introuvable.</p>
+  <EmptyState v-if="!valid" icon="search">Projet introuvable.</EmptyState>
 
   <AccessDeniedView v-else-if="refused" :heading="false" />
 
   <template v-else>
-    <!-- Les statistiques du projet : l'écran d'ensemble restreint par ?projet= (plan, section 4). -->
-    <p>
-      <RouterLink :to="{ name: 'stats', query: { projet: projectId } }"
-        >Statistiques du projet</RouterLink
-      >
-    </p>
-
-    <section aria-labelledby="project-campaigns-title">
-      <h2 id="project-campaigns-title">Campagnes du projet</h2>
-      <p v-if="session.allows('campaign.create')">
-        <RouterLink :to="{ name: 'campaign-new', query: { projet: projectId } }"
-          >Nouvelle campagne dans ce projet</RouterLink
-        >
-      </p>
-      <LoadingState v-if="campaigns.loading.value" label="Chargement des campagnes…" />
-      <ErrorState
-        v-else-if="campaigns.error.value"
-        :message="campaigns.error.value.message"
-        :retryable="campaigns.error.value.retryable"
-        @retry="campaigns.reload"
-      />
+    <section aria-labelledby="project-campaigns-title" class="card mb-8 overflow-hidden">
+      <div class="card-header">
+        <h2 id="project-campaigns-title" class="section-title">Campagnes du projet</h2>
+        <p v-if="session.allows('campaign.create')">
+          <RouterLink
+            :to="{ name: 'campaign-new', query: { projet: projectId } }"
+            class="action-link"
+            >Nouvelle campagne dans ce projet</RouterLink
+          >
+        </p>
+      </div>
+      <div v-if="campaigns.loading.value || campaigns.error.value" class="px-5">
+        <LoadingState v-if="campaigns.loading.value" label="Chargement des campagnes…" />
+        <ErrorState
+          v-else-if="campaigns.error.value"
+          :message="campaigns.error.value.message"
+          :retryable="campaigns.error.value.retryable"
+          @retry="campaigns.reload"
+        />
+      </div>
       <template v-else-if="campaigns.data.value">
-        <EmptyState v-if="campaigns.data.value.total === 0">
-          Aucune campagne n'est liée à ce projet.
-        </EmptyState>
+        <div v-if="campaigns.data.value.total === 0" class="card-body">
+          <EmptyState icon="target">Aucune campagne n'est liée à ce projet.</EmptyState>
+        </div>
         <template v-else>
           <CampaignsTable :campaigns="campaigns.data.value.campaigns" />
-          <PaginationBar
-            :offset="campaigns.data.value.offset"
-            :limit="campaigns.data.value.limit"
-            :count="campaigns.data.value.campaigns.length"
-            :total="campaigns.data.value.total"
-            @change="goTo"
-          />
+          <div class="card-footer">
+            <PaginationBar
+              :offset="campaigns.data.value.offset"
+              :limit="campaigns.data.value.limit"
+              :count="campaigns.data.value.campaigns.length"
+              :total="campaigns.data.value.total"
+              @change="goTo"
+            />
+          </div>
         </template>
       </template>
     </section>
 
-    <section aria-labelledby="project-runs-title">
-      <h2 id="project-runs-title">Derniers contrôles</h2>
-      <LoadingState v-if="recentRuns.loading.value" label="Chargement des derniers contrôles…" />
-      <ErrorState
-        v-else-if="recentRuns.error.value"
-        :message="recentRuns.error.value.message"
-        :retryable="recentRuns.error.value.retryable"
-        @retry="recentRuns.reload"
-      />
+    <section aria-labelledby="project-runs-title" class="card mb-8 overflow-hidden">
+      <div class="card-header">
+        <h2 id="project-runs-title" class="section-title">Derniers contrôles</h2>
+      </div>
+      <div v-if="recentRuns.loading.value || recentRuns.error.value" class="px-5">
+        <LoadingState v-if="recentRuns.loading.value" label="Chargement des derniers contrôles…" />
+        <ErrorState
+          v-else-if="recentRuns.error.value"
+          :message="recentRuns.error.value.message"
+          :retryable="recentRuns.error.value.retryable"
+          @retry="recentRuns.reload"
+        />
+      </div>
       <template v-else-if="recentRuns.data.value">
-        <EmptyState v-if="recentRuns.data.value.runs.length === 0">
-          Aucun contrôle dans ce projet pour l'instant.
-        </EmptyState>
+        <div v-if="recentRuns.data.value.runs.length === 0" class="card-body">
+          <EmptyState icon="history">Aucun contrôle dans ce projet pour l'instant.</EmptyState>
+        </div>
         <template v-else>
-          <p v-if="recentRuns.data.value.total > recentRuns.data.value.runs.length">
+          <p
+            v-if="recentRuns.data.value.total > recentRuns.data.value.runs.length"
+            class="px-5 pt-4 text-sm text-slate-600"
+          >
             Les {{ formatNumber(recentRuns.data.value.runs.length) }} plus récents sur
             {{ formatNumber(recentRuns.data.value.total) }}.
           </p>
@@ -193,19 +215,26 @@ const refused = computed(() => campaigns.error.value?.kind === 'forbidden')
                   <td>
                     <RouterLink
                       :to="lotRoute(session.access, run.dataset, run.platform_project_id)"
-                      class="api-text"
+                      class="api-text font-semibold text-slate-900 no-underline hover:text-brand-700 hover:underline"
                       >{{ run.dataset }}</RouterLink
                     >
                   </td>
-                  <td>
-                    <RouterLink :to="{ name: 'run', params: { runId: run.run_id } }">
+                  <td class="whitespace-nowrap">
+                    <RouterLink
+                      :to="{ name: 'run', params: { runId: run.run_id } }"
+                      class="font-medium"
+                    >
                       <span class="visually-hidden">Contrôle n° {{ run.run_id }}, </span>
                       <DateTime :value="run.started_at" />
                     </RouterLink>
                   </td>
                   <td>{{ runScopeLabel(run) }}</td>
-                  <td>{{ originLabel(run.origin).text }}</td>
-                  <td class="num">{{ formatNumber(run.violations) }}</td>
+                  <td class="whitespace-nowrap text-slate-600">
+                    {{ originLabel(run.origin).text }}
+                  </td>
+                  <td class="num font-medium text-slate-900 tabular-nums">
+                    {{ formatNumber(run.violations) }}
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -214,20 +243,26 @@ const refused = computed(() => campaigns.error.value?.kind === 'forbidden')
       </template>
     </section>
 
-    <section aria-labelledby="project-lots-title">
-      <h2 id="project-lots-title">Lots du projet</h2>
-      <p class="help">Statut lu dans IDAH à l'instant : il ne change rien aux contrôles.</p>
-      <LoadingState v-if="projectLots.loading.value" label="Chargement des lots…" />
-      <ErrorState
-        v-else-if="projectLots.error.value"
-        :message="projectLots.error.value.message"
-        :retryable="projectLots.error.value.retryable"
-        @retry="projectLots.reload"
-      />
+    <section aria-labelledby="project-lots-title" class="card mb-8 overflow-hidden">
+      <div class="card-header">
+        <h2 id="project-lots-title" class="section-title">Lots du projet</h2>
+      </div>
+      <p class="help px-5 pt-4 text-[13px] text-slate-600">
+        Statut lu dans IDAH à l'instant : il ne change rien aux contrôles.
+      </p>
+      <div v-if="projectLots.loading.value || projectLots.error.value" class="px-5">
+        <LoadingState v-if="projectLots.loading.value" label="Chargement des lots…" />
+        <ErrorState
+          v-else-if="projectLots.error.value"
+          :message="projectLots.error.value.message"
+          :retryable="projectLots.error.value.retryable"
+          @retry="projectLots.reload"
+        />
+      </div>
       <template v-else-if="projectLots.data.value">
-        <EmptyState v-if="projectLots.data.value.total === 0">
-          Aucun lot dans ce projet pour l'instant.
-        </EmptyState>
+        <div v-if="projectLots.data.value.total === 0" class="card-body">
+          <EmptyState icon="layers">Aucun lot dans ce projet pour l'instant.</EmptyState>
+        </div>
         <template v-else>
           <TableScroll label="Tableau des lots du projet">
             <table class="data-table">
@@ -244,32 +279,27 @@ const refused = computed(() => campaigns.error.value?.kind === 'forbidden')
                     <RouterLink
                       v-if="lot.name !== null"
                       :to="lotRoute(session.access, lot.name, projectId)"
-                      class="api-text"
+                      class="api-text font-semibold text-slate-900 no-underline hover:text-brand-700 hover:underline"
                       >{{ lot.name }}</RouterLink
                     >
-                    <span v-else>nom illisible</span>
+                    <span v-else class="text-slate-600 italic">nom illisible</span>
                   </td>
                   <td>{{ lotStatusText(lot.status) }}</td>
                 </tr>
               </tbody>
             </table>
           </TableScroll>
-          <PaginationBar
-            :offset="projectLots.data.value.offset"
-            :limit="projectLots.data.value.limit"
-            :count="projectLots.data.value.datasets.length"
-            :total="projectLots.data.value.total"
-            @change="goToLots"
-          />
+          <div class="card-footer">
+            <PaginationBar
+              :offset="projectLots.data.value.offset"
+              :limit="projectLots.data.value.limit"
+              :count="projectLots.data.value.datasets.length"
+              :total="projectLots.data.value.total"
+              @change="goToLots"
+            />
+          </div>
         </template>
       </template>
     </section>
   </template>
 </template>
-
-<style scoped>
-.help {
-  font-size: var(--font-size-min);
-  color: var(--color-text-muted);
-}
-</style>

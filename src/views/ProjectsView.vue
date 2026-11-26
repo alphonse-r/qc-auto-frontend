@@ -3,6 +3,7 @@ import { computed, onMounted, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { useApi } from '@/api'
+import AppIcon from '@/components/base/AppIcon.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
@@ -41,7 +42,11 @@ const refused = computed(() => projects.error.value?.kind === 'forbidden')
 </script>
 
 <template>
-  <h1 tabindex="-1">Projets</h1>
+  <div class="page-header">
+    <div class="max-w-3xl">
+      <h1 tabindex="-1" class="page-title">Projets</h1>
+    </div>
+  </div>
 
   <LoadingState v-if="projects.loading.value" label="Chargement des projets…" />
 
@@ -55,11 +60,11 @@ const refused = computed(() => projects.error.value?.kind === 'forbidden')
   />
 
   <template v-else-if="projects.data.value">
-    <EmptyState v-if="projects.data.value.total === 0">
+    <EmptyState v-if="projects.data.value.total === 0" icon="folder">
       Aucun projet n'est lié à une campagne.
     </EmptyState>
 
-    <template v-else>
+    <section v-else class="card overflow-hidden">
       <TableScroll label="Tableau des projets">
         <table class="data-table">
           <thead>
@@ -70,32 +75,31 @@ const refused = computed(() => projects.error.value?.kind === 'forbidden')
           </thead>
           <tbody>
             <tr v-for="project in projects.data.value.projects" :key="project.platform_project_id">
-              <th scope="row">
+              <th scope="row" class="text-left font-normal">
                 <RouterLink
                   :to="{ name: 'project', params: { projectId: project.platform_project_id } }"
-                  class="api-text"
-                  >{{ projectLabel(project.name, project.platform_project_id) }}</RouterLink
+                  class="api-text inline-flex items-center gap-2 font-semibold text-slate-900 no-underline hover:text-brand-700 hover:underline"
+                  ><AppIcon name="folder" class="size-4 shrink-0 text-slate-400" />{{
+                    projectLabel(project.name, project.platform_project_id)
+                  }}</RouterLink
                 >
               </th>
-              <td class="num">{{ formatNumber(project.campaigns_count) }}</td>
+              <td class="num font-medium text-slate-900 tabular-nums">
+                {{ formatNumber(project.campaigns_count) }}
+              </td>
             </tr>
           </tbody>
         </table>
       </TableScroll>
-      <PaginationBar
-        :offset="projects.data.value.offset"
-        :limit="projects.data.value.limit"
-        :count="projects.data.value.projects.length"
-        :total="projects.data.value.total"
-        @change="goTo"
-      />
-    </template>
+      <div class="card-footer">
+        <PaginationBar
+          :offset="projects.data.value.offset"
+          :limit="projects.data.value.limit"
+          :count="projects.data.value.projects.length"
+          :total="projects.data.value.total"
+          @change="goTo"
+        />
+      </div>
+    </section>
   </template>
 </template>
-
-<style scoped>
-th[scope='row'] {
-  font-weight: 400;
-  text-align: left;
-}
-</style>
