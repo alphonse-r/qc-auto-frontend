@@ -4,8 +4,8 @@ import AppIcon from '@/components/base/AppIcon.vue'
 import DateTime from '@/components/common/DateTime.vue'
 
 /**
- * L'état d'une campagne (contrat 0.78) : « En préparation », ou « Réglages actifs depuis le » et sa date
- * (décision du propriétaire du 2026-11-25 ; l'API garde `started`).
+ * L'état d'une campagne (contrat 0.78) : « En préparation », ou « Réglages actifs depuis
+ * le » et sa date (décision du propriétaire du 2026-11-25 ; l'API garde `started`).
  * `cell` pour le tableau des campagnes ; `sentence` pour le détail, qui dit aussi ce
  * qu'implique la préparation. Un état inconnu s'affiche tel quel, comme du texte ; un
  * serveur d'avant le contrat 0.78, qui n'envoie pas d'état, ne fait rien afficher.

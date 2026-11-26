@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, reactive, ref, useTemplateRef, watch } f
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useApi } from '@/api'
-import { toApiError } from '@/api/errors'
+import { MESSAGES as API_MESSAGES, toApiError } from '@/api/errors'
 import type { CampaignDetail, CampaignUpdate, Rule, RuleParam } from '@/api/types'
 import { canConfigure, canSetRule } from '@/auth/campaignRights'
 import { useSessionStore } from '@/auth/session'
@@ -383,7 +383,8 @@ async function submit(): Promise<void> {
     if (error.kind === 'invalid') {
       formError.value = { message: MESSAGES.invalid }
     } else if (error.kind === 'conflict') {
-      await explainConflict(error.message, {
+      // Jamais le detail du serveur : il parle de campagne « démarrée » (contrat 0.96).
+      await explainConflict(API_MESSAGES.conflict, {
         named: body.name !== undefined,
         patterned: body.dataset_pattern !== undefined,
       })
