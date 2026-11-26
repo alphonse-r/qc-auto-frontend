@@ -133,6 +133,21 @@ function unexpectedValue(code: string, param: string): unknown {
   return value === undefined || value === null || readable(value) ? undefined : value
 }
 
+/**
+ * Les paramètres de l'entrée d'une règle que le catalogue ne connaît pas pour elle : une clé
+ * absente de `params` de cette règle dans GET /rules (contrat 0.94, un paramètre de texte
+ * posé hors de l'API, par exemple). Un critère, jamais une liste de noms. Ils s'affichent en
+ * lecture seule, sans champ ni bouton, et ne partent jamais : le serveur fusionne les seuils.
+ */
+function offCatalogueParams(rule: Rule): { name: string; value: unknown }[] {
+  const entry = readEntry(rule.code)
+  if (!isPlainObject(entry)) return []
+  const known = new Set(paramsOf(rule).map((param) => param.name))
+  return Object.entries(entry)
+    .filter(([name]) => !known.has(name))
+    .map(([name, value]) => ({ name, value }))
+}
+
 /** Une valeur reçue, en texte : un texte tel quel, le reste en écriture JSON. */
 function rawText(value: unknown): string {
   return typeof value === 'string' ? value : JSON.stringify(value)
@@ -724,6 +739,20 @@ const changeLine = computed(() => {
                 </li>
               </ul>
             </template>
+            <!-- Réglés hors de l'écran : la valeur, telle quelle, et où elle se règle. -->
+            <ul
+              v-if="offCatalogueParams(rule).length > 0"
+              class="off-catalogue space-y-1 text-sm text-slate-600"
+            >
+              <li v-for="param in offCatalogueParams(rule)" :key="param.name">
+                <code class="mono">{{ param.name }}</code> :
+                <span class="api-text">{{ rawText(param.value) }}</span><span
+                  class="visually-hidden"
+                  >.</span
+                >
+                <span>Se règle dans le fichier de campagne, pas à l'écran.</span>
+              </li>
+            </ul>
           </section>
         </div>
       </details>
