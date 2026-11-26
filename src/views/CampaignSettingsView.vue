@@ -324,7 +324,29 @@ const patternField = useTemplateRef<InstanceType<typeof BaseField>>('patternFiel
 const formElement = useTemplateRef<HTMLFormElement>('formElement')
 
 /** Le focus va sur le premier champ à corriger. */
+/**
+ * L'ouverture de chaque famille, par son libellé : ouverte sauf si la personne l'a repliée.
+ * Un état de l'écran plutôt qu'un accès au DOM, pour rouvrir une famille qui cache une
+ * erreur (revue d'architect).
+ */
+const folded = reactive<Record<string, boolean>>({})
+
+function onFamilyToggle(label: string, event: Event): void {
+  folded[label] = !(event.target as HTMLDetailsElement).open
+}
+
+/** Rouvre chaque famille où un seuil est en erreur : son message et son champ se voient. */
+function unfoldErrors(): void {
+  for (const family of families.value) {
+    const hasError = family.rules.some((rule) =>
+      paramsOf(rule).some((param) => thresholdErrors[thresholdKey(rule.code, param.name)]),
+    )
+    if (hasError) folded[family.label] = false
+  }
+}
+
 async function focusFirstError(): Promise<void> {
+  unfoldErrors()
   await nextTick()
   if (nameError.value) nameField.value?.focus()
   else if (patternError.value) patternField.value?.focus()
@@ -567,7 +589,8 @@ const changeLine = computed(() => {
         v-for="family in families"
         :key="family.label"
         class="family border-b border-slate-100"
-        open
+        :open="!folded[family.label]"
+        @toggle="onFamilyToggle(family.label, $event)"
       >
         <summary
           class="flex cursor-pointer flex-wrap items-baseline justify-between gap-x-3 gap-y-1 bg-slate-50/60 px-5 py-3"
