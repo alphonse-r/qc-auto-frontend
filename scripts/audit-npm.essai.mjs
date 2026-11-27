@@ -21,8 +21,26 @@ const EXECUTION = lire('./essais-audit/execution-2026-11-18.json')
 const TOUT = lire('./essais-audit/tout-2026-11-18.json')
 // L'exception du 2026-11-18, enregistrée : les essais ne dépendent pas du fichier vivant,
 // qui n'en porte plus depuis le retrait de l'avis.
-const EXCEPTIONS = lire('./essais-audit/exceptions-2026-11-18.json')
+const EXCEPTION_DU_JOUR = lire('./essais-audit/exceptions-2026-11-18.json')
 const copie = (objet) => structuredClone(objet)
+// Depuis le 2026-11-27, la moindre vulnérabilité échoue, développement compris : avec la
+// seule exception de ce jour-là, les deux avis modérés des outils de développement
+// (minimatch, glob) font échouer. Les cas qui partent d'un rapport « qui passe » y
+// ajoutent donc ces deux exceptions, écrites comme la première.
+const exceptionPour = (avis, paquet, plage) => ({
+  ...EXCEPTION_DU_JOUR.exceptions[0],
+  avis,
+  paquet,
+  plage,
+})
+const EXCEPTIONS = {
+  ...EXCEPTION_DU_JOUR,
+  exceptions: [
+    ...EXCEPTION_DU_JOUR.exceptions,
+    exceptionPour('GHSA-g3hv-75wg-m249', 'minimatch', '>=7.0.0 <11.0.1'),
+    exceptionPour('GHSA-3g3m-2fjr-6pw4', 'glob', '>=9.0.0 <=14.0.1'),
+  ],
+}
 
 /** Le jugement d'un cas : par défaut, les réponses du jour et les exceptions du dépôt. */
 function cas({
@@ -49,17 +67,54 @@ const exceptionModifiee = (modifier) => {
 }
 const fautesQui = (resultat, motif) => resultat.fautes.filter((f) => motif.test(f))
 
-test("le cas d'aujourd'hui passe : picomatch et ses huit paquets d'exécution sont excusés", () => {
+test('tous les avis excusés : picomatch, ses huit paquets d’exécution et les outils modérés passent', () => {
   const { lignes, fautes } = cas()
   assert.deepEqual(fautes, [])
   const execution = lignes["Dépendances d'exécution"]
   assert.equal(execution.length, 8)
   assert.ok(execution.every((l) => l.rang === -1))
+  assert.ok(lignes['Toutes les dépendances'].every((l) => l.rang === -1))
+})
+
+test('avec la seule exception du jour, les onze outils touchés par un avis modéré échouent', () => {
+  const { lignes, fautes } = cas({ exceptions: EXCEPTION_DU_JOUR })
   const estree = lignes['Toutes les dépendances'].find(
     (l) => l.nom === '@typescript-eslint/typescript-estree',
   )
   assert.equal(estree.annoncee, 'high')
-  assert.equal(estree.rang, 2) // il ne lui reste que minimatch, modérée : sous le seuil
+  assert.equal(estree.rang, 2) // il ne lui reste que minimatch, modérée
+  assert.deepEqual(
+    fautes,
+    [
+      '@typescript-eslint/eslint-plugin',
+      '@typescript-eslint/parser',
+      '@typescript-eslint/type-utils',
+      '@typescript-eslint/typescript-estree',
+      '@typescript-eslint/utils',
+      '@vue/test-utils',
+      'editorconfig',
+      'glob',
+      'js-beautify',
+      'minimatch',
+      'typescript-eslint',
+    ].map((nom) => `Toutes les dépendances : ${nom}, gravité effective moderate`),
+  )
+})
+
+test('un avis faible sur un outil de développement échoue ; un avis « info » non', () => {
+  const sansMinimatch = {
+    ...EXCEPTIONS,
+    exceptions: EXCEPTIONS.exceptions.filter((e) => e.paquet !== 'minimatch'),
+  }
+  const avecGravite = (gravite) => {
+    const tout = copie(TOUT)
+    tout.vulnerabilities.minimatch.via[0].severity = gravite
+    return cas({ tout, exceptions: sansMinimatch }).fautes
+  }
+  assert.ok(
+    avecGravite('low').includes('Toutes les dépendances : minimatch, gravité effective low'),
+  )
+  assert.deepEqual(avecGravite('info'), [])
 })
 
 test('sans exception, les mêmes réponses échouent aux deux niveaux', () => {
@@ -134,7 +189,7 @@ test("un paquet à deux causes, dont une seule excusée, échoue (même faible �
 test('un outil de développement touché par un avis excusé et un avis haut non excusé échoue', () => {
   const tout = copie(TOUT)
   tout.vulnerabilities.minimatch.via[0].severity = 'high'
-  const resultat = cas({ tout })
+  const resultat = cas({ tout, exceptions: EXCEPTION_DU_JOUR }) // minimatch non excusé
   assert.ok(
     fautesQui(
       resultat,
@@ -183,7 +238,7 @@ for (const [nom, rapport, motif] of [
 
 test('un avis disparu laisse une exception inutile, qui fait échouer', () => {
   const vide = { auditReportVersion: 2, vulnerabilities: {}, metadata: {} }
-  const resultat = cas({ execution: vide, tout: vide })
+  const resultat = cas({ execution: vide, tout: vide, exceptions: EXCEPTION_DU_JOUR })
   assert.deepEqual(resultat.fautes, [
     "exception GHSA-fc5q-39xc-vjpf inutile : l'avis n'apparaît plus, retirer la ligne",
   ])

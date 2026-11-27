@@ -209,8 +209,9 @@ signatures. Tout doit être vert avant de proposer une branche.
   dans `.env.example` (une variable `VITE_…` finit dans le navigateur), et un outil de
   build comme picomatch arrivé dans le code envoyé au navigateur. Ses propres tests :
   `node --test scripts/verifier-dist.essai.mjs`.
-- **Audit des dépendances** : `scripts/audit-npm.mjs` échoue à la moindre vulnérabilité
-  d'une dépendance d'exécution, et à une vulnérabilité haute ou critique ailleurs. Seuls
+- **Audit des dépendances** : `scripts/audit-npm.mjs` échoue à la moindre vulnérabilité,
+  dépendances de développement comprises (aucun paquet vulnérable, même en
+  développement : demande du propriétaire du 2026-11-27). Seuls
   les avis listés dans `securite/audit-exceptions.json` n'y comptent pas. Chacun porte sa
   raison, sa preuve, la décision du propriétaire qui l'accepte et une expiration à
   31 jours au plus de cette décision. L'exception tombe d'elle-même à expiration, dès

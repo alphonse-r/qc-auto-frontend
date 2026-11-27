@@ -4,9 +4,11 @@
 //
 //     node scripts/audit-npm.mjs
 //
-// Mêmes règles que les deux `npm audit` qu'il remplace :
-// - dépendances d'exécution (`npm audit --omit=dev`) : la moindre vulnérabilité échoue ;
-// - toutes les dépendances (`npm audit`) : une vulnérabilité haute ou critique échoue.
+// Deux rapports, une seule règle : la moindre vulnérabilité (gravité low ou plus) échoue,
+// pour les dépendances d'exécution (`npm audit --omit=dev`) comme pour toutes les
+// dépendances, développement compris (`npm audit`). Demande du propriétaire du
+// 2026-11-27 : aucun paquet vulnérable, même en développement. Avant, un avis moderate
+// d'un outil de développement passait au vert.
 // Un avis listé ne compte pas. Un paquet n'est excusé que si toutes ses causes remontent
 // à des avis listés. L'exception tombe d'elle-même : date passée, correctif publié sans
 // saut de version majeure, plage de l'avis changée, avis disparu (ligne à retirer).
@@ -18,6 +20,9 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
 export const RANGS = { info: 0, low: 1, moderate: 2, high: 3, critical: 4 }
+
+/** La gravité à partir de laquelle un avis non excusé fait échouer, pour les deux rapports. */
+export const SEUIL = 'low'
 
 /** Une exception ne vaut pas plus de 31 jours après la décision qui l'accepte : la
  *  renouveler est une nouvelle décision, pas une date qu'on repousse. */
@@ -177,8 +182,8 @@ export function juger({ execution, tout, exceptions: contenu, aujourdhui }) {
   const rencontres = new Set()
   const titres = ["Dépendances d'exécution", 'Toutes les dépendances']
   const lignes = {
-    [titres[0]]: jugerRapport(titres[0], execution, 'low', valables, rencontres, fautes),
-    [titres[1]]: jugerRapport(titres[1], tout, 'high', valables, rencontres, fautes),
+    [titres[0]]: jugerRapport(titres[0], execution, SEUIL, valables, rencontres, fautes),
+    [titres[1]]: jugerRapport(titres[1], tout, SEUIL, valables, rencontres, fautes),
   }
   for (const id of valables.keys()) {
     if (!rencontres.has(id))
@@ -216,14 +221,10 @@ if (import.meta.main) {
   } catch (erreur) {
     resultat = { lignes: {}, fautes: [`audit impossible : ${erreur.message}`] }
   }
-  const seuils = {
-    "Dépendances d'exécution": 'la moindre échoue',
-    'Toutes les dépendances': 'haute ou critique échoue',
-  }
-  // Le rapport complet, alertes sous le seuil comprises : elles se relisent à chaque
-  // montée de version (plan, section 3).
+  // Le rapport complet, avis excusés compris : ils se relisent à chaque montée de version
+  // (plan, section 3).
   for (const [titre, lignes] of Object.entries(resultat.lignes)) {
-    process.stdout.write(`\n${titre} (${seuils[titre]})\n`)
+    process.stdout.write(`\n${titre} (la moindre échoue)\n`)
     if (!lignes.length) process.stdout.write('  aucune vulnérabilité\n')
     for (const { nom, annoncee, rang } of lignes) {
       const effective = rang < 0 ? 'excusée' : Object.keys(RANGS)[rang]
@@ -236,6 +237,6 @@ if (import.meta.main) {
     process.stderr.write(`\nAudit des dépendances en échec :\n- ${resultat.fautes.join('\n- ')}\n`)
     process.exitCode = 1
   } else {
-    process.stdout.write('\nAudit des dépendances : rien au-dessus des seuils.\n')
+    process.stdout.write('\nAudit des dépendances : aucune vulnérabilité non excusée.\n')
   }
 }
