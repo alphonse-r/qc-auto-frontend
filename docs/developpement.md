@@ -55,7 +55,7 @@ serveur ; elles ne sont jamais dans un build de production.
 
 ## Développer
 
-Il faut Node.js 24 LTS (fichier `.nvmrc`). Sur le poste de l'équipe, Node est installé
+Il faut Node.js 26 LTS (fichier `.nvmrc`). Sur le poste de l'équipe, Node est installé
 hors du système, dans le dossier de travail : préfixer chaque commande par
 `../.outils/avec-node`, par exemple `../.outils/avec-node npm ci`.
 
