@@ -104,6 +104,8 @@ export function createSessionFlow(api: Api, router: Router): SessionFlow {
    * page refusée, une adresse inconnue (« introuvable ») ou la connexion elle-même mènent
    * à l'écran d'arrivée : sinon un opérateur renvoyé vers /lots tomberait sur « Accès
    * refusé » dès sa connexion. Les droits ne changent pas : le serveur décide toujours.
+   * Limite voulue : une route de redirection (/campagnes/3/demarrer) n'a pas de `meta.access`,
+   * donc mène à l'écran d'arrivée au lieu de suivre sa redirection ; jamais une page refusée.
    */
   function opensTo(path: string, access: AccessType | null): boolean {
     const target = router.resolve(path)
