@@ -5,8 +5,8 @@ L'interface web de QC-auto.
 QC-auto contrôle automatiquement la qualité des annotations vidéo et dit, pour chaque
 défaut trouvé, à qui l'alerte est destinée : annotateur, project manager ou développeur.
 Cette interface affiche ses résultats : les derniers contrôles, l'historique d'un lot, le
-détail d'un contrôle et ses alertes, et les campagnes avec leurs règles désactivées et
-leurs seuils. Elle sert aussi à lancer un contrôle.
+détail d'un contrôle et ses alertes, et les réglages de contrôle avec leurs règles
+désactivées et leurs seuils. Elle sert aussi à lancer un contrôle.
 
 Aujourd'hui, contre un vrai serveur, seul un compte admin lit les résultats. Les écrans
 du project manager et de l'annotateur se voient sur les données d'exemple.
