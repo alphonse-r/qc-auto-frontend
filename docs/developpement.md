@@ -55,7 +55,7 @@ serveur ; elles ne sont jamais dans un build de production.
 
 ## Développer
 
-Il faut Node.js 24 LTS (fichier `.nvmrc`). Sur le poste de l'équipe, Node est installé
+Il faut Node.js 26 LTS (fichier `.nvmrc`). Sur le poste de l'équipe, Node est installé
 hors du système, dans le dossier de travail : préfixer chaque commande par
 `../.outils/avec-node`, par exemple `../.outils/avec-node npm ci`.
 
@@ -168,6 +168,14 @@ tests/          aides de test (mountAs) et réglages de Vitest
 - Une montée de version d'une dépendance d'exécution se fait sur une branche `chore/` à
   part, relue, jamais au détour d'une autre tâche.
 - `.npmrc` interdit les scripts d'installation des paquets (`ignore-scripts=true`).
+- Un remplacement de version (`overrides` dans `package.json`), posé le 2026-11-27 : sous
+  `js-beautify`, que `@vue/test-utils` tire pour `wrapper.html()`, `editorconfig` passe à
+  `^4.0.1` et `glob` à `^14.0.6`. Les versions que `js-beautify` 2.0.3 demande tiraient
+  `minimatch` 10 et `glob` 13, visés par deux avis (GHSA-g3hv-75wg-m249,
+  GHSA-3g3m-2fjr-6pw4), et aucune version de `@vue/test-utils` ne les corrigeait. Seule la
+  ligne de commande de `js-beautify` (`js/lib/cli.js`) charge ces deux paquets ; les tests
+  ne l'appellent pas. À retirer dès qu'une version de `js-beautify` ou de `@vue/test-utils`
+  demande d'elle-même des versions corrigées : `npm audit` doit rester à zéro sans lui.
 
 ## Règles du dépôt
 
@@ -201,8 +209,9 @@ signatures. Tout doit être vert avant de proposer une branche.
   dans `.env.example` (une variable `VITE_…` finit dans le navigateur), et un outil de
   build comme picomatch arrivé dans le code envoyé au navigateur. Ses propres tests :
   `node --test scripts/verifier-dist.essai.mjs`.
-- **Audit des dépendances** : `scripts/audit-npm.mjs` échoue à la moindre vulnérabilité
-  d'une dépendance d'exécution, et à une vulnérabilité haute ou critique ailleurs. Seuls
+- **Audit des dépendances** : `scripts/audit-npm.mjs` échoue à la moindre vulnérabilité,
+  dépendances de développement comprises (aucun paquet vulnérable, même en
+  développement : demande du propriétaire du 2026-11-27). Seuls
   les avis listés dans `securite/audit-exceptions.json` n'y comptent pas. Chacun porte sa
   raison, sa preuve, la décision du propriétaire qui l'accepte et une expiration à
   31 jours au plus de cette décision. L'exception tombe d'elle-même à expiration, dès

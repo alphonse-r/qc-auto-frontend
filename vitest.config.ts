@@ -18,6 +18,9 @@ export default defineConfig((env) =>
         root: fileURLToPath(new URL('./', import.meta.url)),
         // Un test qui écrit dans la console fait échouer la suite (voir tests/setup.ts).
         setupFiles: ['tests/setup.ts'],
+        // Node 26 a son propre localStorage, vide sans --localstorage-file : il masquerait
+        // celui de jsdom dans les tests. On le coupe dans les processus de test seulement.
+        execArgv: ['--no-experimental-webstorage'],
         coverage: {
           provider: 'v8',
           include: ['src/**/*.{ts,vue}'],

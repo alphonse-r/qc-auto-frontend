@@ -93,11 +93,11 @@ jobs:
       - name: Installer les dépendances
         run: npm ci --ignore-scripts
 
-      # Les deux niveaux d'avant (la moindre vulnérabilité d'exécution, une haute ou critique
-      # ailleurs), avec les seules exceptions datées de securite/audit-exceptions.json. Ce
+      # La moindre vulnérabilité échoue, à l'exécution comme en développement, avec les
+      # seules exceptions datées de securite/audit-exceptions.json. Ce
       # travail est l'alarme : une exception expirée ou un correctif paru le fait échouer
       # (docs/plans/frontend-ci.md du dossier de travail, section 12). Le rapport affiche
-      # aussi les alertes sous le seuil.
+      # aussi les avis excusés.
       - name: Essais du script d'audit
         run: node --test scripts/audit-npm.essai.mjs
 

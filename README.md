@@ -15,7 +15,7 @@ Le serveur (l'API et le moteur de contrôle) est dans un autre dépôt, `qc-back
 
 ## Prérequis
 
-- Node.js 24, la version exacte étant dans `.nvmrc`, et npm, qui vient avec.
+- Node.js 26, la version exacte étant dans `.nvmrc`, et npm, qui vient avec.
 - Pour brancher l'interface sur un vrai serveur : le backend `qc-backend`, installé et
   lancé comme son README l'explique.
 
