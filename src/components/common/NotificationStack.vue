@@ -18,7 +18,7 @@ const store = useNotificationsStore()
 
 const TONS: Record<Tonalite, { icone: IconName; couleur: string; barre: string }> = {
   error: { icone: 'x-circle', couleur: 'text-red-600', barre: 'bg-red-500' },
-  warning: { icone: 'alert', couleur: 'text-yellow-600', barre: 'bg-yellow-400' },
+  warning: { icone: 'alert', couleur: 'text-yellow-700', barre: 'bg-yellow-400' },
   success: { icone: 'check-circle', couleur: 'text-emerald-600', barre: 'bg-emerald-500' },
 }
 

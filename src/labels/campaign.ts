@@ -97,33 +97,34 @@ export function thresholdRows(thresholds: unknown, rules: Rule[] | null): Thresh
 }
 
 /**
- * Le référentiel de secours, tel que le moteur le lit (contrat 0.36). `warning` : l'état
- * empêche le contrôle des lots de la campagne ; l'écran le dit en toutes lettres, pas par la
- * seule couleur. Une valeur inconnue s'affiche telle quelle.
- */
-export function referentialLabel(status: string): { text: string; warning: boolean } {
-  switch (status) {
-    case 'none':
-      return { text: 'aucun référentiel de secours', warning: false }
-    case 'declared':
-      return { text: 'référentiel de secours déclaré', warning: false }
-    case 'unreadable':
-      return {
-        text:
-          'Référentiel de secours illisible : le contrôle des lots de cette campagne échoue ' +
-          "tant qu'il n'est pas corrigé en base.",
-        warning: true,
-      }
-    default:
-      return { text: `référentiel de secours : ${status}`, warning: false }
-  }
-}
-
-/**
  * Le nom d'une campagne, ou un repli lisible quand il est vide ou fait d'espaces : la table
  * est remplie à la main. Sans repli, le lien de la liste n'aurait aucun texte, et la
  * campagne serait inatteignable.
  */
 export function campaignName(campaign: { id: number; name: string }): string {
   return campaign.name.trim() !== '' ? campaign.name : `Campagne n° ${campaign.id} (sans nom)`
+}
+
+/**
+ * La ligne « Projet lié » de E9 (tâche 11, textes validés par architect) : la plateforme
+ * et l'identifiant tels que l'API les rend, sans traduire la plateforme ; « identifiant »
+ * et non « n° », un identifiant n'est pas toujours un nombre. Sans projet complet, aucun
+ * project manager ne voit la campagne (contrat 0.65).
+ */
+export function linkedProjectText(platform: string | null, projectId: string | null): string {
+  if (platform === null || projectId === null) {
+    return 'aucun : aucun project manager ne voit cette campagne'
+  }
+  return `${platform}, identifiant ${projectId}`
+}
+
+/**
+ * Le nom de la campagne d'un contrôle, là où il s'affiche (lancement, détail) : « sans
+ * campagne » pour un lot qu'aucune campagne ne retenait (`campaign` à null, contrat 0.94),
+ * jamais un nom vide. Un nom reçu s'affiche tel quel, comme du texte.
+ */
+export const NO_CAMPAIGN_LABEL = 'sans campagne'
+
+export function runCampaignLabel(campaign: string | null): string {
+  return campaign === null || campaign.trim() === '' ? NO_CAMPAIGN_LABEL : campaign
 }

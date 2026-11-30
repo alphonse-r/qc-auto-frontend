@@ -21,13 +21,16 @@ import { clearToken, readToken, saveToken } from '@/auth/token'
 export interface SessionFlow {
   /** Au démarrage : reprend la session si un jeton est gardé. Rend l'erreur qui l'empêche. */
   restore(): Promise<ApiError | null>
-  /** Connexion avec un compte de QC-auto. Lève une ApiError si elle échoue. */
-  login(email: string, password: string, returnPath: unknown): Promise<void>
+  /** Connexion avec le compte choisi. Lève une ApiError si elle échoue. */
+  login(email: string, password: string, returnPath: unknown, account: AccountKind): Promise<void>
   /** La session a expiré ou le jeton est refusé : retour à la connexion. */
   expire(): Promise<void>
   /** « Se déconnecter ». */
   signOut(): Promise<void>
 }
+
+/** Le compte choisi sur l'écran de connexion : il décide de la route appelée (maquette E1, D3). */
+export type AccountKind = 'idah' | 'qc-auto'
 
 export const SESSION_FLOW_KEY: InjectionKey<SessionFlow> = Symbol('sessionFlow')
 
@@ -70,12 +73,20 @@ export function createSessionFlow(api: Api, router: Router): SessionFlow {
     }
   }
 
-  async function login(email: string, password: string, returnPath: unknown): Promise<void> {
-    const { access_token: token } = await api.login(email, password)
+  async function login(
+    email: string,
+    password: string,
+    returnPath: unknown,
+    account: AccountKind,
+  ): Promise<void> {
+    const { access_token: token } = await (account === 'idah'
+      ? api.idahLogin(email, password)
+      : api.login(email, password))
     saveToken(token)
     try {
       open(await api.getMe())
     } catch (caught) {
+      // Le profil n'a pas pu être lu (IDAH en panne, refus…) : rien n'est gardé.
       clearToken()
       throw caught
     }

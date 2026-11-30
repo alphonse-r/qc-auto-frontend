@@ -1,56 +1,85 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { toApiError } from '@/api/errors'
 import { useSessionStore } from '@/auth/session'
-import { useSessionFlow } from '@/auth/sessionFlow'
+import { type AccountKind, useSessionFlow } from '@/auth/sessionFlow'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
-import { useNotificationsStore } from '@/stores/notifications'
 
 /**
- * E1 Connexion (maquette e1-connexion.html), avant l'étape 3 : seul le compte de l'équipe
- * QC-auto existe, le choix du type de compte n'est donc pas affiché.
+ * E1 Connexion (maquette e1-connexion.html) : avec un compte IDAH (annotateurs, project
+ * managers) ou un compte de l'équipe QC-auto. Le choix décide de la route appelée. Rien
+ * n'est coché au départ : un admin distrait enverrait sinon son mot de passe QC-auto vers
+ * IDAH. Le choix n'est retenu nulle part.
  *
- * Le mot de passe n'est gardé nulle part : il est vidé après un échec et après la
- * connexion. Le message d'échec est celui du serveur, unique : il ne dit pas lequel de
- * l'e-mail ou du mot de passe est faux.
+ * Le mot de passe n'est gardé nulle part : il est vidé après un refus et après la
+ * connexion, et gardé après une panne, qui ne met pas la saisie en cause. Le message
+ * d'échec est celui du serveur, unique : il ne dit pas lequel de l'e-mail ou du mot de
+ * passe est faux. L'e-mail perd ses espaces autour, jamais sa casse : IDAH le compare tel
+ * quel.
  */
+const ACCOUNT_CHOICES: { value: AccountKind; label: string; hint?: string }[] = [
+  { value: 'idah', label: 'Compte IDAH', hint: '(annotateurs, project managers)' },
+  { value: 'qc-auto', label: "Compte de l'équipe QC-auto" },
+]
+
+/**
+ * IDAH ne répond pas, n'est pas configuré, ou le délai est dépassé (contrat 0.46), que ce
+ * soit à la connexion ou au calcul du profil par GET /auth/me (ligne E du backend).
+ */
+const IDAH_UNAVAILABLE = 'La connexion par IDAH est indisponible pour le moment.'
+
 const route = useRoute()
 const session = useSessionStore()
 const flow = useSessionFlow()
 
+const account = ref<AccountKind | null>(null)
+const accountError = ref('')
+const accountErrorId = `${useId()}-compte-erreur`
+const choiceInputs = useTemplateRef<HTMLInputElement[]>('choiceInputs')
 const email = ref('')
 const password = ref('')
 const emailError = ref('')
 const passwordError = ref('')
-/**
- * L'échec d'une connexion s'affiche dans une bulle (en haut à droite), pas dans le formulaire.
- * Un nouvel envoi ferme la bulle du précédent.
- */
-const notifications = useNotificationsStore()
-let bulle = 0
-
-function signaler(message: string, retryable: boolean): void {
-  bulle = notifications.notify({ message, retry: retryable ? () => void submit() : undefined })
-}
+const failure = ref<{ message: string; retryable: boolean } | null>(null)
 const busy = ref(false)
-/** Arrivée après une session expirée : affiché jusqu'à la connexion suivante. */
-const expired = computed(() => session.expired)
 
 const emailField = ref<InstanceType<typeof BaseField> | null>(null)
 const passwordField = ref<InstanceType<typeof BaseField> | null>(null)
+
+/**
+ * Passer d'un compte à l'autre vide le mot de passe et efface le message d'échec : un mot
+ * de passe gardé après une panne ne doit pas partir vers l'autre service (revue
+ * d'architect). Le premier choix ne vide rien, pour qui remplit les champs avant de cocher.
+ * Un mot de passe affiché redevient masqué partout où il est vidé.
+ */
+watch(account, (now, before) => {
+  if (before !== null && now !== before) {
+    password.value = ''
+    passwordField.value?.conceal()
+    failure.value = null
+  }
+})
+/** Arrivée après une session expirée : affiché jusqu'à la connexion suivante. */
+const expired = computed(() => session.expired)
 
 async function submit(): Promise<void> {
   // Un envoi est déjà en cours : le bouton occupé garde le focus, mais ne relance rien.
   if (busy.value) {
     return
   }
-  notifications.dismiss(bulle)
+  failure.value = null
+  accountError.value = account.value === null ? 'Choisissez votre type de compte.' : ''
   emailError.value = email.value.trim() === '' ? 'Indiquez votre e-mail.' : ''
   passwordError.value = password.value === '' ? 'Indiquez votre mot de passe.' : ''
+  const chosen = account.value
+  if (chosen === null) {
+    choiceInputs.value?.[0]?.focus()
+    return
+  }
   if (emailError.value) {
     emailField.value?.focus()
     return
@@ -62,20 +91,39 @@ async function submit(): Promise<void> {
 
   busy.value = true
   try {
-    await flow.login(email.value.trim(), password.value, route.query.retour)
+    await flow.login(email.value.trim(), password.value, route.query.retour, chosen)
     password.value = ''
   } catch (caught) {
     const error = toApiError(caught)
     if (error.kind === 'unauthenticated') {
-      signaler(error.detail ?? 'E-mail ou mot de passe incorrect.', false)
+      failure.value = {
+        message: error.detail ?? 'E-mail ou mot de passe incorrect.',
+        retryable: false,
+      }
       password.value = ''
+      passwordField.value?.conceal()
       busy.value = false
       await nextTick()
       passwordField.value?.focus()
       return
     }
+    // Le profil refusé (403) après une connexion réussie : le jeton est déjà effacé, et le
+    // mot de passe ne reste pas non plus, pour les deux comptes (revue d'architect).
+    if (error.kind === 'forbidden') {
+      failure.value = { message: error.message, retryable: false }
+      password.value = ''
+      passwordField.value?.conceal()
+      return
+    }
+    // IDAH en panne ou non configuré, ou délai dépassé : une seule phrase, sans
+    // « Réessayer ». Un 503 ne se répare pas en réessayant, et chaque tentative s'écrit
+    // dans le journal d'audit d'IDAH. « Se connecter » reste actif.
+    if (chosen === 'idah' && ['upstream', 'unavailable', 'timeout'].includes(error.kind)) {
+      failure.value = { message: IDAH_UNAVAILABLE, retryable: false }
+      return
+    }
     // 429 : message fixe, champs gardés, bouton actif. Réseau, 5xx : « Réessayer ».
-    signaler(error.message, error.retryable)
+    failure.value = { message: error.message, retryable: error.retryable }
   } finally {
     busy.value = false
   }
@@ -99,8 +147,19 @@ async function submit(): Promise<void> {
           <p class="subtitle">Contrôle qualité des annotations vidéo.</p>
 
           <div v-if="expired" class="notice callout callout-warning mt-6" role="status">
-            <AppIcon name="clock" class="callout-icon text-yellow-600" />
+            <AppIcon name="clock" class="callout-icon text-yellow-700" />
             <p>Votre session a expiré. Reconnectez-vous pour revenir à la page demandée.</p>
+          </div>
+
+          <!-- L'échec reste dans le formulaire, en role="alert" (ADR 0007). -->
+          <div v-if="failure" class="failure callout callout-danger mt-6" role="alert">
+            <AppIcon name="x-circle" class="callout-icon text-red-600" />
+            <div class="space-y-2">
+              <p class="api-text">{{ failure.message }}</p>
+              <BaseButton v-if="failure.retryable" size="sm" icon="refresh" @click="submit"
+                >Réessayer</BaseButton
+              >
+            </div>
           </div>
 
           <form
@@ -109,6 +168,33 @@ async function submit(): Promise<void> {
             :aria-busy="busy ? 'true' : undefined"
             @submit.prevent="submit"
           >
+            <fieldset class="account" :aria-describedby="accountError ? accountErrorId : undefined">
+              <legend class="field-label">Votre compte</legend>
+              <div class="space-y-1.5">
+                <label
+                  v-for="choice in ACCOUNT_CHOICES"
+                  :key="choice.value"
+                  class="flex items-center gap-2 text-sm text-slate-900"
+                >
+                  <input
+                    ref="choiceInputs"
+                    v-model="account"
+                    class="size-4 accent-brand-600"
+                    type="radio"
+                    name="compte"
+                    :value="choice.value"
+                    :disabled="busy"
+                  />
+                  {{ choice.label }}
+                  <span v-if="choice.hint" class="hint text-[13px] text-slate-500">{{
+                    choice.hint
+                  }}</span>
+                </label>
+              </div>
+              <p v-if="accountError" :id="accountErrorId" class="field-error">
+                <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0" />{{ accountError }}
+              </p>
+            </fieldset>
             <BaseField
               ref="emailField"
               v-model="email"
@@ -116,6 +202,9 @@ async function submit(): Promise<void> {
               type="email"
               icon="mail"
               autocomplete="username"
+              :help="
+                account === 'idah' ? 'Les mêmes e-mail et mot de passe que dans IDAH.' : undefined
+              "
               :error="emailError"
             />
             <BaseField
@@ -144,7 +233,12 @@ async function submit(): Promise<void> {
               <AppIcon name="info" class="mt-0.5 size-4 shrink-0 text-slate-400" />La session se
               termine quand vous fermez l'onglet.
             </p>
-            <p class="help flex items-start gap-2">
+            <!-- Les aides propres à chaque compte n'apparaissent qu'une fois le choix fait. -->
+            <p v-if="account === 'idah'" class="help flex items-start gap-2">
+              <AppIcon name="user" class="mt-0.5 size-4 shrink-0 text-slate-400" />Mot de passe
+              oublié : changez-le dans IDAH.
+            </p>
+            <p v-else-if="account === 'qc-auto'" class="help flex items-start gap-2">
               <AppIcon name="user" class="mt-0.5 size-4 shrink-0 text-slate-400" />Mot de passe
               oublié ou compte à créer : contactez l'administrateur de QC-auto.
             </p>

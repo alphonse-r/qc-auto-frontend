@@ -73,7 +73,7 @@ describe("E4 Détail d'un contrôle", () => {
     const rows = wrapper.findAll('tbody tr')
     expect(rows[0]!.text()).toContain('TRK_KEYFRAME_SPACING')
     const last = rows[5]!
-    expect(last.text()).toContain('TRK_ABANDONED')
+    expect(last.text()).toContain('TRK_SEGMENT_JUMP')
     expect(last.text()).toContain('Écartée : information absente')
     expect(last.text()).toContain('Information absente du lot')
     expect(last.findAll('td')[2]!.text()).toBe('–')
@@ -241,31 +241,28 @@ describe("E4 Détail d'un contrôle", () => {
     expect(forbidden.wrapper.text()).toContain("Vous n'avez pas accès à ce contrôle.")
   })
 
-  it('dit une zone indisponible dans une bulle, et garde « Réessayer » dans la zone', async () => {
+  it('propose « Réessayer » quand le service est indisponible, zone par zone', async () => {
     const run = await openRun('/controles/42', 'admin', {
       fake: { overrides: { 'GET /runs/42': { status: 503 } } },
     })
-    const bulle = run.wrapper.find('[role="alert"]')
-    expect(bulle.text()).toContain('Le service est momentanément indisponible.')
-    expect(bulle.find('button').text()).toBe('Réessayer')
-    // Le message ne s'affiche que dans la bulle, hors de la page.
-    expect(run.wrapper.find('main').text()).not.toContain('momentanément indisponible')
-    expect(run.wrapper.find('main .unavailable button').text()).toBe('Réessayer')
+    // La phrase reste dans la page, en role="alert" (ADR 0007).
+    const alerte = run.wrapper.find('main [role="alert"]')
+    expect(alerte.text()).toContain('Le service est momentanément indisponible.')
+    expect(alerte.find('button').text()).toBe('Réessayer')
 
     const videos = await openRun('/controles/42', 'admin', {
       fake: { overrides: { 'GET /runs/42/entries': { status: 503 } } },
     })
     const zone = videos.wrapper.findAll('section')[2]!
-    expect(zone.find('.unavailable').text()).toContain('Contenu indisponible pour le moment.')
-    expect(zone.find('[role="alert"]').exists()).toBe(false)
-    expect(videos.wrapper.find('[role="alert"]').exists()).toBe(true)
+    expect(zone.find('[role="alert"]').text()).toContain(
+      'Le service est momentanément indisponible.',
+    )
 
-    // Le journal s'affiche sans le catalogue : seule la bulle le dit.
+    // Le journal s'affiche sans le catalogue : l'erreur se dit dans la section des règles.
     const rules = await openRun('/controles/42', 'admin', {
       fake: { overrides: { 'GET /rules': { status: 503 } } },
     })
-    expect(rules.wrapper.findAll('section')[1]!.find('.unavailable').exists()).toBe(false)
-    expect(rules.wrapper.find('[role="alert"]').exists()).toBe(true)
+    expect(rules.wrapper.findAll('section')[1]!.find('[role="alert"]').exists()).toBe(true)
   })
 
   it('charge la page suivante des vidéos sans recharger le reste', async () => {

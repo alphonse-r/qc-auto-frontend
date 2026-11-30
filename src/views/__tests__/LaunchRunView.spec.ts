@@ -119,12 +119,24 @@ describe('E7 Lancer un contrôle', () => {
     expect(wrapper.find('.success').exists()).toBe(true)
   })
 
-  it('affiche le refus du serveur tel quel, avec un lien vers les campagnes (422)', async () => {
-    const { wrapper } = await openLaunch('/lancer?lot=sans-campagne')
+  // Contrat 0.94 : un lot sans campagne n'est plus refusé, et un 422 n'a plus de lien vers
+  // les campagnes. Ce test prouvait l'affichage tel quel d'un 422 : il le prouve sur un
+  // autre 422 du contrat (lot illisible).
+  it('affiche le refus du serveur tel quel, sans lien vers les campagnes (422)', async () => {
+    const { wrapper } = await openLaunch('/lancer?lot=LOT_DEMO_01', {
+      fake: {
+        overrides: {
+          'POST /runs/dataset': {
+            status: 422,
+            body: { detail: 'Lot illisible : ontologie absente.' },
+          },
+        },
+      },
+    })
     await submit(wrapper)
     const alert = wrapper.find('[role="alert"]')
-    expect(alert.text()).toContain('Aucune campagne ne correspond à ce lot.')
-    expect(alert.find('a').attributes('href')).toBe('/campagnes')
+    expect(alert.text()).toContain('Lot illisible : ontologie absente.')
+    expect(alert.find('a').exists()).toBe(false)
   })
 
   it("remplace le formulaire par « accès refusé » quand le serveur refuse l'envoi (403)", async () => {
@@ -144,31 +156,17 @@ describe('E7 Lancer un contrôle', () => {
     expect(document.activeElement).toBe(wrapper.find('main h1').element)
   })
 
-  it("affiche le refus d'un référentiel illisible comme les autres 422, avec le lien vers les campagnes", async () => {
-    const { wrapper } = await openLaunch('/lancer?lot=LOT_ESSAI_01')
+  it("affiche le refus d'un lot à l'ontologie illisible comme les autres 422, sans lien vers les campagnes", async () => {
+    const { wrapper } = await openLaunch('/lancer?lot=LOT_ONTOLOGIE_ILLISIBLE')
     await submit(wrapper)
     const alert = wrapper.find('[role="alert"]')
-    // La phrase du contrat 0.39, en entier : la campagne fautive se trouve par le lien.
+    // La phrase constante du serveur, en entier (contrat 0.94).
     expect(alert.find('.api-text').text()).toBe(
-      'La campagne de ce lot déclare un référentiel illisible : corrigez-le en base avant de ' +
-        'contrôler ce lot. Le nom de la campagne est dans les journaux du serveur.',
+      "Le lot n'a pas pu être lu : ses données n'ont pas pu être calculées ; le détail est " +
+        'dans les journaux du serveur',
     )
-    expect(alert.find('a').attributes('href')).toBe('/campagnes')
-    expect(alert.find('a').text()).toBe('Voir les campagnes')
-  })
-
-  it("affiche le refus d'un fichier de référentiel illisible comme les autres 422, avec le lien vers les campagnes", async () => {
-    const { wrapper } = await openLaunch('/lancer?lot=LOT_DEMO_SANS_NOMENCLATURE')
-    await submit(wrapper)
-    const alert = wrapper.find('[role="alert"]')
-    // La phrase du contrat 0.40, en entier.
-    expect(alert.find('.api-text').text()).toBe(
-      "Le référentiel de la campagne de ce lot est illisible : son fichier est absent, ou n'est " +
-        'pas une liste de classes en JSON. Corrigez-le avant de contrôler ce lot. Le nom de la ' +
-        'campagne est dans les journaux du serveur.',
-    )
-    expect(alert.find('a').attributes('href')).toBe('/campagnes')
-    expect(alert.find('a').text()).toBe('Voir les campagnes')
+    // Contrat 0.94 : plus de lien vers les campagnes sur un 422 (suite 4 d'architect).
+    expect(alert.find('a').exists()).toBe(false)
   })
 
   it('garde la saisie et met le focus sur le champ quand le fichier est introuvable (404)', async () => {
@@ -255,6 +253,42 @@ describe('E7 Lancer un contrôle', () => {
     const alert = wrapper.find('[role="alert"]')
     expect(alert.text()).toContain('Le contrôle a peut-être abouti côté serveur.')
     expect(alert.find('a').attributes('href')).toBe('/lots/LOT_DEMO_01')
+  })
+
+  // Tâche 12 (plan frontend-502-et-email-invisible.md) : le 504 du mandataire est un délai
+  // dépassé ; pour un contrôle, il a peut-être abouti. Écrit d'abord par qa.
+  it("un 504 du mandataire dit que le contrôle a peut-être abouti et renvoie à l'historique du lot", async () => {
+    const { wrapper } = await openLaunch('/lancer?lot=LOT_DEMO_01', {
+      fake: {
+        overrides: {
+          'POST /runs/dataset': {
+            status: 504,
+            rawBody: '<html><body>504 Gateway Time-out</body></html>',
+          },
+        },
+      },
+    })
+    await submit(wrapper)
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.text()).toContain('Le contrôle a peut-être abouti côté serveur.')
+    expect(alert.find('a').attributes('href')).toBe('/lots/LOT_DEMO_01')
+  })
+
+  it('un 502 du mandataire dit le service indisponible, sans accuser IDAH', async () => {
+    const { wrapper } = await openLaunch('/lancer?lot=LOT_DEMO_01', {
+      fake: {
+        overrides: {
+          'POST /runs/dataset': {
+            status: 502,
+            rawBody: '<html><body>502 Bad Gateway</body></html>',
+          },
+        },
+      },
+    })
+    await submit(wrapper)
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.text()).toContain('Le service est momentanément indisponible.')
+    expect(alert.text()).not.toContain('IDAH')
   })
 
   it('sans lot connu, un délai dépassé renvoie à la liste des lots', async () => {

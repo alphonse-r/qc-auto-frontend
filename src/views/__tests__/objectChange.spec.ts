@@ -4,8 +4,9 @@ import type { Router } from 'vue-router'
 
 import App from '@/App.vue'
 import type { AccessType } from '@/auth/access'
-import type { FakeReply, FakeTransportOptions } from '@/mocks/transport'
+import type { FakeTransportOptions } from '@/mocks/transport'
 import { createTestApi } from '../../../tests/support/api'
+import { held } from '../../../tests/support/held'
 import { mountAs } from '../../../tests/support/mountAs'
 
 /**
@@ -28,18 +29,6 @@ async function open(path: string, fake?: FakeTransportOptions, access: AccessTyp
 async function go(router: Router, path: string) {
   await router.push(path)
   await flushPromises()
-}
-
-/** Une réponse tenue en suspens (outil de la PR #16), libérée par le test. */
-function held() {
-  let release: (reply: FakeReply) => void = () => undefined
-  return {
-    handler: () =>
-      new Promise<FakeReply>((resolve) => {
-        release = resolve
-      }),
-    release: (reply: FakeReply) => release(reply),
-  }
 }
 
 describe("Un autre objet dans l'adresse, sans quitter l'écran", () => {

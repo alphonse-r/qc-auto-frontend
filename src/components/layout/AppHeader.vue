@@ -20,12 +20,20 @@ const NAVIGATION: Record<AccessType, NavLink[]> = {
   operator: [
     { label: 'Mes alertes', name: 'my-violations', section: 'my-violations', icon: 'inbox' },
   ],
-  // Les campagnes du project manager attendent D1 : il ne les voit pas encore.
-  projectManager: [{ label: 'Lots', name: 'lots', section: 'lots', icon: 'layers' }],
+  // Ses projets d'abord, son écran d'arrivée (contrat 0.70) ; ses campagnes, en lecture
+  // seule (contrat 0.65), et l'ensemble de leurs statistiques (contrat 0.69).
+  projectManager: [
+    { label: 'Projets', name: 'projects', section: 'projects', icon: 'folder' },
+    { label: 'Lots', name: 'lots', section: 'lots', icon: 'layers' },
+    { label: 'Campagnes', name: 'campaigns', section: 'campaigns', icon: 'target' },
+    { label: 'Statistiques', name: 'stats', section: 'stats', icon: 'activity' },
+  ],
   admin: [
     { label: 'Lots', name: 'lots', section: 'lots', icon: 'layers' },
-    { label: 'Campagnes', name: 'campaigns', section: 'campaigns', icon: 'folder' },
+    { label: 'Campagnes', name: 'campaigns', section: 'campaigns', icon: 'target' },
+    { label: 'Projets', name: 'projects', section: 'projects', icon: 'folder' },
     { label: 'Lancer un contrôle', name: 'launch', section: 'launch', icon: 'play' },
+    { label: 'Statistiques', name: 'stats', section: 'stats', icon: 'activity' },
   ],
 }
 
@@ -58,6 +66,10 @@ const initials = computed(() => {
   }
   return session.access ? ACCESS_LABELS[session.access].charAt(0) : ''
 })
+
+/** Le nom de la personne connectée, s'il est connu (jamais son e-mail), et son type d'accès. */
+const personName = computed(() => session.me?.name?.trim() ?? '')
+const accessLabel = computed(() => (session.access ? ACCESS_LABELS[session.access] : ''))
 
 /** Se déconnecter : oublier le jeton, sans appel à l'API (ADR 0004). */
 async function signOut(): Promise<void> {
@@ -116,9 +128,17 @@ async function signOut(): Promise<void> {
           data-test="avatar"
           >{{ initials }}</span
         >
-        <span data-test="display-name" class="text-sm leading-tight font-medium text-slate-700">{{
-          session.displayName
-        }}</span>
+        <!-- Le nom, puis le type d'accès en étiquette (proposition tranchée le 2026-11-26) : la
+             personne sait ce qu'elle peut faire. Lu « Nom · Type », sans e-mail ; sans type
+             connu (profil que l'application ne prévoit pas), pas d'étiquette vide. -->
+        <span
+          data-test="display-name"
+          class="flex items-center gap-2 text-sm leading-tight font-medium text-slate-700"
+          ><template v-if="personName"
+            >{{ personName
+            }}<span v-if="accessLabel" class="visually-hidden">{{ ' · ' }}</span></template
+          ><span v-if="accessLabel" class="chip py-0.5 text-xs">{{ accessLabel }}</span></span
+        >
         <button type="button" class="btn btn-ghost btn-sm text-slate-600" @click="signOut">
           <AppIcon name="log-out" class="size-4" /><span class="sr-only sm:not-sr-only"
             >Se déconnecter</span

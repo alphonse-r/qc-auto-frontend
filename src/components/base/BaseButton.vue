@@ -15,6 +15,10 @@ import type { IconName } from '@/components/base/icons'
  * lancement de contrôle. Une roue tourne à la place de l'icône, décorative : le texte du
  * bouton dit ce qui se passe.
  *
+ * `inactive` dit qu'une action attend la fin d'une autre (un téléchargement pendant un
+ * calcul) : marqué `aria-disabled` lui aussi, sans `aria-busy`, et le clic est ignoré. Le
+ * bouton garde ainsi le focus s'il l'avait.
+ *
  * `disabled` reste le vrai `disabled` : une action indisponible, qui ne reçoit pas le focus.
  */
 const props = withDefaults(
@@ -28,6 +32,7 @@ const props = withDefaults(
     icon?: IconName
     /** Icône après le texte (« Suivant → »). */
     iconEnd?: IconName
+    inactive?: boolean
   }>(),
   {
     variant: 'secondary',
@@ -37,6 +42,7 @@ const props = withDefaults(
     busy: false,
     icon: undefined,
     iconEnd: undefined,
+    inactive: false,
   },
 )
 
@@ -59,7 +65,7 @@ const classes = computed(() => [
 const iconClass = computed(() => (props.size === 'sm' ? 'size-3.5' : 'size-4'))
 
 function onClick(event: MouseEvent): void {
-  if (props.busy) {
+  if (props.busy || props.inactive) {
     // Empêche aussi l'envoi du formulaire : Entrée dans un champ « clique » sur ce bouton.
     event.preventDefault()
     return
@@ -73,7 +79,7 @@ function onClick(event: MouseEvent): void {
     :type="type"
     :class="classes"
     :disabled="disabled"
-    :aria-disabled="busy ? 'true' : undefined"
+    :aria-disabled="busy || inactive ? 'true' : undefined"
     :aria-busy="busy ? 'true' : undefined"
     @click="onClick"
   >

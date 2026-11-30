@@ -8,6 +8,11 @@
  * - un `detail` qui est une liste (erreurs de validation de FastAPI) n'est jamais lu : il
  *   peut recopier la valeur envoyée (`input`) ;
  * - le corps d'un 429 n'est pas lu : il peut venir de nginx ;
+ * - seul un 502 dont le corps porte un `detail` qui est une phrase vient de l'API, et seul
+ *   celui-là parle d'IDAH. Un 502 sans `detail` vient du mandataire, quand l'API est
+ *   arrêtée : il se dit comme un 503 (contrat 0.48) ;
+ * - un 504 vient du mandataire, quand l'API tarde : c'est un délai dépassé. Pour un
+ *   contrôle, le client lui donne le message « a peut-être abouti » ;
  * - une ApiError ne contient ni l'adresse appelée, ni le corps de la requête, ni la réponse
  *   brute, et rien n'est écrit dans la console.
  */
@@ -106,9 +111,13 @@ export function errorFromResponse(status: number, body: unknown): ApiError {
     case 429:
       return new ApiError('tooManyRequests', MESSAGES.tooManyRequests, status, null)
     case 502:
-      return new ApiError('upstream', withDetail(MESSAGES.upstream, detail), status, detail)
+      return detail
+        ? new ApiError('upstream', withDetail(MESSAGES.upstream, detail), status, detail)
+        : new ApiError('unavailable', MESSAGES.unavailable, status, null)
     case 503:
       return new ApiError('unavailable', withDetail(MESSAGES.unavailable, detail), status, detail)
+    case 504:
+      return new ApiError('timeout', MESSAGES.timeout, status, null)
     default:
       return status >= 500
         ? new ApiError('server', MESSAGES.server, status, null)

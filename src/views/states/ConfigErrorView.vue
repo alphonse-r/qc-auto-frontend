@@ -9,7 +9,7 @@ defineProps<{ problem: string }>()
   <main id="contenu" class="content mx-auto max-w-xl px-4 py-16">
     <div class="card p-8">
       <span
-        class="grid size-12 place-items-center rounded-2xl bg-yellow-50 text-yellow-600 ring-1 ring-yellow-100"
+        class="grid size-12 place-items-center rounded-2xl bg-yellow-50 text-yellow-700 ring-1 ring-yellow-100"
       >
         <AppIcon name="sliders" class="size-6" />
       </span>

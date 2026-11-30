@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import { useApi } from '@/api'
+import type { RunSummary } from '@/api/types'
 import { useSessionStore } from '@/auth/session'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
@@ -20,17 +21,26 @@ import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { originLabel } from '@/labels'
 import { formatNumber } from '@/labels/format'
+import { projectLabel } from '@/labels/project'
+import { lotRoute } from '@/router/lotLink'
+import { useProjectNamesStore } from '@/stores/projectNames'
 import { readRecentLots } from '@/stores/recentLots'
+import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
  * E2 Lots (maquette e2-lots.html) : écran d'arrivée du project manager et de l'admin.
  * Les derniers contrôles (GET /runs), la recherche d'un lot par son nom, l'état du service.
  *
- * Repli : tant que GET /runs n'existe pas (404) ou n'est pas encore ouverte à ce profil
+ * Repli, pour l'admin : tant que GET /runs n'existe pas (404) ou ne lui est pas ouverte
  * (403), seuls la recherche et les derniers lots consultés dans l'onglet sont affichés.
+ *
+ * Le project manager lit ses contrôles depuis la ligne G (contrat 0.75), avec leur projet :
+ * pas de repli pour lui, il mènerait à un historique sans projet. Un 403 (aucun projet)
+ * affiche « accès refusé » sous le titre (précision 1 d'architect).
  */
 const api = useApi()
 const session = useSessionStore()
+const names = useProjectNamesStore()
 const router = useRouter()
 const { offset, goTo } = usePageOffset()
 
@@ -48,9 +58,25 @@ watch(offset, () => void runs.reload())
 /** « Lancé par » : l'admin seulement, décidé sur le type d'accès (maquette lance-par.html). */
 const showLauncher = computed(() => session.allows('run.launchedBy'))
 
+const isAdmin = computed(() => session.access === 'admin')
 const fallback = computed(
-  () => runs.error.value !== null && ['notFound', 'forbidden'].includes(runs.error.value.kind),
+  () =>
+    isAdmin.value &&
+    runs.error.value !== null &&
+    ['notFound', 'forbidden'].includes(runs.error.value.kind),
 )
+const refused = computed(() => !isAdmin.value && runs.error.value?.kind === 'forbidden')
+
+/** « Projet » : le project manager, dont les contrôles viennent de plusieurs projets. */
+const showProject = computed(() => session.access === 'projectManager')
+
+/** Le projet d'un contrôle : son nom s'il est connu de la session, sinon son identifiant. */
+function projectOf(run: RunSummary): string {
+  return run.platform_project_id === null
+    ? '–'
+    : projectLabel(names.nameOf(run.platform_project_id), run.platform_project_id)
+}
+
 const recentLots = readRecentLots()
 
 const healthText = computed(() => {
@@ -93,8 +119,11 @@ async function openLot(): Promise<void> {
     </RouterLink>
   </div>
 
+  <!-- 403 du serveur pour le project manager : « accès refusé » à la place du contenu. -->
+  <AccessDeniedView v-if="refused" :heading="false" />
+
   <!-- Les indicateurs : des valeurs données par l'API, jamais recalculées ici. -->
-  <dl class="mb-6 grid gap-4 sm:grid-cols-3">
+  <dl v-if="!refused" class="mb-6 grid gap-4 sm:grid-cols-3">
     <StatCard label="Contrôles enregistrés" icon="history">
       <span
         v-if="runs.data.value && !fallback"
@@ -102,7 +131,9 @@ async function openLot(): Promise<void> {
         >{{ formatNumber(runs.data.value.total) }}</span
       >
       <span v-else-if="runs.loading.value" class="skeleton block h-7 w-16"></span>
-      <span v-else class="text-2xl font-semibold text-slate-400">–</span>
+      <span v-else class="text-2xl font-semibold text-slate-500"
+        ><span aria-hidden="true">–</span><span class="visually-hidden">aucune valeur</span></span
+      >
     </StatCard>
     <StatCard
       label="État du service"
@@ -134,11 +165,13 @@ async function openLot(): Promise<void> {
         >{{ formatNumber(health.data.value.rules) }}</span
       >
       <span v-else-if="health.loading.value" class="skeleton block h-7 w-12"></span>
-      <span v-else class="text-2xl font-semibold text-slate-400">–</span>
+      <span v-else class="text-2xl font-semibold text-slate-500"
+        ><span aria-hidden="true">–</span><span class="visually-hidden">aucune valeur</span></span
+      >
     </StatCard>
   </dl>
 
-  <form class="search card mb-8 p-4 sm:p-5" novalidate @submit.prevent="openLot">
+  <form v-if="!refused" class="search card mb-8 p-4 sm:p-5" novalidate @submit.prevent="openLot">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
       <BaseField
         ref="lotField"
@@ -155,7 +188,7 @@ async function openLot(): Promise<void> {
     </div>
   </form>
 
-  <section aria-labelledby="runs-title" class="card overflow-hidden">
+  <section v-if="!refused" aria-labelledby="runs-title" class="card overflow-hidden">
     <div v-if="!fallback" class="card-header">
       <h2 id="runs-title" class="section-title">Derniers contrôles</h2>
     </div>
@@ -208,6 +241,7 @@ async function openLot(): Promise<void> {
             <thead>
               <tr>
                 <th scope="col">Lot</th>
+                <th v-if="showProject" scope="col">Projet</th>
                 <th scope="col">Date du contrôle</th>
                 <th scope="col">Portée</th>
                 <th scope="col">Origine</th>
@@ -220,11 +254,12 @@ async function openLot(): Promise<void> {
               <tr v-for="run in runs.data.value.runs" :key="run.run_id">
                 <td>
                   <RouterLink
-                    :to="{ name: 'lot', params: { dataset: run.dataset } }"
+                    :to="lotRoute(session.access, run.dataset, run.platform_project_id)"
                     class="inline-block max-w-56 font-semibold break-words text-slate-900 no-underline hover:text-brand-700 hover:underline"
                     >{{ run.dataset }}</RouterLink
                   >
                 </td>
+                <td v-if="showProject" class="api-text">{{ projectOf(run) }}</td>
                 <td class="whitespace-nowrap">
                   <RouterLink
                     :to="{ name: 'run', params: { runId: run.run_id } }"

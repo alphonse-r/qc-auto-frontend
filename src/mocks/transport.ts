@@ -9,10 +9,32 @@
  * Ce filtrage vit ici, jamais dans les écrans.
  */
 import type { Transport } from '@/api/client'
-import type { RunResult, Violation } from '@/api/types'
+import { CAMPAIGN_EXPORT_TABLES, GLOBAL_EXPORT_TABLES } from '@/api/endpoints'
+import type { Run, RunResult, Violation } from '@/api/types'
 import type { AccessType } from '@/auth/access'
-import { CAMPAIGNS, campaignSummary } from '@/mocks/fixtures/campaigns'
+import {
+  CAMPAIGN_HISTORY,
+  CAMPAIGNS,
+  campaignFor,
+  campaignSummary,
+  inProject,
+  isStarted,
+  PM_PLATFORM,
+  PM_PROJECTS,
+  PROJECT_ID_PATTERN,
+  projectsFor,
+  type CampaignChangeRecord,
+  type CampaignRecord,
+} from '@/mocks/fixtures/campaigns'
+import {
+  ADMIN_STATS_VIEW,
+  campaignStatsOf,
+  globalStats,
+  serverOrder,
+  statsViewFor,
+} from '@/mocks/fixtures/stats'
 import { HEALTH, RULES } from '@/mocks/fixtures/rules'
+import { campaignExportCsv, globalExportCsv } from '@/mocks/fixtures/statsExport'
 import {
   DATASET_RUNS,
   DATASETS,
@@ -26,6 +48,14 @@ import { MOCK_MARKER, MOCK_MARKER_HEADER } from '@/mocks/marker'
 import {
   accessFromFakeToken,
   FAKE_ADMIN_EMAIL,
+  FAKE_IDAH_DOWN_EMAIL,
+  FAKE_IDAH_EMAIL,
+  FAKE_IDAH_PM_EMAIL,
+  FAKE_IDAH_PROFILE_DOWN_EMAIL,
+  FAKE_IDAH_PROFILE_DOWN_TOKEN,
+  FAKE_IDAH_TOKENS,
+  fakeIdahMe,
+  idahSessionFromFakeToken,
   FAKE_RATE_LIMITED_EMAIL,
   FAKE_UNREACHABLE_EMAIL,
   fakeMe,
@@ -50,6 +80,19 @@ export interface FakeRequest {
   access: AccessType | null
   json: unknown
   form: FormData | null
+  /**
+   * Les campagnes de cette instance du faux serveur : celles des données fictives, puis
+   * celles créées par POST /campaigns (contrat 0.78). Jamais les données du module, pour
+   * que chaque instance, et chaque test, reparte des mêmes campagnes.
+   */
+  campaigns: CampaignRecord[]
+  /** L'historique des campagnes de cette instance, du plus ancien au plus récent (0.79). */
+  history: Map<number, CampaignChangeRecord[]>
+  /**
+   * Une session d'IDAH dont IDAH est en panne : seules les routes qui vérifient leurs
+   * paramètres avant d'interroger IDAH (les statistiques d'une campagne) le reçoivent.
+   */
+  idahDown?: boolean
 }
 
 type Handler = (request: FakeRequest) => FakeReply
@@ -74,46 +117,89 @@ const detail = (status: number, text: string): FakeReply => json(status, { detai
 
 const UNAUTHENTICATED = detail(401, 'Jeton absent, invalide ou expiré.')
 
-/**
- * Un lot fictif de la « Campagne mal remplie » (n° 7, motif `LOT\_ESSAI\_%`), dont le
- * référentiel est illisible. Le lot est désigné par son nom : le faux serveur ne calcule
- * aucune correspondance de motif.
- */
-export const UNREADABLE_REFERENTIAL_LOT = 'LOT_ESSAI_01'
-
-/** Le refus des routes de contrôle pour un tel lot, phrase exacte du contrat 0.39. */
-export const UNREADABLE_REFERENTIAL = detail(
-  422,
-  'La campagne de ce lot déclare un référentiel illisible : corrigez-le en base avant de ' +
-    'contrôler ce lot. Le nom de la campagne est dans les journaux du serveur.',
+/** La réponse du serveur quand IDAH est en erreur (contrat 0.46). */
+const IDAH_ERROR = detail(
+  502,
+  'IDAH a renvoyé une erreur ; le détail est dans les journaux du serveur',
 )
 
 /**
- * Un lot fictif de la « Campagne démo » (n° 3, motif `LOT\_DEMO\_%`, référentiel
- * `declared`) qui ne porte pas sa propre nomenclature : son contrôle lit le fichier de
- * référentiel de la campagne, et ce fichier ne se lit pas. `LOT_DEMO_01` porte la sienne,
- * et son contrôle ne lit pas le fichier : il passe, comme dans le serveur.
- *
- * Limite acceptée (revue d'architect) : le faux serveur ne joue ce refus, comme celui du
- * référentiel illisible, que pour `POST /runs/dataset` et `POST /runs/entry`. Le vrai
- * serveur refuserait aussi un fichier de lot de cette campagne par `POST /runs/file` ou
- * `POST /runs/upload`, mais le faux serveur n'y lit aucun nom de lot.
+ * Les comptes IDAH fictifs et le jeton que chacun reçoit (src/mocks/session.ts). Une Map,
+ * pour qu'un e-mail comme « constructor » ne trouve rien dans le prototype d'un objet.
  */
-export const UNREADABLE_REFERENTIAL_FILE_LOT = 'LOT_DEMO_SANS_NOMENCLATURE'
+const IDAH_ACCOUNTS = new Map<string, string>([
+  [FAKE_IDAH_EMAIL, FAKE_IDAH_TOKENS.annotateur],
+  [FAKE_IDAH_PM_EMAIL, FAKE_IDAH_TOKENS.project_manager],
+  [FAKE_IDAH_PROFILE_DOWN_EMAIL, FAKE_IDAH_PROFILE_DOWN_TOKEN],
+])
 
-/** Le refus des routes de contrôle pour un tel lot, phrase exacte du contrat 0.40. */
-export const UNREADABLE_REFERENTIAL_FILE = detail(
+/**
+ * Le jeton d'un compte IDAH fictif, ou undefined. Exportée pour qu'un test éprouve la
+ * recherche elle-même : par la route, la validation refuse avant elle tout e-mail sans
+ * « @ », donc tout nom du prototype d'un objet.
+ */
+export function idahAccountToken(email: string): string | undefined {
+  return IDAH_ACCOUNTS.get(email)
+}
+
+/** Les routes qu'une session d'IDAH peut appeler, outre GET /auth/me (ligne E du backend). */
+/**
+ * Les routes qu'une session d'IDAH lit en interrogeant IDAH : les contrôles (ligne G), les
+ * campagnes (ligne F), les statistiques (ligne R) et les projets (ligne U). Elles vérifient leurs paramètres (422)
+ * avant d'interroger IDAH : la panne d'IDAH (502) et le refus du profil (403) passent par
+ * leur gestionnaire, par `statsGate`.
+ */
+const IDAH_ASKING_ROUTES = [
+  'GET /datasets',
+  'POST /campaigns',
+  'POST /campaigns/:campaignId/start',
+  'PATCH /campaigns/:campaignId',
+  'GET /campaigns/:campaignId/history',
+  'GET /runs',
+  'GET /runs/:runId',
+  'GET /runs/:runId/entries',
+  'GET /runs/:runId/violations',
+  'GET /campaigns',
+  'GET /campaigns/:campaignId',
+  'GET /projects',
+  'GET /campaigns/:campaignId/stats',
+  'GET /campaigns/:campaignId/stats/datasets',
+  'GET /campaigns/:campaignId/stats/annotators',
+  'GET /campaigns/:campaignId/stats/export',
+  'GET /stats',
+  'GET /stats/export',
+]
+
+const IDAH_SESSION_ROUTES = new Set(['GET /rules', ...IDAH_ASKING_ROUTES])
+
+/**
+ * Un lot fictif dont l'ontologie ne se lit pas : depuis le contrat 0.94, qui retire les trois
+ * refus du référentiel, c'est le seul refus d'un lot par les routes de contrôle. Le lot est
+ * désigné par son nom. Limite acceptée : le faux serveur ne le joue que pour
+ * `POST /runs/dataset` et `POST /runs/entry`, les routes qui lisent un lot dans IDAH.
+ */
+export const UNREADABLE_ONTOLOGY_LOT = 'LOT_ONTOLOGIE_ILLISIBLE'
+
+/**
+ * Le refus d'un lot illisible dans IDAH, ontologie comprise : une phrase constante (contrat
+ * 0.94), qui ne recopie rien du lot. Phrase du backend de référence.
+ */
+export const UNREADABLE_LOT = detail(
   422,
-  "Le référentiel de la campagne de ce lot est illisible : son fichier est absent, ou n'est " +
-    'pas une liste de classes en JSON. Corrigez-le avant de contrôler ce lot. Le nom de la ' +
-    'campagne est dans les journaux du serveur.',
+  "Le lot n'a pas pu être lu : ses données n'ont pas pu être calculées ; le détail est " +
+    'dans les journaux du serveur',
 )
 
-/** Le refus du référentiel pour ce lot, s'il y en a un (contrats 0.39 et 0.40). */
-function referentialRefusal(datasetId: unknown): FakeReply | null {
-  if (datasetId === UNREADABLE_REFERENTIAL_LOT) return UNREADABLE_REFERENTIAL
-  if (datasetId === UNREADABLE_REFERENTIAL_FILE_LOT) return UNREADABLE_REFERENTIAL_FILE
-  return null
+/** Un lot qu'aucune campagne démarrée ne retient (contrat 0.94). */
+export const NO_CAMPAIGN_LOT = 'sans-campagne'
+
+/** La phrase constante du serveur pour un lot sans campagne (contrat 0.94). */
+export const NO_CAMPAIGN_WARNING =
+  "Aucune campagne ne correspond à ce lot : il est contrôlé avec les réglages par défaut (consigne d'images-clés déduite du lot, aucun contrôle écarté)."
+
+/** Le refus de ce lot, s'il est illisible (contrat 0.94). */
+function lotRefusal(datasetId: unknown): FakeReply | null {
+  return datasetId === UNREADABLE_ONTOLOGY_LOT ? UNREADABLE_LOT : null
 }
 
 const FORBIDDEN = detail(403, 'Droit insuffisant pour cette action.')
@@ -123,10 +209,403 @@ const FORBIDDEN = detail(403, 'Droit insuffisant pour cette action.')
  * la valeur reçue (contrat 0.42). `loc` y est approximatif : toujours `query`, même pour
  * un champ du corps ou du chemin. Le frontend ne le lit pas.
  */
-function validationError(field: string): FakeReply {
+function validationError(field: string, location: 'query' | 'body' = 'query'): FakeReply {
   return json(422, {
-    detail: [{ loc: ['query', field], msg: 'Input should be a valid value', type: 'value_error' }],
+    detail: [{ loc: [location, field], msg: 'Input should be a valid value', type: 'value_error' }],
   })
+}
+
+/** Un export CSV réussi : du texte, avec son type ; les erreurs, elles, restent en JSON. */
+function csvReply(text: string): FakeReply {
+  return { status: 200, rawBody: text, contentType: 'text/csv; charset=utf-8' }
+}
+
+/**
+ * Le passage d'une route de statistiques, une fois ses paramètres vérifiés (contrat 0.67) :
+ * IDAH en panne (502), puis qui n'est ni admin ni project manager (403).
+ */
+function statsGate(request: FakeRequest): FakeReply | null {
+  if (request.idahDown) return IDAH_ERROR
+  if (request.access !== 'admin' && request.access !== 'projectManager') return FORBIDDEN
+  return null
+}
+
+/**
+ * L'ensemble tel qu'un accès le voit (contrat 0.69) : l'admin, tout ; le project manager,
+ * ses campagnes avec ses chiffres filtrés, sans la ligne sans campagne.
+ */
+function globalStatsFor(
+  request: FakeRequest,
+  project: string | null = null,
+): ReturnType<typeof globalStats> {
+  const { access } = request
+  // Une ligne par campagne démarrée (contrat 0.78) : une campagne en préparation n'y est pas.
+  const started = request.campaigns.filter(isStarted)
+  if (access === 'admin' && project === null) return globalStats(ADMIN_STATS_VIEW, started)
+  // Avec `project`, seules restent les campagnes liées à ce projet (contrat 0.70), et la
+  // ligne sans campagne disparaît. Les chiffres de l'admin filtré (contrat 0.71) ne
+  // comptent que les contrôles qui portent le projet : dans ces données fictives, chaque
+  // contrôle d'une campagne liée porte son projet, donc ce sont ceux de la campagne, et
+  // jamais un chiffre plus grand que sans le paramètre.
+  const own = started.filter(
+    (campaign) => campaignFor(access, campaign) !== null && inProject(campaign, project),
+  )
+  return globalStats(statsViewFor(access), own, null)
+}
+
+/** Le paramètre `project` (contrat 0.70) : absent, ou un identifiant valable ; sinon 422. */
+function projectOf(query: URLSearchParams): string | null | FakeReply {
+  const project = query.get('project')
+  if (project === null) return null
+  return PROJECT_ID_PATTERN.test(project) ? project : validationError('project')
+}
+
+/** Qui crée une campagne fictive : l'admin par son compte, le project manager par IDAH. */
+const CREATED_BY = {
+  admin: { identity: 'compte-3', issuer: 'qc-auto', name: 'Admin Démo' },
+  projectManager: { identity: 'idah-42', issuer: 'idah', name: null },
+} as const
+
+/**
+ * Ce que le serveur refuse dans un nom ou un motif (contrat 0.78) : les caractères de
+ * contrôle, les caractères invisibles de mise en forme (largeur nulle, sens d'écriture),
+ * les séparateurs de ligne et de paragraphe, et une demi-paire.
+ */
+const REFUSED_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u
+
+/** Un texte de 1 à `max` caractères, comptés comme le serveur, en points de code. */
+function boundedText(value: unknown, max: number): value is string {
+  return (
+    typeof value === 'string' &&
+    [...value].length >= 1 &&
+    [...value].length <= max &&
+    !REFUSED_CHARACTERS.test(value)
+  )
+}
+
+/** Le motif : une barre oblique inverse est suivie de `%`, de `_` ou d'une autre barre. */
+function wellFormedPattern(pattern: string): boolean {
+  return /^(?:[^\\]|\\[%_\\])*$/u.test(pattern)
+}
+
+/**
+ * Le corps de POST /campaigns, vérifié comme le serveur : les trois champs, et eux seuls ;
+ * le nom gardé sous sa forme NFC, sans blanc en tête ni en fin ; un projet null ou un
+ * texte ; sinon 422, sans recopier la valeur reçue.
+ */
+function campaignCreateOf(
+  value: unknown,
+): { name: string; dataset_pattern: string; platform_project_id: string | null } | FakeReply {
+  const body = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+  const keys = Object.keys(body).sort().join(',')
+  if (keys !== 'dataset_pattern,name,platform_project_id') return validationError('body', 'body')
+  const { name, dataset_pattern: pattern, platform_project_id: project } = body
+  if (!boundedText(name, 120) || name.trim() !== name) return validationError('name', 'body')
+  if (!boundedText(pattern, 256) || !wellFormedPattern(pattern)) {
+    return validationError('dataset_pattern', 'body')
+  }
+  // Un texte mal formé n'est pas refusé ici : il est un projet inconnu (404, contrat 0.80).
+  if (project !== null && typeof project !== 'string') {
+    return validationError('platform_project_id', 'body')
+  }
+  return { name: name.normalize('NFC'), dataset_pattern: pattern, platform_project_id: project }
+}
+
+/** Le corps de PATCH /campaigns/{campaign_id}, vérifié (contrat 0.79). */
+interface CampaignUpdateBody {
+  name?: string
+  dataset_pattern?: string
+  disabled_rules?: string[]
+  thresholds?: Record<string, Record<string, number | null>>
+  reason: string | null
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Un seuil : un nombre fini, strictement positif, d'un million au plus ; ou null. */
+function isThresholdValue(value: unknown): value is number | null {
+  return (
+    value === null ||
+    (typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1_000_000)
+  )
+}
+
+/**
+ * Le corps de PATCH, vérifié comme le serveur, sans rien recopier : au moins un des
+ * quatre premiers champs, aucun autre que la raison ; le nom et le motif comme à la
+ * création ; des codes et des paramètres du catalogue, pour tous (un code inconnu est un
+ * corps refusé, admin compris) ; une raison d'une ligne, vide enregistrée null.
+ */
+function campaignUpdateOf(value: unknown): CampaignUpdateBody | FakeReply {
+  if (!isPlainObject(value)) return validationError('body', 'body')
+  const allowed = ['name', 'dataset_pattern', 'disabled_rules', 'thresholds', 'reason']
+  const keys = Object.keys(value)
+  if (keys.some((key) => !allowed.includes(key)) || keys.every((key) => key === 'reason')) {
+    return validationError('body', 'body')
+  }
+  const { name, dataset_pattern: pattern, disabled_rules: rules, thresholds, reason } = value
+  const body: CampaignUpdateBody = { reason: null }
+  if (name !== undefined) {
+    if (!boundedText(name, 120) || name.trim() !== name) return validationError('name', 'body')
+    body.name = name.normalize('NFC')
+  }
+  if (pattern !== undefined) {
+    if (!boundedText(pattern, 256) || !wellFormedPattern(pattern)) {
+      return validationError('dataset_pattern', 'body')
+    }
+    body.dataset_pattern = pattern
+  }
+  const catalogue = new Map(RULES.map((rule) => [rule.code, rule]))
+  if (rules !== undefined) {
+    const valid =
+      Array.isArray(rules) &&
+      rules.length <= 64 &&
+      new Set(rules).size === rules.length &&
+      rules.every((code) => typeof code === 'string' && catalogue.has(code))
+    if (!valid) return validationError('disabled_rules', 'body')
+    body.disabled_rules = rules as string[]
+  }
+  if (thresholds !== undefined) {
+    const valid =
+      isPlainObject(thresholds) &&
+      Object.entries(thresholds).every(([code, params]) => {
+        const names = (catalogue.get(code)?.params ?? []).map((param) => param.name)
+        // Le code se juge seul : un code inconnu sans paramètre est refusé aussi.
+        return (
+          catalogue.has(code) &&
+          isPlainObject(params) &&
+          Object.entries(params).every(([param, v]) => names.includes(param) && isThresholdValue(v))
+        )
+      })
+    if (!valid) return validationError('thresholds', 'body')
+    body.thresholds = thresholds as Record<string, Record<string, number | null>>
+  }
+  if (reason !== undefined) {
+    const valid =
+      typeof reason === 'string' && [...reason].length <= 500 && !REFUSED_CHARACTERS.test(reason)
+    if (!valid) return validationError('reason', 'body')
+    body.reason = reason === '' ? null : reason
+  }
+  return body
+}
+
+/**
+ * Des seuils, ou l'entrée d'une règle, vides ou faux sans être un objet (`[]`, `0`, `""`,
+ * `false`, `null`) : « aucun seuil », comme le moteur les lit (seuils_vides du serveur).
+ */
+function emptyThresholds(value: unknown): boolean {
+  // Appelée sur ce qui n'est pas un objet : les seuils lus, ou l'entrée d'une règle.
+  return Array.isArray(value) ? value.length === 0 : !value
+}
+
+/**
+ * Les seuils à écrire et leurs lignes d'historique, comme changements_de_seuils du serveur
+ * (contrats 0.79 et 0.83) : sans changement, les seuils lus repartent tels quels, même mal
+ * formés. Ce qui porte quelque chose sans être un objet se retire dès que la demande le
+ * touche, avec une ligne qui garde la valeur brute, avant les lignes des paramètres : des
+ * seuils entiers dès que la demande porte `thresholds`, même `{}` ; l'entrée d'une règle
+ * dès que la demande la nomme, même `{"CODE": {}}`. Un paramètre inconnu reste en place ;
+ * une valeur en texte se remplace, avec sa ligne. Codes et paramètres en ordre trié.
+ */
+export function thresholdChanges(
+  read: unknown,
+  requested: Record<string, Record<string, number | null>> | undefined,
+): {
+  thresholds: unknown
+  lines: Omit<CampaignChangeRecord, 'changed_at' | 'reason' | 'author'>[]
+} {
+  if (requested === undefined) return { thresholds: read, lines: [] }
+  const lines: Omit<CampaignChangeRecord, 'changed_at' | 'reason' | 'author'>[] = []
+  const line = (code: string | null, param: string | null, old: unknown, value: unknown) =>
+    lines.push({ field: 'threshold', rule_code: code, param, old_value: old, new_value: value })
+  let thresholds: Record<string, unknown> = {}
+  if (isPlainObject(read)) {
+    thresholds = { ...read }
+  } else if (!emptyThresholds(read)) {
+    line(null, null, read, null)
+  }
+  for (const code of Object.keys(requested).sort()) {
+    const entry = thresholds[code]
+    const before = lines.length
+    let current: Record<string, unknown> = {}
+    if (isPlainObject(entry)) {
+      current = { ...entry }
+    } else if (!emptyThresholds(entry)) {
+      line(code, null, entry, null)
+    }
+    for (const param of Object.keys(requested[code]!).sort()) {
+      const value = requested[code]![param] as number | null
+      const old = current[param] ?? null
+      if (value === old) continue
+      line(code, param, old, value)
+      if (value === null) {
+        delete current[param]
+      } else {
+        current[param] = value
+      }
+    }
+    if (lines.length === before) continue
+    if (Object.keys(current).length > 0) {
+      thresholds[code] = current
+    } else {
+      delete thresholds[code]
+    }
+  }
+  return lines.length === 0 ? { thresholds: read, lines } : { thresholds, lines }
+}
+
+/**
+ * Le corps facultatif de POST /campaigns/{campaign_id}/start (contrat 0.82) : absent, ou la
+ * seule raison, avec les règles de la raison d'un réglage ; vide, elle est gardée null.
+ */
+function startReasonOf(value: unknown): string | null | FakeReply {
+  if (value === null) return null
+  if (!isPlainObject(value) || Object.keys(value).some((key) => key !== 'reason')) {
+    return validationError('body', 'body')
+  }
+  const { reason } = value
+  if (reason === undefined || reason === null) return null
+  const valid =
+    typeof reason === 'string' && [...reason].length <= 500 && !REFUSED_CHARACTERS.test(reason)
+  return valid ? reason || null : validationError('reason', 'body')
+}
+
+/** Une règle destinée au développeur : le project manager ne la règle jamais (D1). */
+function isDeveloperRule(code: string): boolean {
+  return RULES.some((rule) => rule.code === code && rule.recipient === 'Développeur')
+}
+
+/** Qui appelle, pour l'historique : l'admin par son compte, le project manager par IDAH. */
+function callerOf(access: AccessType | null) {
+  return access === 'admin' ? CREATED_BY.admin : CREATED_BY.projectManager
+}
+
+/**
+ * Régler une campagne en préparation : la nouvelle campagne et les lignes d'historique,
+ * une par paramètre changé. `disabled_rules` remplace ce que l'appelant peut régler : pour
+ * le project manager, ses règles cachées et les codes sortis du catalogue déjà écartés le
+ * restent ; pour l'admin, la liste entière. `thresholds` fusionne.
+ */
+function applyUpdate(
+  record: CampaignRecord,
+  body: CampaignUpdateBody,
+  access: AccessType | null,
+): {
+  next: CampaignRecord
+  changes: Omit<CampaignChangeRecord, 'changed_at' | 'reason' | 'author'>[]
+} {
+  const changes: Omit<CampaignChangeRecord, 'changed_at' | 'reason' | 'author'>[] = []
+  for (const field of ['name', 'dataset_pattern'] as const) {
+    const next = body[field]
+    if (next !== undefined && next !== record[field]) {
+      changes.push({
+        field,
+        rule_code: null,
+        param: null,
+        old_value: record[field],
+        new_value: next,
+      })
+    }
+  }
+  const name = body.name ?? record.name
+  const pattern = body.dataset_pattern ?? record.dataset_pattern
+  let disabled = record.disabled_rules
+  if (body.disabled_rules) {
+    const kept =
+      access === 'admin'
+        ? []
+        : record.disabled_rules.filter(
+            (code) => isDeveloperRule(code) || !RULES.some((rule) => rule.code === code),
+          )
+    // Le serveur les enregistre triées, et écrit les règles écartées puis les reprises.
+    disabled = [...new Set([...kept, ...body.disabled_rules])].sort()
+    for (const [before, after] of [
+      [false, true],
+      [true, false],
+    ] as const) {
+      const moved = (before ? record.disabled_rules : disabled).filter(
+        (code) => !(before ? disabled : record.disabled_rules).includes(code),
+      )
+      for (const code of [...moved].sort()) {
+        changes.push({
+          field: 'disabled_rule',
+          rule_code: code,
+          param: null,
+          old_value: before,
+          new_value: after,
+        })
+      }
+    }
+  }
+  const { thresholds, lines } = thresholdChanges(record.thresholds, body.thresholds)
+  changes.push(...lines)
+  return {
+    next: { ...record, name, dataset_pattern: pattern, disabled_rules: disabled, thresholds },
+    changes,
+  }
+}
+
+/**
+ * La campagne d'une route de statistiques, une fois les paramètres vérifiés (contrat 0.67,
+ * « Pour le project manager ») : IDAH en panne (502), puis qui n'est ni admin ni project
+ * manager (403), puis une campagne inconnue, ou qui n'est pas de ses projets (404, la même
+ * réponse).
+ */
+function statsCampaign(campaignId: string, request: FakeRequest): CampaignRecord | FakeReply {
+  const refused = statsGate(request)
+  if (refused) return refused
+  const campaign = request.campaigns.find((c) => c.id === Number(campaignId))
+  return campaign && campaignFor(request.access, campaign)
+    ? campaign
+    : detail(404, `Campagne ${campaignId} inconnue`)
+}
+
+/** L'identifiant d'un contrôle, validé comme le serveur : un entier, sinon 422. */
+function runIdError(runId: string): FakeReply | null {
+  return /^-?\d+$/.test(runId) ? null : validationError('run_id')
+}
+
+/** L'identifiant d'une campagne, validé comme le serveur : un entier, sinon 422. */
+function campaignIdError(campaignId: string): FakeReply | null {
+  return /^-?\d+$/.test(campaignId) ? null : validationError('campaign_id')
+}
+
+/** Le jour UTC en cours, `AAAA-MM-JJ`. */
+function todayUtc(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+/** Comme le serveur : la forme `AAAA-MM-JJ` seule, un vrai jour, de 2000 à 2100. */
+function isStatsDay(day: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < '2000-01-01' || day > '2100-12-31') {
+    return false
+  }
+  // Un mois 13 donne une date invalide, dont toISOString lèverait une erreur.
+  const time = Date.parse(`${day}T00:00:00Z`)
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === day
+}
+
+/**
+ * La période des statistiques, comme le serveur : sans `to`, le jour en cours ; sans
+ * `from`, 29 jours avant `to`, ramené au 2000-01-01 s'il tombait avant. 422 : un jour invalide, `from` après `to`, plus de
+ * 366 jours (les deux bornes comprises).
+ */
+function periodOf(query: URLSearchParams): { from: string; to: string } | FakeReply {
+  const to = query.get('to') ?? todayUtc()
+  if (!isStatsDay(to)) return validationError('to')
+  // Sans `from`, 29 jours avant `to`, mais jamais sous le 2000-01-01 (contrat 0.59) : un
+  // 422 punirait une date que l'appelant n'a pas envoyée. Les textes se comparent comme
+  // les jours, puisqu'ils ont la même forme.
+  const computed = new Date(Date.parse(`${to}T00:00:00Z`) - 29 * 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+  const from = query.get('from') ?? (computed < '2000-01-01' ? '2000-01-01' : computed)
+  if (!isStatsDay(from)) return validationError('from')
+  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1
+  if (days < 1 || days > 366) return validationError('from')
+  return { from, to }
 }
 
 /** Lit `limit` et `offset` comme le serveur : bornés, sinon 422. */
@@ -157,15 +636,104 @@ function withLaunchedByFor<T extends { launched_by?: unknown }>(
   return access === 'admin' ? run : { ...run, launched_by: null }
 }
 
-/** Les alertes qu'un profil voit : le project manager ne voit pas celles du développeur (D4). */
+/**
+ * Ce que l'appelant voit d'un contrôle (contrat 0.75, ligne G) : l'admin, tout ; le project
+ * manager, les contrôles de ses projets, et rien d'un contrôle sans projet ou d'un autre
+ * projet, qu'il reçoit comme un contrôle inconnu.
+ */
+function runVisibleTo(
+  access: AccessType | null,
+  run: { platform: string | null; platform_project_id: string | null },
+): boolean {
+  if (access === 'admin') return true
+  if (access !== 'projectManager') return false
+  return run.platform === PM_PLATFORM && PM_PROJECTS.includes(run.platform_project_id ?? '')
+}
+
+/**
+ * Les codes qu'un profil voit : l'admin, tous ; le project manager, ni ceux du développeur
+ * (D4), ni ceux sortis du catalogue, comme dans ses statistiques (contrat 0.75).
+ */
+function codeVisibleTo(access: AccessType | null, code: string): boolean {
+  if (access === 'admin') return true
+  const rule = RULES.find((r) => r.code === code)
+  return rule !== undefined && rule.recipient !== 'Développeur'
+}
+
+/** Les alertes qu'un profil voit. */
 function visibleViolations(violations: Violation[], access: AccessType | null): Violation[] {
-  if (access === 'admin') {
-    return violations
-  }
-  const developerRules = new Set(
-    RULES.filter((r) => r.recipient === 'Développeur').map((r) => r.code),
+  return violations.filter((v) => codeVisibleTo(access, v.rule))
+}
+
+/**
+ * Le nombre d'alertes d'un contrôle pour l'appelant : celui du serveur, moins celles des
+ * règles qu'il ne voit pas. La liste, le journal, la somme des règles et la page d'alertes
+ * disent ainsi le même nombre (contrat 0.75).
+ */
+function runCountFor(access: AccessType | null, runId: number, violations: number): number {
+  const hidden = RUNS[runId]!.rules.filter((rule) => !codeVisibleTo(access, rule.code)).reduce(
+    (sum, rule) => sum + rule.violations,
+    0,
   )
-  return violations.filter((v) => !developerRules.has(v.rule))
+  return violations - hidden
+}
+
+/** Une alerte d'un contrôle à l'autre : même règle, même objet, même image, même vidéo. */
+function alertKey(violation: Violation): string {
+  return [violation.rule, violation.track_id, violation.frame, violation.entry_id].join('|')
+}
+
+/**
+ * La comparaison d'un contrôle pour l'appelant. L'admin reçoit celle des données fictives.
+ * Pour le project manager, elle est calculée sur ses seuls contrôles (contrat 0.77) :
+ * - le précédent est son dernier contrôle du même lot lancé avant, de même plateforme et
+ *   de même projet ; le faux n'a pas d'identifiant de lot, le nom en tient lieu dans un
+ *   même projet ; un lot de même nom d'un autre projet n'est jamais pris ;
+ * - les comptes ne portent que les alertes qu'il voit, sur la vidéo du contrôle s'il porte
+ *   sur une vidéo, sinon sur tout le lot ;
+ * - null sans précédent.
+ */
+function comparisonFor(access: AccessType | null, run: Run): Run['comparison'] {
+  if (access === 'admin') return run.comparison
+  // La liste est du plus récent au plus ancien : le premier trouvé est le précédent.
+  const previous = RUN_SUMMARIES.find(
+    (other) =>
+      other.started_at < run.started_at &&
+      other.dataset === run.dataset &&
+      other.platform === run.platform &&
+      other.platform_project_id === run.platform_project_id &&
+      runVisibleTo(access, other),
+  )
+  if (!previous) return null
+  const inScope = (v: Violation) => run.entry_id === null || v.entry_id === run.entry_id
+  const before = visibleViolations(RUN_VIOLATIONS[previous.run_id]!, access).filter(inScope)
+  const now = visibleViolations(RUN_VIOLATIONS[run.run_id]!, access).filter(inScope)
+  const beforeKeys = new Set(before.map(alertKey))
+  const nowKeys = new Set(now.map(alertKey))
+  const persisting = now.filter((v) => beforeKeys.has(alertKey(v))).length
+  const fixed = before.filter((v) => !nowKeys.has(alertKey(v))).length
+  const fresh = now.length - persisting
+  const head =
+    run.entry_id === null
+      ? `${before.length} signalement(s) au passage précédent`
+      : `Sur cette vidéo, ${before.length} signalement(s) au contrôle précédent`
+  return {
+    previous_run_id: previous.run_id,
+    previous: before.length,
+    fixed,
+    persisting,
+    new: fresh,
+    summary: `${head} : ${fixed} corrigé(s), ${persisting} persistant(s), ${fresh} nouveau(x)`,
+  }
+}
+
+/** Les notes fermées sans correction, comptées sans les alertes que l'appelant ne voit pas. */
+function notesFor(access: AccessType | null, run: Run): Run['notes'] {
+  if (access === 'admin' || !run.notes) return run.notes
+  const visible = visibleViolations(RUN_VIOLATIONS[run.run_id]!, access)
+  return {
+    closed_without_fix: visible.filter((v) => v.note !== null && v.note.closed_without_fix).length,
+  }
 }
 
 /** Le résultat d'un contrôle lancé : un nouveau contrôle fictif, de la forme du contrat. */
@@ -213,11 +781,8 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     '/auth/login',
     ({ json: body }) => {
       const { email, password } = (body ?? {}) as { email?: unknown; password?: unknown }
-      if (typeof email !== 'string' || typeof password !== 'string') {
-        return json(422, {
-          detail: [{ loc: ['body', 'email'], msg: 'Field required', type: 'missing' }],
-        })
-      }
+      if (typeof email !== 'string') return validationError('email')
+      if (typeof password !== 'string') return validationError('password')
       const address = email.trim().toLowerCase()
       if (address === FAKE_RATE_LIMITED_EMAIL) {
         return { status: 429, rawBody: '<html><body>429 Too Many Requests</body></html>' }
@@ -238,6 +803,39 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     { open: true },
   ],
 
+  [
+    'POST',
+    '/auth/idah/login',
+    // Contrat 0.46 : l'e-mail part vers IDAH tel qu'il est saisi, casse comprise ; le jeton
+    // d'IDAH est rendu tel quel, avec sa durée (un jour au plus).
+    ({ json: body }) => {
+      const { email, password } = (body ?? {}) as { email?: unknown; password?: unknown }
+      // Comme comptes.email_valide du backend : 3 à 254 caractères comptés en points de
+      // code, un @, ni espace ni caractère de la catégorie Unicode C (contrôles, mise en
+      // forme invisible comme U+200B).
+      if (
+        typeof email !== 'string' ||
+        [...email].length < 3 ||
+        [...email].length > 254 ||
+        !email.includes('@') ||
+        /[\s\p{C}]/u.test(email)
+      ) {
+        return validationError('email')
+      }
+      if (typeof password !== 'string' || password.length < 1 || password.length > 1024) {
+        return validationError('password')
+      }
+      if (email === FAKE_IDAH_DOWN_EMAIL) {
+        return IDAH_ERROR
+      }
+      const token = idahAccountToken(email)
+      return token
+        ? json(200, { access_token: token, token_type: 'bearer', expires_in: 86000 })
+        : detail(401, 'E-mail ou mot de passe incorrect')
+    },
+    { open: true },
+  ],
+
   ['GET', '/auth/me', ({ access }) => json(200, fakeMe(access!)), {}],
 
   ['GET', '/rules', () => json(200, RULES), {}],
@@ -245,13 +843,26 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/runs',
-    ({ query, access }) => {
+    // Contrat 0.75 (ligne G) : le project manager ne reçoit que les contrôles de ses projets,
+    // comptés sans les alertes du développeur ; `dataset` et `project` ne font que restreindre.
+    (request) => {
+      const { query, access } = request
       const page = pageOf(query)
       if (isReply(page)) return page
+      const project = projectOf(query)
+      if (isReply(project)) return project
+      const refused = statsGate(request)
+      if (refused) return refused
       const dataset = query.get('dataset')
-      const runs = RUN_SUMMARIES.filter((r) => !dataset || r.dataset === dataset).map((run) =>
-        withLaunchedByFor(run, access),
-      )
+      const runs = RUN_SUMMARIES.filter(
+        (r) =>
+          runVisibleTo(access, r) &&
+          (!dataset || r.dataset === dataset) &&
+          (project === null || (r.platform === PM_PLATFORM && r.platform_project_id === project)),
+      ).map((run) => ({
+        ...withLaunchedByFor(run, access),
+        violations: runCountFor(access, run.run_id, run.violations),
+      }))
       return json(200, {
         total: runs.length,
         ...page,
@@ -264,27 +875,26 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/runs/:runId',
-    ({ params, access }) => {
+    (request) => {
+      const { params, access } = request
+      const refused = runIdError(params.runId!) ?? statsGate(request)
+      if (refused) return refused
       const run = RUNS[Number(params.runId)]
-      if (!run) {
+      // Un contrôle qui n'est pas de ses projets répond comme un contrôle inconnu.
+      if (!run || !runVisibleTo(access, run)) {
         return detail(404, `Run ${params.runId} inconnu`)
       }
-      // Comme le serveur à l'étape 6 (D4) : pour un project manager, le journal et le total
-      // ne comptent que ce que son profil voit.
-      const developerRules = new Set(
-        RULES.filter((r) => r.recipient === 'Développeur').map((r) => r.code),
-      )
-      if (access === 'admin') {
-        return json(200, run)
-      }
-      const rules = run.rules.filter((rule) => !developerRules.has(rule.code))
-      const hidden = run.rules
-        .filter((rule) => developerRules.has(rule.code))
-        .reduce((sum, rule) => sum + rule.violations, 0)
+      // Comme le serveur (D4, contrat 0.75) : pour un project manager, le journal, le total
+      // et les notes ne comptent que ce que son profil voit. L'admin reçoit le contrôle tel
+      // quel : les filtres le laissent passer.
       return json(200, {
         ...withLaunchedByFor(run, access),
-        rules,
-        ...(run.violations === undefined ? {} : { violations: run.violations - hidden }),
+        rules: run.rules.filter((rule) => codeVisibleTo(access, rule.code)),
+        ...(run.violations === undefined
+          ? {}
+          : { violations: runCountFor(access, run.run_id, run.violations) }),
+        notes: notesFor(access, run),
+        comparison: comparisonFor(access, run),
       })
     },
     { allowed: ['projectManager', 'admin'] },
@@ -293,11 +903,24 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/runs/:runId/entries',
-    ({ params, query }) => {
+    (request) => {
+      const { params, query, access } = request
       const page = pageOf(query)
       if (isReply(page)) return page
-      const entries = RUN_ENTRIES[Number(params.runId)]
-      if (!entries) return detail(404, `Run ${params.runId} inconnu`)
+      const refused = runIdError(params.runId!) ?? statsGate(request)
+      if (refused) return refused
+      const runId = Number(params.runId)
+      const run = RUNS[runId]
+      if (!run || !runVisibleTo(access, run)) {
+        return detail(404, `Run ${params.runId} inconnu`)
+      }
+      // Pour lui, chaque vidéo compte sans les alertes qu'il ne voit pas ; le total, le
+      // nombre de vidéos, ne change pas (contrat 0.75).
+      const hidden = RUN_VIOLATIONS[runId]!.filter((v) => !codeVisibleTo(access, v.rule))
+      const entries = RUN_ENTRIES[runId]!.map((entry) => ({
+        ...entry,
+        violations: entry.violations - hidden.filter((v) => v.entry_id === entry.entry_id).length,
+      }))
       return json(200, {
         run_id: Number(params.runId),
         total: entries.length,
@@ -311,14 +934,19 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/runs/:runId/violations',
-    ({ params, query, access }) => {
+    (request) => {
+      const { params, query, access } = request
       const page = pageOf(query)
       if (isReply(page)) return page
       const rule = query.get('rule')
       const entryId = query.get('entry_id')
+      const refused = runIdError(params.runId!) ?? statsGate(request)
+      if (refused) return refused
       // Comme le serveur (contrat 0.30) : la pagination est vérifiée d'abord, puis un run
-      // inconnu répond 404. Un run qui existe sans alerte garde 200 et une liste vide.
-      if (!RUNS[Number(params.runId)]) {
+      // inconnu répond 404, comme un run qui n'est pas de ses projets (contrat 0.75). Un run
+      // qui existe sans alerte garde 200 et une liste vide.
+      const run = RUNS[Number(params.runId)]
+      if (!run || !runVisibleTo(access, run)) {
         return detail(404, `Run ${params.runId} inconnu`)
       }
       const all = visibleViolations(RUN_VIOLATIONS[Number(params.runId)] ?? [], access)
@@ -338,6 +966,8 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/datasets/:dataset/runs',
+    // Fermé au project manager, jeton fictif comme session d'IDAH (contrat 0.75) : un lot y
+    // est désigné par son nom, et deux projets peuvent avoir un lot de même nom.
     // Écart connu du contrat : un nom inconnu répond 200 avec une liste vide. Paginée
     // depuis le contrat 0.16, chaque run portant le nom de son lot.
     ({ params, query, access }) => {
@@ -355,16 +985,76 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         runs: runs.slice(page.offset, page.offset + page.limit),
       })
     },
-    { allowed: ['projectManager', 'admin'] },
+    { allowed: ['admin'] },
   ],
 
   [
     'GET',
     '/datasets',
-    ({ query }) => {
+    // Contrat 0.89 : les lots accessibles dans IDAH, avec leur statut lu à la demande.
+    // `project` ne fait que restreindre : un projet qui n'est pas le sien rend une liste vide.
+    // Le project manager ne reçoit que les lots de ses projets.
+    (request) => {
+      const { query, access } = request
       const page = pageOf(query)
       if (isReply(page)) return page
-      return json(200, { ...page, datasets: DATASETS.slice(page.offset, page.offset + page.limit) })
+      const project = projectOf(query)
+      if (isReply(project)) return project
+      const refused = statsGate(request)
+      if (refused) return refused
+      const datasets = DATASETS.filter(
+        (d) =>
+          (access === 'admin' || PM_PROJECTS.includes(d.project_id)) &&
+          (project === null || d.project_id === project),
+      )
+      return json(200, {
+        total: datasets.length,
+        ...page,
+        datasets: datasets.slice(page.offset, page.offset + page.limit),
+      })
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'POST',
+    '/campaigns',
+    // Contrat 0.78 (ligne I) : créer une campagne, en préparation. 422 pour le corps avant
+    // tout, puis IDAH (502) et le profil (403), puis le projet (404), puis le nom (409).
+    (request) => {
+      const body = campaignCreateOf(request.json)
+      if (isReply(body)) return body
+      const refused = statsGate(request)
+      if (refused) return refused
+      const { access, campaigns } = request
+      const project = body.platform_project_id
+      // Un identifiant vide, trop long ou mal formé : un projet inconnu, pour tous (contrat
+      // 0.80). Le project manager : l'un de ses projets, jamais sans projet ; la même réponse
+      // pour un projet inconnu, d'un autre, ou absent. L'admin nomme le projet qu'il veut.
+      const malformed = project !== null && !PROJECT_ID_PATTERN.test(project)
+      const notHis = access !== 'admin' && (project === null || !PM_PROJECTS.includes(project))
+      if (malformed || notHis) {
+        return detail(404, 'Projet inconnu')
+      }
+      // Unique dans son projet ; les campagnes sans projet forment un groupe à elles.
+      if (campaigns.some((c) => c.platform_project_id === project && c.name === body.name)) {
+        return detail(409, 'Une campagne de ce nom existe déjà dans ce projet')
+      }
+      const record: CampaignRecord = {
+        id: Math.max(...campaigns.map((c) => c.id)) + 1,
+        name: body.name,
+        dataset_pattern: body.dataset_pattern,
+        created_at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
+        disabled_rules: [],
+        thresholds: {},
+        platform: project === null ? null : PM_PLATFORM,
+        platform_project_id: project,
+        state: 'preparation',
+        started_at: null,
+        created_by: access === 'admin' ? CREATED_BY.admin : CREATED_BY.projectManager,
+      }
+      campaigns.push(record)
+      return json(201, campaignFor(access, record))
     },
     { allowed: ['projectManager', 'admin'] },
   ],
@@ -372,11 +1062,21 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'GET',
     '/campaigns',
-    // Contrat 0.33 : triées par nom puis par id, paginées ; admin seulement.
-    ({ query }) => {
+    // Contrat 0.33 : triées par nom puis par id, paginées. Contrat 0.65 : le project
+    // manager ne reçoit que les campagnes de ses projets. Contrat 0.70 : `project` ne fait
+    // que restreindre ; un projet qui n'est pas à lui donne une liste vide, jamais un refus.
+    (request) => {
+      const { query, access } = request
       const page = pageOf(query)
       if (isReply(page)) return page
-      const campaigns = [...CAMPAIGNS]
+      const project = projectOf(query)
+      if (isReply(project)) return project
+      const refused = statsGate(request)
+      if (refused) return refused
+      const campaigns = request.campaigns
+        .filter(
+          (campaign) => campaignFor(access, campaign) !== null && inProject(campaign, project),
+        )
         .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
         .map(campaignSummary)
       return json(200, {
@@ -385,22 +1085,320 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         campaigns: campaigns.slice(page.offset, page.offset + page.limit),
       })
     },
-    { allowed: ['admin'] },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'PATCH',
+    '/campaigns/:campaignId',
+    // Contrat 0.79 (ligne I, deuxième branche) : régler une campagne en préparation. 422
+    // pour le corps, puis IDAH (502) et le profil (403), puis 404 comme à la lecture, 409
+    // si elle a démarré, 403 si le project manager nomme une règle du développeur, 409 si
+    // le nom est pris dans le projet. Une demande qui ne change rien n'écrit rien.
+    (request) => {
+      const { params, access, campaigns } = request
+      if (!/^-?\d+$/.test(params.campaignId!)) return validationError('campaign_id')
+      const body = campaignUpdateOf(request.json)
+      if (isReply(body)) return body
+      const refused = statsGate(request)
+      if (refused) return refused
+      const index = campaigns.findIndex((c) => c.id === Number(params.campaignId))
+      const record = campaigns[index]
+      if (!record || !campaignFor(access, record)) {
+        return detail(404, `Campagne ${params.campaignId} inconnue`)
+      }
+      // Démarrée, une campagne se règle encore, sauf son motif (contrat 0.82) : 409 si la
+      // demande le changerait, rien pour un motif identique.
+      if (
+        record.state === 'started' &&
+        body.dataset_pattern !== undefined &&
+        body.dataset_pattern !== record.dataset_pattern
+      ) {
+        return detail(409, 'Campagne déjà démarrée')
+      }
+      const named = [...(body.disabled_rules ?? []), ...Object.keys(body.thresholds ?? {})]
+      // Le refus ordinaire, sans en nommer la raison, comme le serveur : aucun écran ne le lit.
+      if (access !== 'admin' && named.some(isDeveloperRule)) return FORBIDDEN
+      const { next, changes } = applyUpdate(record, body, access)
+      const taken = campaigns.some(
+        (c) =>
+          c.id !== record.id &&
+          c.platform_project_id === record.platform_project_id &&
+          c.name === next.name,
+      )
+      if (next.name !== record.name && taken) {
+        return detail(409, 'Une campagne de ce nom existe déjà dans ce projet')
+      }
+      if (changes.length > 0) {
+        campaigns[index] = next
+        const changedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+        const lines = request.history.get(record.id) ?? []
+        request.history.set(record.id, [
+          ...lines,
+          ...changes.map((change) => ({
+            ...change,
+            changed_at: changedAt,
+            reason: body.reason,
+            author: callerOf(access),
+          })),
+        ])
+      }
+      return json(200, campaignFor(access, campaigns[index]!))
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'POST',
+    '/campaigns/:campaignId/start',
+    // Contrat 0.82 (ligne I, troisième branche) : démarrer une campagne en préparation,
+    // sans retour. Un corps facultatif, qui ne porte que la raison. 422, puis IDAH (502) et
+    // le profil (403), puis 404 comme à la lecture, puis 409 si elle a déjà démarré.
+    (request) => {
+      const { params, access, campaigns } = request
+      if (!/^-?\d+$/.test(params.campaignId!)) return validationError('campaign_id')
+      const reason = startReasonOf(request.json)
+      if (isReply(reason)) return reason
+      const refused = statsGate(request)
+      if (refused) return refused
+      const index = campaigns.findIndex((c) => c.id === Number(params.campaignId))
+      const record = campaigns[index]
+      if (!record || !campaignFor(access, record)) {
+        return detail(404, `Campagne ${params.campaignId} inconnue`)
+      }
+      if (record.state !== 'preparation') return detail(409, 'Campagne déjà démarrée')
+      const startedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+      campaigns[index] = { ...record, state: 'started', started_at: startedAt }
+      request.history.set(record.id, [
+        ...(request.history.get(record.id) ?? []),
+        {
+          changed_at: startedAt,
+          field: 'state',
+          rule_code: null,
+          param: null,
+          old_value: 'preparation',
+          new_value: 'started',
+          reason,
+          author: callerOf(access),
+        },
+      ])
+      return json(200, campaignFor(access, campaigns[index]!))
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/campaigns/:campaignId/history',
+    // Contrat 0.79 : une ligne par changement, du plus récent au plus ancien, paginée ;
+    // mêmes accès et refus que le détail. « Vous » ou « un autre responsable » ; l'auteur,
+    // pour l'admin seulement.
+    (request) => {
+      const { params, query, access } = request
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      if (!/^-?\d+$/.test(params.campaignId!)) return validationError('campaign_id')
+      const refused = statsGate(request)
+      if (refused) return refused
+      const record = request.campaigns.find((c) => c.id === Number(params.campaignId))
+      if (!record || !campaignFor(access, record)) {
+        return detail(404, `Campagne ${params.campaignId} inconnue`)
+      }
+      const caller = callerOf(access)
+      const changes = [...(request.history.get(record.id) ?? [])]
+        .reverse()
+        .map(({ author, ...change }) => ({
+          ...change,
+          by_caller: author.identity === caller.identity && author.issuer === caller.issuer,
+          changed_by: access === 'admin' ? author : null,
+        }))
+      return json(200, {
+        total: changes.length,
+        ...page,
+        changes: changes.slice(page.offset, page.offset + page.limit),
+      })
+    },
+    { allowed: ['projectManager', 'admin'] },
   ],
 
   [
     'GET',
     '/campaigns/:campaignId',
-    ({ params }) => {
+    (request) => {
+      const { params, access } = request
       // Comme le serveur : campaign_id est un entier, un négatif passe la validation et
       // répond 404 ; seul ce qui n'est pas un entier répond 422.
       if (!/^-?\d+$/.test(params.campaignId!)) {
         return validationError('campaign_id')
       }
-      const campaign = CAMPAIGNS.find((c) => c.id === Number(params.campaignId))
+      const refused = statsGate(request)
+      if (refused) return refused
+      const record = request.campaigns.find((c) => c.id === Number(params.campaignId))
+      // Une campagne qui n'est pas de ses projets répond comme une campagne inconnue.
+      const campaign = record ? campaignFor(access, record) : null
       return campaign ? json(200, campaign) : detail(404, `Campagne ${params.campaignId} inconnue`)
     },
-    { allowed: ['admin'] },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/projects',
+    // Contrat 0.70, ligne U : les projets de l'appelant, triés comme le serveur, paginés.
+    (request) => {
+      const page = pageOf(request.query)
+      if (isReply(page)) return page
+      const refused = statsGate(request)
+      if (refused) return refused
+      const projects = projectsFor(request.access, request.campaigns)
+      return json(200, {
+        total: projects.length,
+        ...page,
+        projects: projects.slice(page.offset, page.offset + page.limit),
+      })
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/campaigns/:campaignId/stats',
+    (request) => {
+      const { params, query } = request
+      // Comme le serveur : les paramètres sont validés (422) avant de lire la base (404).
+      const idError = campaignIdError(params.campaignId!)
+      if (idError) return idError
+      const period = periodOf(query)
+      if (isReply(period)) return period
+      const campaign = statsCampaign(params.campaignId!, request)
+      if (isReply(campaign)) return campaign
+      return json(200, {
+        campaign: { id: campaign.id, name: campaign.name },
+        period,
+        // Chaque campagne fictive a ses statistiques : un test du faux serveur le vérifie.
+        ...campaignStatsOf(statsViewFor(request.access), campaign.id).stats,
+      })
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/stats',
+    (request) => {
+      const { query } = request
+      // Comme le serveur : la période, puis la page, toutes deux refusées en 422, avant IDAH.
+      const period = periodOf(query)
+      if (isReply(period)) return period
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      const project = projectOf(query)
+      if (isReply(project)) return project
+      const refused = statsGate(request)
+      if (refused) return refused
+      const { activity, open_alerts, campaigns } = globalStatsFor(request, project)
+      return json(200, {
+        period,
+        activity,
+        open_alerts,
+        total: campaigns.length,
+        ...page,
+        campaigns: campaigns.slice(page.offset, page.offset + page.limit),
+      })
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/campaigns/:campaignId/stats/datasets',
+    (request) => {
+      const { params, query } = request
+      // Comme le serveur : l'identifiant, la période, puis la page (422), avant la campagne (404).
+      const idError = campaignIdError(params.campaignId!)
+      if (idError) return idError
+      const period = periodOf(query)
+      if (isReply(period)) return period
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      const campaign = statsCampaign(params.campaignId!, request)
+      if (isReply(campaign)) return campaign
+      // Tri du serveur : alertes décroissantes, puis nom du lot, caractère par caractère.
+      const datasets = [
+        ...campaignStatsOf(statsViewFor(request.access), campaign.id).datasets,
+      ].sort((a, b) => serverOrder(a.open_alerts, a.dataset, b.open_alerts, b.dataset))
+      return json(200, {
+        campaign: { id: campaign.id, name: campaign.name },
+        period,
+        total: datasets.length,
+        ...page,
+        datasets: datasets.slice(page.offset, page.offset + page.limit),
+      })
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/campaigns/:campaignId/stats/export',
+    (request) => {
+      const { params, query } = request
+      // Comme le serveur : l'identifiant et `table` (422), la période (422), puis la campagne (404).
+      const idError = campaignIdError(params.campaignId!)
+      if (idError) return idError
+      const table = CAMPAIGN_EXPORT_TABLES.find((name) => name === query.get('table'))
+      if (!table) return validationError('table')
+      const period = periodOf(query)
+      if (isReply(period)) return period
+      const campaign = statsCampaign(params.campaignId!, request)
+      if (isReply(campaign)) return campaign
+      return csvReply(campaignExportCsv(campaign.id, table, statsViewFor(request.access)))
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/stats/export',
+    (request) => {
+      const { query } = request
+      const table = GLOBAL_EXPORT_TABLES.find((name) => name === query.get('table'))
+      if (!table) return validationError('table')
+      const period = periodOf(query)
+      if (isReply(period)) return period
+      const project = projectOf(query)
+      if (isReply(project)) return project
+      const refused = statsGate(request)
+      if (refused) return refused
+      return csvReply(globalExportCsv(table, globalStatsFor(request, project)))
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/campaigns/:campaignId/stats/annotators',
+    (request) => {
+      const { params, query } = request
+      // Comme le serveur : les paramètres sont validés (422) avant de lire la base (404).
+      const idError = campaignIdError(params.campaignId!)
+      if (idError) return idError
+      const to = query.get('to') ?? todayUtc()
+      if (!isStatsDay(to)) return validationError('to')
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      const campaign = statsCampaign(params.campaignId!, request)
+      if (isReply(campaign)) return campaign
+      const annotators = campaignStatsOf(statsViewFor(request.access), campaign.id).annotators
+      return json(200, {
+        campaign: { id: campaign.id, name: campaign.name },
+        to,
+        total: annotators.length,
+        ...page,
+        annotators: annotators.slice(page.offset, page.offset + page.limit),
+      })
+    },
+    { allowed: ['projectManager', 'admin'] },
   ],
 
   [
@@ -427,13 +1425,17 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     '/runs/dataset',
     ({ json: body }) => {
       const datasetId = (body as { dataset_id?: unknown } | null)?.dataset_id
-      if (datasetId === 'sans-campagne') {
-        return detail(
-          422,
-          'Aucune campagne ne correspond à ce lot. Déclarez sa campagne en base avant de le contrôler.',
-        )
+      // Un lot sans campagne n'est plus refusé (contrat 0.94) : 201, campagne nulle, et la
+      // phrase constante dans warnings ; il est contrôlé avec les réglages par défaut.
+      if (datasetId === NO_CAMPAIGN_LOT) {
+        return json(201, {
+          ...launchedRun(NO_CAMPAIGN_LOT, null),
+          campaign: null,
+          warnings: [NO_CAMPAIGN_WARNING],
+          comparison: null,
+        })
       }
-      const refusal = referentialRefusal(datasetId)
+      const refusal = lotRefusal(datasetId)
       if (refusal) {
         return refusal
       }
@@ -456,7 +1458,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (typeof entryId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(entryId)) {
         return validationError('entry_id')
       }
-      return referentialRefusal(datasetId) ?? json(201, launchedRun('LOT_DEMO_01', entryId))
+      return lotRefusal(datasetId) ?? json(201, launchedRun('LOT_DEMO_01', entryId))
     },
     { allowed: ['admin'] },
   ],
@@ -539,11 +1541,46 @@ function wait(delayMs: number, signal: AbortSignal | null | undefined): Promise<
   })
 }
 
+/**
+ * Une réponse imposée tenue en suspens s'interrompt comme fetch quand la demande est
+ * annulée (délai dépassé, écran quitté) : elle rejette, au lieu de rester pendante.
+ */
+function untilAborted<T>(reply: Promise<T>, signal: AbortSignal | null | undefined): Promise<T> {
+  if (!signal) {
+    return reply
+  }
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(new DOMException('Demande interrompue', 'AbortError'))
+    if (signal.aborted) {
+      abort()
+      return
+    }
+    signal.addEventListener('abort', abort, { once: true })
+    reply.then(
+      (value) => {
+        signal.removeEventListener('abort', abort)
+        resolve(value)
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', abort)
+        reject(error)
+      },
+    )
+  })
+}
+
 export function createFakeTransport(options: FakeTransportOptions = {}): Transport {
   // Le chemin de l'adresse de l'API (« /api » ou vide), retiré pour retrouver la route.
   const basePath = new URL(options.baseUrl ?? '/', 'http://api.invalid').pathname.replace(
     /\/+$/,
     '',
+  )
+  // Les campagnes de cette instance : les données fictives, puis celles qu'elle crée ou
+  // règle. Une campagne réglée est remplacée, jamais modifiée : les données du module ne
+  // changent pas.
+  const campaigns: CampaignRecord[] = [...CAMPAIGNS]
+  const history = new Map(
+    Object.entries(CAMPAIGN_HISTORY).map(([id, changes]) => [Number(id), [...changes]]),
   )
   return async (url, init) => {
     await wait(options.delayMs ?? 0, init.signal)
@@ -565,11 +1602,16 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
       access,
       json: typeof body === 'string' ? JSON.parse(body) : null,
       form: body instanceof FormData ? body : null,
+      campaigns,
+      history,
     }
 
     const override = options.overrides?.[`${method} ${path}`]
     if (override) {
-      const reply = await (typeof override === 'function' ? override(request) : override)
+      const reply = await untilAborted(
+        Promise.resolve(typeof override === 'function' ? override(request) : override),
+        init.signal,
+      )
       // Comme fetch avec `redirect: 'error'` : une redirection devient une erreur de réseau.
       if (init.redirect === 'error' && reply.status >= 300 && reply.status < 400) {
         throw new TypeError('Failed to fetch')
@@ -581,6 +1623,32 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
       const params = routeMethod === method ? matchPath(pattern, path) : null
       if (!params) {
         continue
+      }
+      // Une session d'IDAH (ligne E du backend) : GET /auth/me rend son profil, ou 502 si
+      // IDAH tombe en panne au calcul ; GET /rules et les campagnes (ligne F) lui sont
+      // ouverts, avec l'accès de son profil ; toute autre route lui répond 403, et non 401,
+      // puisque le jeton est valable. Écart connu : le vrai serveur ouvre aussi
+      // POST /runs/entry (le Submit d'IDAH) à une session d'IDAH.
+      const idah = rules.open ? null : idahSessionFromFakeToken(token)
+      if (idah) {
+        const route = `${routeMethod} ${pattern}`
+        if (route === 'GET /auth/me') {
+          return toResponse(idah === 'down' ? IDAH_ERROR : json(200, fakeIdahMe(idah)))
+        }
+        if (!IDAH_SESSION_ROUTES.has(route)) {
+          return toResponse(FORBIDDEN)
+        }
+        const idahAccess: AccessType = idah === 'project_manager' ? 'projectManager' : 'operator'
+        // Ces routes refusent d'abord leurs paramètres, puis interrogent IDAH (502 s'il est
+        // en panne, jamais une liste par défaut), puis vérifient le profil (contrat 0.67 et
+        // 0.70) : leur gestionnaire s'en charge.
+        if (IDAH_ASKING_ROUTES.includes(route)) {
+          return toResponse(
+            handler({ ...request, params, access: idahAccess, idahDown: idah === 'down' }),
+          )
+        }
+        // Reste GET /rules, ouvert à toute session valable.
+        return toResponse(handler({ ...request, params, access: idahAccess }))
       }
       if (!rules.open && access === null) {
         return toResponse(UNAUTHENTICATED)

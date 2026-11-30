@@ -30,12 +30,11 @@ const thresholdRows = (wrapper: Wrapper) =>
     })
 
 describe("E9 Campagne, en lecture seule pour l'admin", () => {
-  it('montre une campagne conforme : motif, référentiel, règle désactivée et seuils', async () => {
+  it('montre une campagne conforme : motif, règle désactivée et seuils', async () => {
     const { wrapper } = await openCampaign()
     expect(wrapper.find('main h1').text()).toBe('Campagne démo')
     expect(wrapper.find('.context').text()).toContain('Lots dont le nom correspond au motif')
     expect(wrapper.find('.context code').text()).toBe('LOT\\_DEMO\\_%')
-    expect(wrapper.find('.context').text()).toContain('référentiel de secours déclaré')
     const disabled = wrapper.find('.rules li')
     expect(disabled.find('code').text()).toBe('GEO_OUT_OF_BOUNDS')
     expect(disabled.find('.description').text()).toBe(
@@ -55,11 +54,10 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
     ])
   })
 
-  it("dit quand il n'y a ni motif, ni référentiel, ni règle désactivée, ni seuil", async () => {
+  it("dit quand il n'y a ni motif, ni règle désactivée, ni seuil", async () => {
     const { wrapper } = await openCampaign('/campagnes/9')
     const context = wrapper.find('.context').text()
     expect(context).toContain("Aucun motif : la campagne n'est jamais déduite d'un nom de lot")
-    expect(context).toContain('aucun référentiel de secours')
     expect(wrapper.text()).toContain('Aucune règle désactivée.')
     expect(wrapper.text()).toContain(
       "Aucun seuil enregistré : les valeurs par défaut s'appliquent.",
@@ -77,6 +75,8 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
     expect(disabled).toEqual([
       ['CODE_INCONNU_DEMO', 'inconnu du catalogue'],
       ['GRP_LABEL_CONFLICT', null],
+      // Sorti du catalogue au contrat 0.94, toujours écarté dans cette campagne.
+      ['TRK_ABANDONED', 'inconnu du catalogue'],
     ])
     expect(thresholdRows(wrapper)).toEqual([
       ['TRK_KEYFRAME_SPACING', 'spacing', '0,12345', 'déduite du lot', []],
@@ -124,7 +124,7 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
     expect(wrapper.find('[aria-label="Tableau des seuils"]').exists()).toBe(false)
   })
 
-  it('affiche comme du texte un nom, un code de règle, un nom de seuil et un état de référentiel piégés', async () => {
+  it('affiche comme du texte un nom, un code de règle et un nom de seuil piégés', async () => {
     const { wrapper } = await openCampaign('/campagnes/3', {
       fake: {
         overrides: {
@@ -135,8 +135,6 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
               name: '<img src=x onerror=alert(1)>',
               dataset_pattern: '<b>LOT</b>',
               created_at: '2026-11-01T08:00:00Z',
-              // Un texte ouvert, rendu tel quel quand il est inconnu (remarque de qa).
-              referential_status: '<img src=z onerror=alert(3)>',
               disabled_rules: ['<script>alert(1)</script>'],
               thresholds: { '<img src=y onerror=alert(2)>': { '<b>seuil</b>': '<i>v</i>' } },
             },
@@ -152,7 +150,6 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
       '<img src=y onerror=alert(2)>',
       '<b>seuil</b>',
       '"<i>v</i>"',
-      'référentiel de secours : <img src=z onerror=alert(3)>',
     ]) {
       expect(main.text()).toContain(text)
     }
@@ -224,43 +221,10 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
     expect(wrapper.find('main h1').text()).toBe('Campagne essai')
   })
 
-  it("dit l'état du référentiel de secours : déclaré, aucun, illisible avec sa conséquence", async () => {
-    const declared = await openCampaign('/campagnes/3')
-    expect(declared.wrapper.find('.context').text()).toContain('référentiel de secours déclaré')
-    expect(declared.wrapper.find('.warning-block').exists()).toBe(false)
-
-    const none = await openCampaign('/campagnes/9')
-    expect(none.wrapper.find('.context').text()).toContain('aucun référentiel de secours')
-
-    // Illisible : le moteur ne contrôle pas les lots de la campagne ; dit en toutes lettres.
-    const unreadable = await openCampaign('/campagnes/7')
-    expect(unreadable.wrapper.find('.warning-block').text()).toBe(
-      "⚠ Référentiel de secours illisible : le contrôle des lots de cette campagne échoue tant qu'il n'est pas corrigé en base.",
-    )
-    expect(unreadable.wrapper.find('.context').text()).not.toContain('référentiel')
-  })
-
-  it('affiche telle quelle une valeur inconnue du référentiel', async () => {
-    const { wrapper } = await openCampaign('/campagnes/9', {
-      fake: {
-        overrides: {
-          'GET /campaigns/9': {
-            status: 200,
-            body: {
-              id: 9,
-              name: 'Campagne essai',
-              dataset_pattern: null,
-              created_at: '2026-11-05T14:30:00Z',
-              referential_status: 'inconnu_demo',
-              disabled_rules: [],
-              thresholds: {},
-            },
-          },
-        },
-      },
-    })
-    expect(wrapper.find('.context').text()).toContain('référentiel de secours : inconnu_demo')
-  })
+  // Le référentiel de secours d'une campagne n'existe plus (contrat 0.93) : deux tests
+  // prouvaient son affichage (déclaré, aucun, illisible avec sa conséquence ; une valeur
+  // inconnue telle quelle). Son absence, même quand le serveur envoie encore le champ, est
+  // prouvée par CampaignSansReferentiel.spec.ts (qa).
 
   it('titre « Campagne n° 3 (sans nom) » une campagne dont le nom est vide', async () => {
     const { wrapper } = await openCampaign('/campagnes/3', {

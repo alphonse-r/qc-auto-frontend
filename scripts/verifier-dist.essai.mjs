@@ -12,6 +12,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import { EN_TETES, enTetesPour, origineApi } from '../securite/en-tetes.mjs'
 import { directivesNginx } from './en-tetes-nginx.mjs'
@@ -46,6 +47,25 @@ const PROPRE = {
 test('un build propre ne reçoit aucune faute', () => {
   assert.deepEqual(build(PROPRE), [])
 })
+
+for (const [nom, code, motif] of [
+  [
+    'le nom de picomatch',
+    'import picomatch from "picomatch"; picomatch("*.ts")',
+    /picomatch, un outil de build/,
+  ],
+  [
+    'extglob seul, comme après minification',
+    'const o={noextglob:!1};o.extglob&&f()',
+    /extglob \(code de picomatch\)/,
+  ],
+]) {
+  test(`${nom} dans un .js est refusé : picomatch ne part jamais au navigateur`, () => {
+    const fautes = build({ ...PROPRE, 'assets/vendor-a9b8.js': code })
+    assert.equal(fautes.length >= 1, true)
+    assert.match(fautes.join('\n'), motif)
+  })
+}
 
 test('la chaîne témoin des données fictives est trouvée dans un .js', () => {
   const fautes = build({ ...PROPRE, 'assets/mocks-e5f6.js': `headers["x-qc"] = "${TEMOIN}"` })
@@ -255,4 +275,51 @@ test('.env.example : un nom de secret est refusé', () => {
 
 test(".env.example non versionné : il n'est pas lu", () => {
   assert.deepEqual(modeleEnv('VITE_API_TOKEN=x\n', false), [])
+})
+
+/** Lance un script du dépôt par un chemin qui traverse un lien symbolique vers le dépôt,
+ *  comme un déploiement par « current » ou un /tmp lié. Rend { code, sortie, erreurs }. */
+function lancerParUnLien(script, args, cwd) {
+  const dossier = mkdtempSync(join(tmpdir(), 'lien-'))
+  try {
+    const lien = join(dossier, 'depot')
+    symlinkSync(fileURLToPath(new URL('..', import.meta.url)), lien)
+    const r = spawnSync(process.execPath, [join(lien, 'scripts', script), ...args], {
+      cwd: cwd ?? dossier,
+      encoding: 'utf8',
+    })
+    return { code: r.status, sortie: r.stdout, erreurs: r.stderr }
+  } finally {
+    rmSync(dossier, { recursive: true, force: true })
+  }
+}
+
+test('lancé par un lien, verifier-dist échoue sur un build absent au lieu de ne rien faire', () => {
+  const r = lancerParUnLien('verifier-dist.mjs', ['build-absent', 'en-tetes-absents.json'])
+  assert.equal(r.code, 1)
+  assert.match(r.erreurs, /vérification impossible/)
+})
+
+test('lancé par un lien, en-tetes-nginx échoue sans argument au lieu de ne rien écrire', () => {
+  const r = lancerParUnLien('en-tetes-nginx.mjs', [])
+  assert.equal(r.code, 1)
+  // Son propre message, et non celui de Node sur un module introuvable : un lien cassé
+  // échouerait aussi avec le code 1.
+  assert.match(r.erreurs, /^Usage : node scripts\/en-tetes-nginx\.mjs/)
+})
+
+test('verifier-dist écrit une ligne de réussite : son journal prouve qu’il a tourné', () => {
+  const dossier = mkdtempSync(join(tmpdir(), 'dist-'))
+  try {
+    for (const [chemin, contenu] of Object.entries(PROPRE)) {
+      mkdirSync(dirname(join(dossier, chemin)), { recursive: true })
+      writeFileSync(join(dossier, chemin), contenu)
+    }
+    const racine = fileURLToPath(new URL('..', import.meta.url))
+    const r = lancerParUnLien('verifier-dist.mjs', [dossier, 'securite/en-tetes.json'], racine)
+    assert.equal(r.code, 0, r.erreurs)
+    assert.match(r.sortie, /Vérification du build : rien à signaler\./)
+  } finally {
+    rmSync(dossier, { recursive: true, force: true })
+  }
 })

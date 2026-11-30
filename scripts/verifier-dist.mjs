@@ -5,16 +5,25 @@
 //     node scripts/verifier-dist.mjs [dossier du build] [fichier d'en-têtes]
 //
 // Par défaut : dist/ et securite/en-tetes.json. Bibliothèque standard de Node seulement.
-// Sort avec le code 1 et la liste des fautes, ou avec 0 sans rien dire.
+// Sort avec le code 1 et la liste des fautes, ou avec 0 et une ligne de réussite, pour
+// que le journal prouve qu'il a tourné.
 
 import { spawnSync } from 'node:child_process'
 import { lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { extname, join, relative } from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 /** Posée par le faux transport dans chacune de ses réponses (src/mocks/temoin.ts) : si
  *  les données fictives sont embarquées dans le build, elle s'y trouve. */
 export const TEMOIN = 'QC_AUTO_DONNEES_FICTIVES'
+
+/** Des outils de build qui ne partent jamais au navigateur, cherchés dans tous les
+ *  fichiers du build. picomatch a été la preuve d'une exception d'audit,
+ *  retirée avec son avis le 2026-11-19 : il reste refusé, comme tout outil de build. « extglob » survit à la minification, qui peut effacer le nom du paquet
+ *  mais pas ses noms de propriété (.extglob, .noextglob). */
+const OUTILS_DE_BUILD = [
+  [/picomatch/i, 'picomatch'],
+  [/extglob/i, 'extglob (code de picomatch)'],
+]
 
 /** Ce qu'un fichier HTML du build ne contient jamais : la CSP stricte les bloquerait,
  *  ou ce serait du code injecté. Les .js ne sont pas fouillés pour ces motifs : le code
@@ -102,6 +111,14 @@ export function verifierDist(dossier) {
     if (contenu.includes(TEMOIN)) {
       fautes.push(`${nom} : contient ${TEMOIN}, donc les données fictives`)
     }
+    const texte = contenu.toString('utf8')
+    for (const [motif, description] of OUTILS_DE_BUILD) {
+      if (motif.test(texte)) {
+        fautes.push(
+          `${nom} : contient ${description}, un outil de build qui ne part jamais au navigateur`,
+        )
+      }
+    }
     if (extname(chemin) === '.html') {
       const html = contenu.toString('utf8')
       for (const [motif, description] of MOTIFS_HTML) {
@@ -188,7 +205,10 @@ export function verifierModeleEnv(racine) {
   return fautes
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+// import.meta.main (Node 24.2) : vrai quand ce fichier est lancé, même par un chemin qui
+// traverse un lien symbolique. L'ancienne comparaison de deux écritures du même chemin
+// était fausse par un lien : le script ne faisait rien et sortait avec 0.
+if (import.meta.main) {
   const [dossier = 'dist', enTetes = 'securite/en-tetes.json'] = process.argv.slice(2)
   let fautes
   try {
@@ -202,6 +222,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   }
   for (const faute of fautes) {
     process.stderr.write(`${faute}\n`)
+  }
+  if (!fautes.length) {
+    process.stdout.write('Vérification du build : rien à signaler.\n')
   }
   process.exitCode = fautes.length ? 1 : 0
 }

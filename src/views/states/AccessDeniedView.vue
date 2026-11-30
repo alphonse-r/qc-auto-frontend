@@ -52,7 +52,7 @@ const landing = computed(() => {
   <!-- Refus décidé par la route : l'écran entier, avec son titre. -->
   <div v-if="heading" class="mx-auto max-w-lg py-12 text-center">
     <span
-      class="mx-auto grid size-14 place-items-center rounded-2xl bg-yellow-50 text-yellow-600 ring-1 ring-yellow-100"
+      class="mx-auto grid size-14 place-items-center rounded-2xl bg-yellow-50 text-yellow-700 ring-1 ring-yellow-100"
     >
       <AppIcon name="lock" class="size-7" />
     </span>
@@ -74,7 +74,7 @@ const landing = computed(() => {
 
   <!-- Refus venu du serveur (403) : sous le titre que l'écran garde. -->
   <div v-else class="callout callout-warning my-4 items-start">
-    <AppIcon name="lock" class="callout-icon text-yellow-600" />
+    <AppIcon name="lock" class="callout-icon text-yellow-700" />
     <div class="space-y-1">
       <p v-if="phrase" class="font-medium">Cette page est réservée {{ phrase }}.</p>
       <p v-else class="font-medium">Cette page ne vous est pas ouverte.</p>

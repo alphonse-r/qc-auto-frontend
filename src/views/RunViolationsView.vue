@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useApi } from '@/api'
 import type { Rule, Run, RunViolations, Violation } from '@/api/types'
+import { useSessionStore } from '@/auth/session'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import DateTime from '@/components/common/DateTime.vue'
@@ -20,8 +21,8 @@ import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { closeDetails } from '@/composables/closeDetails'
 import { useResource } from '@/composables/useResource'
 import { replyAuthorLabel } from '@/labels'
-import { useNotificationsStore } from '@/stores/notifications'
 import { formatNumber, formatRange, plural } from '@/labels/format'
+import { lotRoute } from '@/router/lotLink'
 
 /**
  * E5 Alertes d'un contrôle (maquette e5-alertes.html), pour le project manager et l'admin.
@@ -40,6 +41,7 @@ const VIDEO_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 const FILTER_LIST_LIMIT = 1000
 
 const api = useApi()
+const session = useSessionStore()
 const route = useRoute()
 const router = useRouter()
 const { offset, goTo } = usePageOffset()
@@ -96,21 +98,6 @@ onMounted(() => {
   void violations.reload()
 })
 watch([rule, video, offset], () => void violations.reload())
-
-/**
- * Un filtre mal formé dans l'adresse, ou refusé par le serveur, est retiré, et une bulle le
- * dit : « Ce filtre n'est pas valide. » (le message ne s'affiche pas dans la page).
- */
-const notifications = useNotificationsStore()
-watch(
-  invalidFilter,
-  (invalide) => {
-    if (invalide) {
-      notifications.notify({ message: "Ce filtre n'est pas valide.", tone: 'warning' })
-    }
-  },
-  { immediate: true },
-)
 
 // Un filtre refusé par le serveur (422) : « Ce filtre n'est pas valide », retour sans filtre.
 watch(
@@ -262,7 +249,7 @@ function detailSummary(violation: Violation): string {
       { label: 'Lots', to: { name: 'lots' } },
       {
         label: run.data.value.dataset,
-        to: { name: 'lot', params: { dataset: run.data.value.dataset } },
+        to: lotRoute(session.access, run.data.value.dataset, run.data.value.platform_project_id),
       },
       { label: `Contrôle n° ${runId}`, to: { name: 'run', params: { runId } } },
       { label: 'Alertes' },
@@ -294,8 +281,14 @@ function detailSummary(violation: Violation): string {
     </div>
   </div>
 
+  <!-- Pour le project manager, un contrôle qui n'est pas de ses projets répond comme un
+       inconnu : l'écran n'affirme pas qu'il n'existe pas (ADR 0005, S4). -->
   <EmptyState v-if="runMissing" icon="search">
-    Ce contrôle n'existe pas ou n'existe plus.
+    {{
+      session.access === 'admin'
+        ? "Ce contrôle n'existe pas ou n'existe plus."
+        : 'Ce contrôle est introuvable, ou ne vous est pas ouvert.'
+    }}
     <template #action>
       <RouterLink :to="{ name: 'lots' }" class="font-semibold">Retour aux lots</RouterLink>
     </template>
@@ -316,6 +309,11 @@ function detailSummary(violation: Violation): string {
 
   <template v-else>
     <div class="card overflow-hidden">
+      <!-- Un filtre mal formé dans l'adresse, ou refusé par le serveur, est retiré : dit près
+           des filtres, jamais en bulle (ADR 0007). -->
+      <p v-if="invalidFilter" class="notice callout callout-warning m-5 mb-0" role="status">
+        <AppIcon name="alert" class="callout-icon text-yellow-700" />Ce filtre n'est pas valide.
+      </p>
       <div
         class="filters flex flex-wrap items-end gap-4 border-b border-slate-100 bg-slate-50/60 px-5 py-4"
         role="group"
@@ -439,11 +437,11 @@ function detailSummary(violation: Violation): string {
 
       <template v-else-if="violations.data.value">
         <div v-if="violations.data.value.total === 0" class="card-body">
-          <EmptyState v-if="activeFilters.length > 0" icon="filter">
+          <EmptyState v-if="activeFilters.length > 0" icon="search">
             Aucune alerte ne correspond à ces filtres.
             <template #action>
               <button type="button" class="link-button" @click="clearFilters">
-                Retirer les filtres
+                Effacer les filtres
               </button>
             </template>
           </EmptyState>

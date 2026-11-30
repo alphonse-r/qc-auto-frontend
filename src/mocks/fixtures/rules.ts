@@ -33,20 +33,23 @@ export const RULES = [
     description: "Repère une boîte qui sort du cadre de l'image.",
     recommendation: "Ramener la boîte dans le cadre de l'image.",
     requires: ['MEDIA_DIMENSIONS'],
+    params: [{ name: 'tolerance_px', default: 4 }],
     note_title: "Boîte hors de l'image",
     note_action: "Ramener la boîte dans le cadre de l'image.",
   },
   {
-    code: 'TRK_ABANDONED',
+    // Contrat 0.94 : TRK_ABANDONED sort du catalogue ; TRK_SEGMENT_JUMP y entre. Le code
+    // retiré reste écarté dans la campagne fictive 7, qui le montre « sorti du catalogue ».
+    code: 'TRK_SEGMENT_JUMP',
     scope: 'TRACK',
     severity: 'LOW',
     impact: 'OPÉRATEUR',
     recipient: 'Annotateur',
-    description: "Repère un objet suivi qui s'arrête avant la fin de sa présence à l'écran.",
-    recommendation: "Prolonger l'objet jusqu'à sa dernière image visible.",
-    requires: ['TRACK_END'],
-    note_title: 'Objet abandonné',
-    note_action: "Prolonger l'objet jusqu'à sa dernière image visible.",
+    description: "Repère un saut de position d'un objet suivi entre deux images voisines.",
+    recommendation: "Vérifier la position de l'objet de part et d'autre du saut.",
+    requires: [],
+    note_title: 'Saut de trajectoire',
+    note_action: "Vérifier la position de l'objet de part et d'autre du saut.",
   },
   {
     code: 'GRP_LABEL_CONFLICT',
@@ -81,8 +84,25 @@ export const RULES = [
     description: "Repère une incohérence de structure dans l'export du lot.",
     recommendation: "Signaler le lot à l'équipe QC-auto.",
     requires: [],
+    // Un seuil sur une règle du développeur : réglable par l'admin seul (contrat 0.79).
+    params: [{ name: 'frame_gap', default: 2 }],
     note_title: null,
     note_action: null,
+  },
+  {
+    // Contrat 0.94 : une règle d'attributs, qui lit les propriétés des objets. Ses
+    // paramètres sont des textes : aucun ne se lit dans GET /rules ni ne se règle.
+    code: 'ATT_INVALID_VALUE',
+    scope: 'OBJECT',
+    severity: 'MEDIUM',
+    impact: 'OPÉRATEUR',
+    recipient: 'Annotateur',
+    description: "Repère une valeur d'attribut hors de la liste permise.",
+    recommendation: "Choisir une valeur d'attribut de la liste permise.",
+    requires: ['PROPERTIES'],
+    params: [],
+    note_title: 'Valeur d’attribut non permise',
+    note_action: "Choisir une valeur d'attribut de la liste permise.",
   },
 ] satisfies Rule[]
 

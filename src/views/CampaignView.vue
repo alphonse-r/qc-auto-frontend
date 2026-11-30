@@ -3,27 +3,34 @@ import { computed, onMounted } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { useApi } from '@/api'
+import { canConfigure, canStart } from '@/auth/campaignRights'
+import { useSessionStore } from '@/auth/session'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
+import CampaignHistory from '@/components/campaigns/CampaignHistory.vue'
+import CampaignState from '@/components/campaigns/CampaignState.vue'
 import DateTime from '@/components/common/DateTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import LaunchedBy from '@/components/common/LaunchedBy.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
 import { useResource } from '@/composables/useResource'
-import { campaignName, referentialLabel, thresholdRows } from '@/labels/campaign'
+import { campaignName, linkedProjectText, thresholdRows } from '@/labels/campaign'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
- * E9 Campagne, en lecture seule, pour l'admin (contrat 0.33 et 0.34). La campagne est
- * montrée telle qu'enregistrée : la table est remplie à la main, et le serveur ne corrige
- * rien. Un code de règle ou un seuil absent du catalogue, ou une valeur qui n'est pas un
- * nombre, s'affiche comme du texte et est signalé comme non reconnu.
+ * E9 Campagne, en lecture seule, pour l'admin et pour le project manager de ses projets
+ * (contrat 0.33, 0.34 et 0.65). La campagne est montrée telle qu'enregistrée : la table est
+ * remplie à la main, et le serveur ne corrige rien. Un code de règle ou un seuil absent du
+ * catalogue, ou une valeur qui n'est pas un nombre, s'affiche comme du texte et est signalé
+ * comme non reconnu.
  *
- * Aucun champ, aucun bouton, aucun état : la modification et le démarrage attendent D1 et
- * D2. Le motif de lots est du texte, jamais interprété.
+ * Aucun champ, aucun bouton, aucun état : la modification et le démarrage attendent les
+ * routes d'écriture. Le motif de lots est du texte, jamais interprété.
  */
 const api = useApi()
+const session = useSessionStore()
 const route = useRoute()
 
 const campaignId = computed(() => Number(route.params.campaignId))
@@ -55,10 +62,6 @@ const title = computed(() =>
   campaign.data.value ? campaignName(campaign.data.value) : `Campagne n° ${campaignId.value}`,
 )
 
-const referential = computed(() =>
-  referentialLabel(campaign.data.value?.referential_status ?? 'none'),
-)
-
 const thresholds = computed(() =>
   campaign.data.value ? thresholdRows(campaign.data.value.thresholds, rules.value) : null,
 )
@@ -72,13 +75,20 @@ const thresholds = computed(() =>
   />
   <div class="page-header">
     <div class="flex min-w-0 items-start gap-4">
-      <span class="icon-tile mt-0.5 hidden sm:grid"><AppIcon name="folder" class="size-5" /></span>
+      <span class="icon-tile mt-0.5 hidden sm:grid"><AppIcon name="target" class="size-5" /></span>
       <div class="min-w-0">
         <h1 tabindex="-1" class="page-title">{{ title }}</h1>
         <ul
           v-if="!campaign.loading.value && !campaign.error.value && campaign.data.value"
           class="context mt-3 flex flex-wrap gap-2"
         >
+          <li class="flex items-center">
+            <CampaignState
+              :state="campaign.data.value.state"
+              :started-at="campaign.data.value.started_at"
+              variant="sentence"
+            />
+          </li>
           <li v-if="campaign.data.value.dataset_pattern !== null" class="chip">
             <AppIcon name="filter" class="size-3.5 text-slate-500" />Lots dont le nom correspond au
             motif
@@ -94,24 +104,61 @@ const thresholds = computed(() =>
             <AppIcon name="calendar" class="size-3.5 text-slate-500" />créée le
             <DateTime :value="campaign.data.value.created_at" />
           </li>
-          <li v-if="!referential.warning" class="chip">
-            <AppIcon name="database" class="size-3.5 text-slate-500" />{{ referential.text }}
+          <!-- Le serveur ne rend l'auteur qu'à l'admin, et rien pour une campagne d'avant. -->
+          <li v-if="campaign.data.value.created_by" class="chip">
+            <AppIcon name="user" class="size-3.5 text-slate-500" />Créée par
+            <LaunchedBy :value="campaign.data.value.created_by" />
+          </li>
+          <li class="chip api-text">
+            <AppIcon name="folder" class="size-3.5 text-slate-500" />Projet lié :
+            {{
+              linkedProjectText(
+                campaign.data.value.platform,
+                campaign.data.value.platform_project_id,
+              )
+            }}
           </li>
         </ul>
       </div>
     </div>
-    <span
-      v-if="!campaign.loading.value && !campaign.error.value && campaign.data.value"
-      class="help chip self-start py-1"
-      ><AppIcon name="lock" class="size-3.5" />Lecture seule.</span
-    >
+    <template v-if="!campaign.loading.value && !campaign.error.value && campaign.data.value">
+      <!-- Qui en a le droit la règle, et la démarre en préparation (contrats 0.79 et 0.82). -->
+      <div
+        v-if="canConfigure(campaign.data.value)"
+        class="flex flex-wrap items-start gap-2 self-start"
+      >
+        <p>
+          <RouterLink
+            :to="{ name: 'campaign-settings', params: { campaignId } }"
+            class="btn btn-primary no-underline"
+            ><AppIcon name="sliders" class="size-4" />Configurer la campagne</RouterLink
+          >
+        </p>
+        <p v-if="canStart(campaign.data.value)">
+          <RouterLink
+            :to="{ name: 'campaign-start', params: { campaignId } }"
+            class="btn btn-secondary no-underline"
+            ><AppIcon name="play" class="size-4" />Activer les réglages…</RouterLink
+          >
+        </p>
+      </div>
+      <span v-else class="help chip self-start py-1"
+        ><AppIcon name="lock" class="size-3.5" />Lecture seule.</span
+      >
+    </template>
   </div>
 
   <LoadingState v-if="campaign.loading.value" label="Chargement de la campagne…" />
 
   <template v-else-if="campaign.error.value">
+    <!-- Pour le project manager, une campagne qui n'est pas de ses projets répond comme une
+         inconnue : l'écran n'affirme pas qu'elle n'existe pas (ADR 0005, S4 ; ADR 0006). -->
     <EmptyState v-if="campaign.error.value.kind === 'notFound'" icon="search">
-      Cette campagne n'existe pas ou n'existe plus.
+      {{
+        session.access === 'admin'
+          ? "Cette campagne n'existe pas ou n'existe plus."
+          : 'Cette campagne est introuvable, ou ne vous est pas ouverte.'
+      }}
       <template #action>
         <RouterLink :to="{ name: 'campaigns' }" class="font-semibold"
           >Retour aux campagnes</RouterLink
@@ -130,9 +177,13 @@ const thresholds = computed(() =>
 
   <template v-else-if="campaign.data.value">
     <div class="space-y-4">
-      <!-- Un référentiel illisible bloque le contrôle des lots : dit en toutes lettres (contrat 0.36). -->
-      <p v-if="referential.warning" class="warning-block callout callout-danger font-medium">
-        <span aria-hidden="true">⚠ </span>{{ referential.text }}
+      <!-- Les statistiques : admin seulement, comme leurs routes (contrat 0.56). -->
+      <p v-if="session.allows('campaign.stats')">
+        <RouterLink
+          :to="{ name: 'campaign-stats', params: { campaignId } }"
+          class="inline-flex items-center gap-2 font-semibold"
+          ><AppIcon name="activity" class="size-4" />Statistiques de la campagne</RouterLink
+        >
       </p>
 
       <p v-if="catalogue.error.value" class="notice callout callout-info" role="status">
@@ -140,7 +191,6 @@ const thresholds = computed(() =>
         indisponible : les descriptions et les valeurs par défaut manquent.
       </p>
     </div>
-
     <div class="mt-6 space-y-6">
       <section aria-labelledby="disabled-title" class="card overflow-hidden">
         <div class="card-header">
@@ -237,5 +287,7 @@ const thresholds = computed(() =>
         </TableScroll>
       </section>
     </div>
+
+    <CampaignHistory :campaign-id="campaignId" class="mt-6" />
   </template>
 </template>

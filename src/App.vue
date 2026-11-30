@@ -120,7 +120,8 @@ async function retryStartup(): Promise<void> {
       <component :is="Component" :key="viewRoute.path" />
     </RouterView>
   </main>
-  <!-- Les messages d'erreur : en bulles, en haut à droite, qui disparaissent d'elles-mêmes. -->
+  <!-- Les confirmations : en bulles, en haut à droite, qui disparaissent d'elles-mêmes.
+       Une erreur reste dans sa zone (ADR 0007). -->
   <NotificationStack />
   <!--
     Le fond de l'application : une grille de points fixe, derrière tout le contenu (les cartes

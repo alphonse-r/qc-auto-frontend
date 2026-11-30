@@ -111,7 +111,8 @@ describe('ForbiddenNotice', () => {
     useSessionStore().setMe(fakeMe('projectManager'))
     const wrapper = mountIt()
     expect(wrapper.text()).toContain("Vous n'avez pas accès à ce lot.")
-    expect(wrapper.find('a').attributes('href')).toBe('/lots')
+    // L'écran d'arrivée du project manager : ses projets (contrat 0.70).
+    expect(wrapper.find('a').attributes('href')).toBe('/projets')
   })
 
   it("sans type d'accès connu, ne propose aucun lien", () => {

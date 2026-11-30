@@ -37,7 +37,7 @@ describe("E3 Historique d'un lot", () => {
     expect(first.find('a').attributes('href')).toBe('/controles/43')
   })
 
-  it("montre à l'admin qui a lancé chaque contrôle du lot ; pas au project manager", async () => {
+  it("montre à l'admin qui a lancé chaque contrôle du lot", async () => {
     const admin = await openLot()
     expect(admin.wrapper.findAll('thead th').at(-1)!.text()).toBe('Lancé par')
     expect(
@@ -48,12 +48,18 @@ describe("E3 Historique d'un lot", () => {
     expect(
       admin.wrapper.find('[role="region"][aria-label="Tableau des contrôles du lot"]').exists(),
     ).toBe(true)
+  })
 
+  // Ligne G, seconde branche (lots du project manager) : sans `?projet=`, le project
+  // manager va à l'historique de son lot dans son seul projet, lu par GET /runs. Ce test
+  // prouvait qu'il ne lisait pas l'historique par nom (403 : ni tableau ni « Lancé par ») ;
+  // il prouve qu'il arrive dans son projet, toujours sans « Lancé par ». Qu'il n'interroge
+  // jamais l'historique par nom est prouvé dans LotsProjectManager.spec.ts.
+  it('mène le project manager à son lot dans son projet, sans « Lancé par »', async () => {
     const pm = await openLot('/lots/LOT_DEMO_01', 'projectManager')
-    expect(pm.wrapper.findAll('thead th').map((th) => th.text())).not.toContain('Lancé par')
-    expect(pm.wrapper.findAll('tbody tr')[0]!.findAll('td')).toHaveLength(
-      pm.wrapper.findAll('thead th').length,
-    )
+    expect(pm.router.currentRoute.value.query).toEqual({ projet: '101' })
+    expect(pm.wrapper.find('main table').exists()).toBe(true)
+    expect(pm.wrapper.find('main').text()).not.toContain('Lancé par')
   })
 
   it("filtre par portée, dans l'adresse", async () => {
@@ -210,7 +216,10 @@ describe("E3 Historique d'un lot", () => {
   })
 
   it('dit quand le lot est refusé, et propose « Réessayer » si le service est indisponible', async () => {
-    const forbidden = await openLot('/lots/LOT_DEMO_01', 'projectManager', {
+    // L'historique par nom est celui de l'admin depuis la ligne G : le refus de cette route
+    // se prouve avec lui. Le 403 du project manager, sur GET /runs, est dans
+    // LotsProjectManager.spec.ts.
+    const forbidden = await openLot('/lots/LOT_DEMO_01', 'admin', {
       fake: { overrides: { 'GET /datasets/LOT_DEMO_01/runs': { status: 403 } } },
     })
     expect(forbidden.wrapper.text()).toContain("Vous n'avez pas accès à ce lot.")

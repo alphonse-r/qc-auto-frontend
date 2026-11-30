@@ -12,7 +12,6 @@ describe('errorFromResponse : la table des erreurs (contrat, section 1 ; regles.
     [413, 'tooLarge'],
     [422, 'invalid'],
     [429, 'tooManyRequests'],
-    [502, 'upstream'],
     [503, 'unavailable'],
     [500, 'server'],
     [418, 'unexpected'],
@@ -31,7 +30,10 @@ describe('errorFromResponse : la table des erreurs (contrat, section 1 ; regles.
     const error = errorFromResponse(503, { detail: 'Base de données indisponible' })
     expect(error.message).toBe(`${MESSAGES.unavailable}\nBase de données indisponible`)
     expect(error.detail).toBe('Base de données indisponible')
-    expect(errorFromResponse(502, null).message).toBe(MESSAGES.upstream)
+    // Tâche 12 : un 502 sans detail ne vient plus d'IDAH ; avec son detail, il en vient.
+    expect(errorFromResponse(502, { detail: 'Lot introuvable dans IDAH' }).message).toBe(
+      `${MESSAGES.upstream}\nLot introuvable dans IDAH`,
+    )
     expect(
       errorFromResponse(413, { detail: 'Fichier trop volumineux : 2048 Mo au plus' }).message,
     ).toBe(`${MESSAGES.tooLarge}\nFichier trop volumineux : 2048 Mo au plus`)
@@ -73,6 +75,41 @@ describe('errorFromResponse : la table des erreurs (contrat, section 1 ; regles.
     expect(errorFromResponse(403, null).retryable).toBe(false)
     expect(errorFromResponse(422, null).retryable).toBe(false)
   })
+})
+
+/*
+ * Tâche 12 (plan frontend-502-et-email-invisible.md, feu vert d'architect) : notre API ne
+ * rend 502 que pour IDAH, toujours avec un `detail` qui est une phrase. Un 502 sans ce
+ * detail vient du mandataire (nginx, API arrêtée) : il dit le service indisponible, et
+ * jamais IDAH. Écrits d'abord par qa ; `it.fails` tant que le défaut existe.
+ */
+describe('errorFromResponse : seul un 502 de notre API parle d’IDAH (tâche 12)', () => {
+  it('un 502 avec un detail qui est une phrase reste upstream, avec la phrase et le detail', () => {
+    const error = errorFromResponse(502, { detail: 'IDAH a refusé la demande' })
+    expect(error.kind).toBe('upstream')
+    expect(error.message).toBe(`${MESSAGES.upstream}\nIDAH a refusé la demande`)
+    expect(error.detail).toBe('IDAH a refusé la demande')
+    expect(error.retryable).toBe(true)
+  })
+
+  // Précision d'architect : une forme de corps sans detail par test.
+  const SANS_DETAIL: [string, unknown][] = [
+    ['corps vide', null],
+    ['page HTML du mandataire', '<html><body><h1>502 Bad Gateway</h1></body></html>'],
+    ["un JSON qui n'est pas le nôtre", { message: 'Bad Gateway' }],
+    ['un detail vide', { detail: '   ' }],
+    ['un detail qui est une liste', { detail: [{ msg: 'x' }] }],
+  ]
+  for (const [forme, corps] of SANS_DETAIL) {
+    it(`un 502 sans detail (${forme}) dit le service indisponible, jamais IDAH`, () => {
+      const error = errorFromResponse(502, corps)
+      expect(error.kind).toBe('unavailable')
+      expect(error.message).toBe(MESSAGES.unavailable)
+      expect(error.message).not.toContain('IDAH')
+      expect(error.detail).toBeNull()
+      expect(error.retryable).toBe(true)
+    })
+  }
 })
 
 describe('toApiError', () => {

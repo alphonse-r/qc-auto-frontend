@@ -22,7 +22,7 @@ describe('E2 Lots', () => {
   it("liste les derniers contrôles, avec la portée, l'origine et les notes fermées sans correction", async () => {
     const { wrapper } = await openLots()
     const rows = wrapper.findAll('tbody tr')
-    expect(rows).toHaveLength(5)
+    expect(rows).toHaveLength(8)
     // Une ligne par contrôle : la colonne dit la date de ce contrôle, pas « le dernier ».
     expect(wrapper.findAll('thead th').map((th) => th.text())).toContain('Date du contrôle')
     const first = rows[0]!.findAll('td').map((cell) => cell.text())
@@ -79,6 +79,9 @@ describe('E2 Lots', () => {
       'Inconnu',
       'Identité non gardée, émetteur : QC-auto',
       'admin-local, jeton admin',
+      'idah-42, session IDAH',
+      'idah-42, session IDAH',
+      'idah-42, session IDAH',
     ])
     // Le nom de la zone ne reprend pas le titre de la section, « Derniers contrôles » : sinon
     // deux régions imbriquées porteraient le même nom (regles.md, section 8).
@@ -143,10 +146,14 @@ describe('E2 Lots', () => {
     expect(router.currentRoute.value.fullPath).toBe('/lots/LOT_DEMO_02')
   })
 
+  // Ligne G (précision 1 d'architect) : le repli ne vaut plus que pour l'admin. Le project
+  // manager reçoit « accès refusé » sur un 403, et aucun repli sur un 404 : ses tests sont
+  // dans RunsProjectManager.spec.ts. Ces deux-ci prouvaient le repli avec le jeton fictif du
+  // project manager ; ils le prouvent désormais avec celui de l'admin.
   it("se replie sur les derniers lots consultés quand GET /runs n'existe pas encore", async () => {
     sessionStorage.setItem(RECENT_LOTS_STORAGE_KEY, JSON.stringify(['LOT_DEMO_02', 'LOT_DEMO_01']))
     const { wrapper } = await openLots(
-      'projectManager',
+      'admin',
       '/lots',
       runsReply({ status: 404, body: { detail: 'Not Found' } }),
     )
@@ -159,7 +166,7 @@ describe('E2 Lots', () => {
   })
 
   it('se replie aussi quand GET /runs est encore fermé à ce profil, et invite à chercher', async () => {
-    const { wrapper } = await openLots('projectManager', '/lots', runsReply({ status: 403 }))
+    const { wrapper } = await openLots('admin', '/lots', runsReply({ status: 403 }))
     expect(wrapper.text()).toContain("Saisissez le nom d'un lot pour voir ses contrôles.")
   })
 
@@ -243,5 +250,30 @@ describe('E2 Lots', () => {
     await wrapper.findAll('nav[aria-label="Pagination"] button')[1]!.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.page).toBe('2')
+  })
+
+  it('montre au project manager « – » pour un contrôle sans projet, et un lien sans projet', async () => {
+    // Le serveur ne lui en rend pas (contrat 0.75) : l'écran ne casse pas pour autant.
+    const run = {
+      run_id: 42,
+      platform: null,
+      platform_project_id: null,
+      dataset: 'LOT_DEMO_01',
+      campaign: null,
+      started_at: '2026-11-14T10:00:00+00:00',
+      origin: 'idah',
+      violations: 7,
+      entry_id: null,
+      media: null,
+      launched_by: null,
+    }
+    const { wrapper } = await openLots(
+      'projectManager',
+      '/lots',
+      runsReply({ status: 200, body: { total: 1, limit: 50, offset: 0, runs: [run] } }),
+    )
+    const cells = wrapper.findAll('tbody tr')[0]!.findAll('td')
+    expect(cells[1]!.text()).toBe('–')
+    expect(cells[0]!.find('a').attributes('href')).toBe('/lots/LOT_DEMO_01')
   })
 })

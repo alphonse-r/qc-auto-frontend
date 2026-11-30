@@ -23,6 +23,9 @@ const ENTRY_2 = '0190a0b1-0000-7000-8000-000000000002'
 const ENTRY_3 = '0190a0b1-0000-7000-8000-000000000003'
 const ENTRY_4 = '0190a0b1-0000-7000-8000-000000000004'
 const ENTRY_5 = '0190a0b1-0000-7000-8000-000000000005'
+const ENTRY_6 = '0190a0b1-0000-7000-8000-000000000006'
+const ENTRY_7 = '0190a0b1-0000-7000-8000-000000000007'
+const ENTRY_8 = '0190a0b1-0000-7000-8000-000000000008'
 
 /**
  * Qui a lancé chaque run, tel qu'un admin le reçoit (contrat 0.20) : un compte admin avec
@@ -43,6 +46,8 @@ export const LAUNCHED_BY = {
 export const RUNS: Record<number, Run> = {
   42: {
     run_id: 42,
+    platform: 'idah',
+    platform_project_id: '101',
     launched_by: LAUNCHED_BY[42],
     scope: {
       entries_total: 22,
@@ -96,10 +101,10 @@ export const RUNS: Record<number, Run> = {
         recipient: 'Développeur',
       },
       {
-        code: 'TRK_ABANDONED',
+        code: 'TRK_SEGMENT_JUMP',
         status: 'SKIPPED_NOT_APPLICABLE',
         violations: 0,
-        reason: 'Information absente du lot : fin de présence des objets (TRACK_END).',
+        reason: 'Information absente du lot : dimensions des images (MEDIA_DIMENSIONS).',
         duration_ms: 0,
         severity: 'LOW',
         recipient: 'Annotateur',
@@ -129,6 +134,8 @@ export const RUNS: Record<number, Run> = {
   },
   43: {
     run_id: 43,
+    platform: 'idah',
+    platform_project_id: '101',
     launched_by: LAUNCHED_BY[43],
     // Un contrôle récent sans avertissement : une liste vide, pas null.
     // Le contrôle d'une vidéo : le lot chargé ne contient qu'elle, et le total est toujours
@@ -165,21 +172,26 @@ export const RUNS: Record<number, Run> = {
     ],
     violations: 1,
     comparison: {
+      // Sur la vidéo 1, le 42 avait quatre alertes, dont l'incohérence d'export du
+      // développeur : trois sont corrigées, une persiste (même objet, même image).
       previous_run_id: 42,
-      previous: 3,
-      fixed: 2,
+      previous: 4,
+      fixed: 3,
       persisting: 1,
       new: 0,
       summary:
-        'Sur cette vidéo, 3 signalement(s) au contrôle précédent : 2 corrigé(s), 1 persistant(s), 0 nouveau(x)',
+        'Sur cette vidéo, 4 signalement(s) au contrôle précédent : 3 corrigé(s), 1 persistant(s), 0 nouveau(x)',
     },
     media: 'video_demo_001.mp4',
     notes: null,
   },
   // Un ancien contrôle, enregistré avant les champs « à faire évoluer » : ils sont absents,
   // et son périmètre et ses avertissements valent null, « non enregistrés » (contrat 0.27).
+  // Sans projet, comme tout contrôle d'avant la PR #55 du backend (contrat 0.75).
   37: {
     run_id: 37,
+    platform: null,
+    platform_project_id: null,
     launched_by: LAUNCHED_BY[37],
     scope: null,
     warnings: null,
@@ -221,9 +233,12 @@ export const RUNS: Record<number, Run> = {
       },
     ],
   },
-  // Un contrôle de fichier sans campagne connue et sans alerte.
+  // Un contrôle de fichier sans campagne connue et sans alerte. Sans projet, comme tout
+  // fichier (contrat 0.75) : le project manager le reçoit comme un contrôle inconnu.
   50: {
     run_id: 50,
+    platform: null,
+    platform_project_id: null,
     launched_by: LAUNCHED_BY[50],
     scope: { entries_total: 1, entries_controlled: 1, entries_by_stage: { review: 1 } },
     warnings: [],
@@ -267,14 +282,131 @@ export const RUNS: Record<number, Run> = {
 RUNS[51] = {
   ...RUNS[50]!,
   run_id: 51,
+  platform: null,
+  platform_project_id: null,
   started_at: '2026-11-11T14:00:00+00:00',
   launched_by: LAUNCHED_BY[51],
+}
+
+// Un contrôle du second projet du project manager fictif (102), qui n'a pas de campagne :
+// réglages par défaut. Une de ses deux alertes vient d'une règle sortie depuis du catalogue
+// (REGLE_RETIREE_DEMO), et sa note a été fermée sans correction : pour lui, elle n'est ni
+// dans les comptes, ni dans les notes (contrat 0.75).
+RUNS[44] = {
+  run_id: 44,
+  platform: 'idah',
+  platform_project_id: '102',
+  launched_by: LAUNCHED_BY[43],
+  scope: { entries_total: 1, entries_controlled: 1, entries_by_stage: { review: 1 } },
+  warnings: [],
+  dataset: 'LOT_PILOTE_01',
+  campaign: null,
+  capabilities: ['MEDIA_DIMENSIONS', 'REFERENTIAL'],
+  tracks: 14,
+  keyframes: 210,
+  origin: 'idah',
+  started_at: '2026-11-10T09:00:00+00:00',
+  entry_id: ENTRY_6,
+  rules: [
+    {
+      code: 'TRK_KEYFRAME_SPACING',
+      status: 'EXECUTED',
+      violations: 1,
+      reason: null,
+      duration_ms: 0.8,
+      severity: 'MEDIUM',
+      recipient: 'Annotateur',
+    },
+    {
+      code: 'REGLE_RETIREE_DEMO',
+      status: 'EXECUTED',
+      violations: 1,
+      reason: null,
+      duration_ms: 0.4,
+      severity: null,
+      recipient: null,
+    },
+  ],
+  violations: 2,
+  comparison: null,
+  media: 'video_demo_201.mp4',
+  notes: { closed_without_fix: 1 },
+}
+
+// Un lot du même nom que celui du contrôle 44, mais dans l'autre projet du project manager
+// fictif (101) : pour lui, « ce nom de lot existe dans plusieurs de vos projets », et
+// jamais le précédent du 44 (contrat 0.77). Sans alerte.
+RUNS[46] = {
+  run_id: 46,
+  platform: 'idah',
+  platform_project_id: '101',
+  launched_by: LAUNCHED_BY[43],
+  scope: { entries_total: 1, entries_controlled: 1, entries_by_stage: { review: 1 } },
+  warnings: [],
+  dataset: 'LOT_PILOTE_01',
+  campaign: null,
+  capabilities: ['MEDIA_DIMENSIONS', 'REFERENTIAL'],
+  tracks: 6,
+  keyframes: 90,
+  origin: 'idah',
+  started_at: '2026-11-08T10:00:00+00:00',
+  entry_id: ENTRY_8,
+  rules: [
+    {
+      code: 'TRK_KEYFRAME_SPACING',
+      status: 'EXECUTED',
+      violations: 0,
+      reason: null,
+      duration_ms: 0.5,
+      severity: 'MEDIUM',
+      recipient: 'Annotateur',
+    },
+  ],
+  violations: 0,
+  comparison: null,
+  media: 'video_demo_202.mp4',
+  notes: null,
+}
+
+// Un contrôle d'un projet qui n'est pas celui du project manager fictif (202) : pour lui,
+// un contrôle inconnu. Réglé par la campagne de ce projet.
+RUNS[45] = {
+  run_id: 45,
+  platform: 'idah',
+  platform_project_id: '202',
+  launched_by: LAUNCHED_BY[43],
+  scope: { entries_total: 1, entries_controlled: 1, entries_by_stage: { review: 1 } },
+  warnings: [],
+  dataset: 'LOT_ESSAI_01',
+  campaign: 'Campagne mal remplie',
+  capabilities: ['MEDIA_DIMENSIONS', 'REFERENTIAL'],
+  tracks: 9,
+  keyframes: 130,
+  origin: 'idah',
+  started_at: '2026-11-09T15:00:00+00:00',
+  entry_id: ENTRY_7,
+  rules: [
+    {
+      code: 'TRK_KEYFRAME_SPACING',
+      status: 'EXECUTED',
+      violations: 0,
+      reason: null,
+      duration_ms: 0.6,
+      severity: 'MEDIUM',
+      recipient: 'Annotateur',
+    },
+  ],
+  violations: 0,
+  comparison: null,
+  media: 'video_demo_301.mp4',
+  notes: null,
 }
 
 /** GET /runs/{run_id}/entries, par identifiant de contrôle. */
 export const RUN_ENTRIES: Record<number, RunEntry[]> = {
   42: [
-    { entry_id: ENTRY_1, media: 'video_demo_001.mp4', violations: 3 },
+    // Quatre alertes : trois espacements d'images-clés et l'incohérence d'export.
+    { entry_id: ENTRY_1, media: 'video_demo_001.mp4', violations: 4 },
     { entry_id: ENTRY_2, media: 'video_demo_002.mp4', violations: 1 },
     { entry_id: ENTRY_3, media: 'video_demo_003.mp4', violations: 1 },
     { entry_id: ENTRY_4, media: 'video_demo_004.mp4', violations: 0 },
@@ -287,6 +419,9 @@ export const RUN_ENTRIES: Record<number, RunEntry[]> = {
   ],
   50: [{ entry_id: 'demo_court_01', media: 'video_demo_101.mp4', violations: 0 }],
   51: [{ entry_id: 'demo_court_01', media: 'video_demo_101.mp4', violations: 0 }],
+  44: [{ entry_id: ENTRY_6, media: 'video_demo_201.mp4', violations: 2 }],
+  45: [{ entry_id: ENTRY_7, media: 'video_demo_301.mp4', violations: 0 }],
+  46: [{ entry_id: ENTRY_8, media: 'video_demo_202.mp4', violations: 0 }],
 }
 
 /** GET /runs/{run_id}/violations, par identifiant de contrôle, triées par règle, vidéo, image. */
@@ -426,6 +561,42 @@ export const RUN_VIOLATIONS: Record<number, Violation[]> = {
   37: [],
   50: [],
   51: [],
+  44: [
+    {
+      // Une règle sortie du catalogue après ce contrôle : l'admin garde l'alerte, le
+      // project manager ne la reçoit pas.
+      rule: 'REGLE_RETIREE_DEMO',
+      idah_name: 'Piéton-5e6f7a8b9c0d',
+      track_id: 'trk-demo-0021',
+      frame: 12,
+      media: 'video_demo_201.mp4',
+      category: 'personne/pieton',
+      annotator: 'annotateur.c@exemple.test',
+      message: "Alerte fictive d'une règle retirée du catalogue.",
+      entry_id: ENTRY_6,
+      note: {
+        id: '0190a0b1-0000-7000-8000-0000000000ad',
+        status: 'resolved',
+        checked_at: '2026-11-10T09:00:00Z',
+        closed_without_fix: true,
+        replies: [],
+      },
+    },
+    {
+      rule: 'TRK_KEYFRAME_SPACING',
+      idah_name: 'Voiture-0a1b2c3d4e5f',
+      track_id: 'trk-demo-0020',
+      frame: 40,
+      media: 'video_demo_201.mp4',
+      category: 'vehicule/voiture',
+      annotator: 'annotateur.demo@exemple.test',
+      message: 'Intervalle 40→51 : 11 images entre deux images-clés (consigne : 5)',
+      entry_id: ENTRY_6,
+      note: null,
+    },
+  ],
+  45: [],
+  46: [],
 }
 
 /** GET /datasets/{dataset}/runs, par nom de lot, du plus récent au plus ancien. */
@@ -435,6 +606,8 @@ export const DATASET_RUNS: Record<string, DatasetRuns> = {
     runs: [
       {
         run_id: 43,
+        platform: 'idah',
+        platform_project_id: '101',
         launched_by: LAUNCHED_BY[43],
         started_at: '2026-11-14T11:30:00+00:00',
         origin: 'idah',
@@ -445,6 +618,8 @@ export const DATASET_RUNS: Record<string, DatasetRuns> = {
       },
       {
         run_id: 42,
+        platform: 'idah',
+        platform_project_id: '101',
         launched_by: LAUNCHED_BY[42],
         started_at: '2026-11-14T10:00:00+00:00',
         origin: 'idah',
@@ -455,6 +630,8 @@ export const DATASET_RUNS: Record<string, DatasetRuns> = {
       },
       {
         run_id: 37,
+        platform: null,
+        platform_project_id: null,
         launched_by: LAUNCHED_BY[37],
         started_at: '2026-11-13T16:00:00+00:00',
         origin: 'idah',
@@ -468,6 +645,8 @@ export const DATASET_RUNS: Record<string, DatasetRuns> = {
     runs: [
       {
         run_id: 50,
+        platform: null,
+        platform_project_id: null,
         launched_by: LAUNCHED_BY[50],
         started_at: '2026-11-12T09:15:00+00:00',
         origin: 'api',
@@ -478,6 +657,8 @@ export const DATASET_RUNS: Record<string, DatasetRuns> = {
       },
       {
         run_id: 51,
+        platform: null,
+        platform_project_id: null,
         launched_by: LAUNCHED_BY[51],
         started_at: '2026-11-11T14:00:00+00:00',
         origin: 'api',
@@ -485,6 +666,52 @@ export const DATASET_RUNS: Record<string, DatasetRuns> = {
         entry_id: null,
         media: null,
         campaign: null,
+      },
+    ],
+  },
+  LOT_PILOTE_01: {
+    dataset: 'LOT_PILOTE_01',
+    runs: [
+      {
+        run_id: 44,
+        platform: 'idah',
+        platform_project_id: '102',
+        launched_by: LAUNCHED_BY[43],
+        started_at: '2026-11-10T09:00:00+00:00',
+        origin: 'idah',
+        violations: 2,
+        entry_id: ENTRY_6,
+        media: 'video_demo_201.mp4',
+        campaign: null,
+      },
+      {
+        run_id: 46,
+        platform: 'idah',
+        platform_project_id: '101',
+        launched_by: LAUNCHED_BY[43],
+        started_at: '2026-11-08T10:00:00+00:00',
+        origin: 'idah',
+        violations: 0,
+        entry_id: ENTRY_8,
+        media: 'video_demo_202.mp4',
+        campaign: null,
+      },
+    ],
+  },
+  LOT_ESSAI_01: {
+    dataset: 'LOT_ESSAI_01',
+    runs: [
+      {
+        run_id: 45,
+        platform: 'idah',
+        platform_project_id: '202',
+        launched_by: LAUNCHED_BY[43],
+        started_at: '2026-11-09T15:00:00+00:00',
+        origin: 'idah',
+        violations: 0,
+        entry_id: ENTRY_7,
+        media: 'video_demo_301.mp4',
+        campaign: 'Campagne mal remplie',
       },
     ],
   },
@@ -497,6 +724,8 @@ export const DATASET_RUNS: Record<string, DatasetRuns> = {
 export const RUN_SUMMARIES: RunSummary[] = [
   {
     run_id: 43,
+    platform: 'idah',
+    platform_project_id: '101',
     launched_by: LAUNCHED_BY[43],
     dataset: 'LOT_DEMO_01',
     campaign: 'Campagne démo',
@@ -508,6 +737,8 @@ export const RUN_SUMMARIES: RunSummary[] = [
   },
   {
     run_id: 42,
+    platform: 'idah',
+    platform_project_id: '101',
     launched_by: LAUNCHED_BY[42],
     dataset: 'LOT_DEMO_01',
     campaign: 'Campagne démo',
@@ -519,6 +750,8 @@ export const RUN_SUMMARIES: RunSummary[] = [
   },
   {
     run_id: 37,
+    platform: null,
+    platform_project_id: null,
     launched_by: LAUNCHED_BY[37],
     dataset: 'LOT_DEMO_01',
     campaign: 'Campagne démo',
@@ -530,6 +763,8 @@ export const RUN_SUMMARIES: RunSummary[] = [
   },
   {
     run_id: 50,
+    platform: null,
+    platform_project_id: null,
     launched_by: LAUNCHED_BY[50],
     dataset: 'LOT_DEMO_02',
     campaign: null,
@@ -541,6 +776,8 @@ export const RUN_SUMMARIES: RunSummary[] = [
   },
   {
     run_id: 51,
+    platform: null,
+    platform_project_id: null,
     launched_by: LAUNCHED_BY[51],
     dataset: 'LOT_DEMO_02',
     campaign: null,
@@ -549,6 +786,45 @@ export const RUN_SUMMARIES: RunSummary[] = [
     violations: 0,
     entry_id: null,
     media: null,
+  },
+  {
+    run_id: 44,
+    platform: 'idah',
+    platform_project_id: '102',
+    launched_by: LAUNCHED_BY[43],
+    dataset: 'LOT_PILOTE_01',
+    campaign: null,
+    started_at: '2026-11-10T09:00:00+00:00',
+    origin: 'idah',
+    violations: 2,
+    entry_id: ENTRY_6,
+    media: 'video_demo_201.mp4',
+  },
+  {
+    run_id: 45,
+    platform: 'idah',
+    platform_project_id: '202',
+    launched_by: LAUNCHED_BY[43],
+    dataset: 'LOT_ESSAI_01',
+    campaign: 'Campagne mal remplie',
+    started_at: '2026-11-09T15:00:00+00:00',
+    origin: 'idah',
+    violations: 0,
+    entry_id: ENTRY_7,
+    media: 'video_demo_301.mp4',
+  },
+  {
+    run_id: 46,
+    platform: 'idah',
+    platform_project_id: '101',
+    launched_by: LAUNCHED_BY[43],
+    dataset: 'LOT_PILOTE_01',
+    campaign: null,
+    started_at: '2026-11-08T10:00:00+00:00',
+    origin: 'idah',
+    violations: 0,
+    entry_id: ENTRY_8,
+    media: 'video_demo_202.mp4',
   },
 ]
 
@@ -621,17 +897,45 @@ export const MY_VIOLATIONS: MyViolation[] = [
 ]
 
 /** GET /datasets : les lots accessibles, sans total. */
+/**
+ * GET /datasets (contrat 0.89) : les lots d'IDAH, chacun avec son projet et son statut lu
+ * dans IDAH. Les quatre statuts, dont null ; un lot au nom illisible ; un lot du projet
+ * d'un autre project manager (202), que le nôtre ne voit pas.
+ */
 export const DATASETS: DatasetList['datasets'] = [
   {
     dataset_id: '0190a0b1-0000-7000-8000-0000000000d1',
     name: 'LOT_DEMO_01',
-    project_id: '0190a0b1-0000-7000-8000-0000000000f1',
-    project: 'Projet démo',
+    project_id: '101',
+    project: 'Projet démo A',
+    status: 'in_progress',
   },
   {
     dataset_id: '0190a0b1-0000-7000-8000-0000000000d2',
     name: 'LOT_DEMO_02',
-    project_id: '0190a0b1-0000-7000-8000-0000000000f1',
-    project: 'Projet démo',
+    project_id: '101',
+    project: 'Projet démo A',
+    status: 'completed',
+  },
+  {
+    dataset_id: '0190a0b1-0000-7000-8000-0000000000d3',
+    name: null,
+    project_id: '101',
+    project: 'Projet démo A',
+    status: null,
+  },
+  {
+    dataset_id: '0190a0b1-0000-7000-8000-0000000000d4',
+    name: 'LOT_PILOTE_01',
+    project_id: '102',
+    project: null,
+    status: 'pending',
+  },
+  {
+    dataset_id: '0190a0b1-0000-7000-8000-0000000000d5',
+    name: 'LOT_ESSAI_01',
+    project_id: '202',
+    project: 'Projet démo C',
+    status: 'completed',
   },
 ]
