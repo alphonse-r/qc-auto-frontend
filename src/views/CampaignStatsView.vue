@@ -23,7 +23,7 @@ import { useRequestQueue } from '@/composables/useRequestQueue'
 import { useResource, type Resource } from '@/composables/useResource'
 import { useStatsExport } from '@/composables/useStatsExport'
 import { useStatsPeriod } from '@/composables/useStatsPeriod'
-import { campaignName } from '@/labels/campaign'
+import { campaignErrorText, campaignName } from '@/labels/campaign'
 import { formatNumber, plural } from '@/labels/format'
 import { statsFileName } from '@/utils/saveFile'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
@@ -202,7 +202,9 @@ function exportTable(table: CampaignExportTable): void {
 
 /** L'alerte d'un téléchargement échoué, sous le bouton de son tableau. */
 const exportError = (table: CampaignExportTable) =>
-  exporter.error.value?.table === table ? exporter.error.value.message : null
+  exporter.error.value?.table === table
+    ? campaignErrorText(exporter.error.value, session.access)
+    : null
 
 /* Ce que l'écran affiche. */
 const refused = computed(() => stats.error.value?.kind === 'forbidden')
@@ -359,7 +361,7 @@ const annotatorsZone = computed(
       />
       <ErrorState
         v-else-if="datasets.error.value"
-        :message="datasets.error.value.message"
+        :message="campaignErrorText(datasets.error.value, session.access)"
         :retryable="datasets.error.value.retryable"
         @retry="retryDatasets"
       />
@@ -446,7 +448,7 @@ const annotatorsZone = computed(
       />
       <ErrorState
         v-else-if="annotators.error.value"
-        :message="annotators.error.value.message"
+        :message="campaignErrorText(annotators.error.value, session.access)"
         :retryable="annotators.error.value.retryable"
         @retry="retryAnnotators"
       />

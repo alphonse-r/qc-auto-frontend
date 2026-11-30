@@ -1,4 +1,5 @@
 import type { Rule } from '@/api/types'
+import type { AccessType } from '@/auth/access'
 import { formatSetting } from '@/labels/format'
 
 /**
@@ -143,4 +144,25 @@ export const NO_CAMPAIGN_SCREEN_WARNING =
 
 export function warningText(warning: string): string {
   return warning === NO_CAMPAIGN_SERVER_WARNING ? NO_CAMPAIGN_SCREEN_WARNING : warning
+}
+
+/**
+ * La phrase de l'écran pour des réglages introuvables : celle du détail, aussi pour un 404
+ * des routes qui en dépendent (historique, tableaux, export). Le `detail` du serveur dit
+ * « Campagne 42 inconnue », un mot que l'écran n'emploie plus ; il n'est jamais affiché. Un
+ * project manager qui perd son projet pendant qu'il regarde l'écran reçoit ce 404 alors
+ * que le détail avait répondu (revue d'architect, condition 3).
+ */
+export function campaignMissingText(access: AccessType | null): string {
+  return access === 'admin'
+    ? "Ces réglages n'existent pas ou n'existent plus."
+    : 'Ces réglages sont introuvables, ou ne vous sont pas ouverts.'
+}
+
+/** Le message d'une erreur sur une route de ces réglages : la phrase de l'écran pour un 404. */
+export function campaignErrorText(
+  error: { status: number | null; message: string },
+  access: AccessType | null,
+): string {
+  return error.status === 404 ? campaignMissingText(access) : error.message
 }
