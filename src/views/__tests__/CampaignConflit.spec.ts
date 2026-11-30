@@ -75,7 +75,7 @@ describe('Un 409 des campagnes : la phrase de l’écran, jamais le detail', () 
     expect(page(wrapper)).not.toMatch(/émarr/i)
   })
 
-  it('Nouvelle campagne : le nom pris, sous le champ', async () => {
+  it('Nouveaux réglages de contrôle : le nom pris, sous le champ', async () => {
     const { wrapper } = await open('/campagnes/nouvelle', {
       overrides: { 'POST /campaigns': DETAIL_409 },
     })
@@ -87,6 +87,6 @@ describe('Un 409 des campagnes : la phrase de l’écran, jamais le detail', () 
     await flushPromises()
     expect(page(wrapper)).not.toMatch(/émarr/i)
     expect(page(wrapper)).not.toContain('Campagne déjà démarrée')
-    expect(page(wrapper)).toContain('Une campagne de ce nom existe déjà dans ce projet.')
+    expect(page(wrapper)).toContain('Des réglages de ce nom existent déjà dans ce projet.')
   })
 })

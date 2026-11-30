@@ -13,7 +13,7 @@ import { mountAs } from '../../../tests/support/mountAs'
  * fichier de campagne, pas à l'écran. », sans champ ni bouton ; un réglage voisin ne
  * l'envoie pas (le serveur le refuserait, 422).
  */
-const PHRASE = "Se règle dans le fichier de campagne, pas à l'écran."
+const PHRASE = "Se règle côté serveur, pas à l'écran."
 
 async function detailWithTextParam(): Promise<FakeReply> {
   const fake = createFakeTransport({ baseUrl: TEST_API_BASE_URL })

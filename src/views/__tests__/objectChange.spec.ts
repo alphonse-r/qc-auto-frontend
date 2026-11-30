@@ -75,7 +75,7 @@ describe("Un autre objet dans l'adresse, sans quitter l'écran", () => {
       })
       expect(wrapper.find('main h1').text()).toBe('Campagne démo')
       await go(router, '/campagnes/9')
-      expect(wrapper.find('main h1').text()).toBe('Campagne n° 9')
+      expect(wrapper.find('main h1').text()).toBe('Réglages n° 9')
       expect(wrapper.text()).not.toContain('Campagne démo')
     })
   }

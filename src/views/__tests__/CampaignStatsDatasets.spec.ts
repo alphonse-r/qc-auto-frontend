@@ -52,7 +52,7 @@ const CAMPAGNE_9 = '/campagnes/9/statistiques'
 const PERIODE = '?du=2026-10-18&au=2026-11-16'
 const LOTS = 'Alertes par lot'
 const ANNOTATEURS = 'Alertes par annotateur'
-const AUCUN_LOT = 'Aucun lot contrôlé pour cette campagne à cette date.'
+const AUCUN_LOT = 'Aucun lot contrôlé avec ces réglages à cette date.'
 const TROP_DE_CALCULS = 'Trop de calculs de statistiques en cours, réessayez dans un instant'
 const COLONNES = [
   'Lot',
@@ -417,9 +417,7 @@ describe("Statistiques d'une campagne : quand il n'y a pas de lot à montrer", (
     const { wrapper, demandes } = await ouvrir(CAMPAGNE_9 + PERIODE)
     expect(routes(demandes)).not.toContain('datasets')
     expect(absente(wrapper, LOTS)).toBe(true)
-    expect(wrapper.find('main').text()).toContain(
-      'Aucun contrôle pour cette campagne à cette date.',
-    )
+    expect(wrapper.find('main').text()).toContain('Aucun contrôle avec ces réglages à cette date.')
     expect(wrapper.find('main').text()).not.toContain(AUCUN_LOT)
   })
 

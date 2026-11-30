@@ -110,7 +110,7 @@ describe('linkedProjectText, la ligne « Projet lié »', () => {
       [null, '101'],
     ] as const) {
       expect(linkedProjectText(platform, id), `${platform} ${id}`).toBe(
-        'aucun : aucun project manager ne voit cette campagne',
+        'aucun : aucun project manager ne voit ces réglages',
       )
     }
   })

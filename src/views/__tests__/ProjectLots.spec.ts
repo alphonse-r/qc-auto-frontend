@@ -112,7 +112,7 @@ describe('L’écran d’un projet : « Lots du projet »', () => {
   it('pour lui : la zone vient après « Derniers contrôles », une page du projet', async () => {
     const { wrapper, demandes } = await ouvrir('/projets/101')
     expect(wrapper.findAll('main h2').map((h) => h.text())).toEqual([
-      'Campagnes du projet',
+      'Réglages de contrôle du projet',
       'Derniers contrôles',
       TITRE_DE_LA_ZONE,
     ])
@@ -233,7 +233,7 @@ describe('« Lots du projet » échoue seule (précision 2)', () => {
       expect(lots(wrapper).find('[role="alert"]').exists()).toBe(true)
       expect(lots(wrapper).find('[role="alert"]').text()).toContain(phrase)
       expect(texte(wrapper)).not.toContain(ECRAN_REFUSE)
-      expect(zone(wrapper, 'Campagnes du projet').text()).toContain('Campagne démo')
+      expect(zone(wrapper, 'Réglages de contrôle du projet').text()).toContain('Campagne démo')
       expect(
         zone(wrapper, 'Derniers contrôles')
           .findAll('a')

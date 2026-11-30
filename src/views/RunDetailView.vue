@@ -22,7 +22,7 @@ import TableScroll from '@/components/common/TableScroll.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { originLabel, ruleRan } from '@/labels'
-import { runCampaignLabel } from '@/labels/campaign'
+import { runCampaignLabel, warningText } from '@/labels/campaign'
 import { formatNumber, formatRange, plural } from '@/labels/format'
 import { lotRoute } from '@/router/lotLink'
 
@@ -257,7 +257,7 @@ function scopeLine(current: Run): string {
         <div>
           <h3 class="font-semibold">Avertissements du contrôle</h3>
           <p v-for="(warning, index) in data.warnings" :key="index" class="api-text mt-1">
-            {{ warning }}
+            {{ warningText(warning) }}
           </p>
         </div>
       </div>

@@ -447,7 +447,7 @@ async function explainConflict(
 }
 
 const title = computed(() =>
-  read.value ? campaignName(read.value) : `Campagne n° ${campaignId.value}`,
+  read.value ? campaignName(read.value) : `Réglages n° ${campaignId.value}`,
 )
 
 const loadError = computed(() => (read.value === null ? campaign.error.value : null))
@@ -491,16 +491,16 @@ const changeLine = computed(() => {
   <BreadcrumbNav
     v-if="!blocked"
     :items="[
-      { label: 'Campagnes', to: { name: 'campaigns' } },
+      { label: 'Réglages de contrôle', to: { name: 'campaigns' } },
       { label: title, to: { name: 'campaign', params: { campaignId } } },
-      { label: 'Configurer' },
+      { label: 'Modifier' },
     ]"
   />
   <div class="page-header">
     <div class="flex min-w-0 items-start gap-4">
       <span class="icon-tile mt-0.5 hidden sm:grid"><AppIcon name="sliders" class="size-5" /></span>
       <div class="min-w-0">
-        <h1 tabindex="-1" class="page-title api-text">Configurer · {{ title }}</h1>
+        <h1 tabindex="-1" class="page-title api-text">Modifier · {{ title }}</h1>
         <p v-if="read" class="mt-2">
           <CampaignState :state="read.state" :started-at="read.started_at" />
         </p>
@@ -513,12 +513,12 @@ const changeLine = computed(() => {
   <EmptyState v-else-if="gone || loadError?.kind === 'notFound'" icon="search">
     {{
       session.access === 'admin'
-        ? "Cette campagne n'existe pas ou n'existe plus."
-        : 'Cette campagne est introuvable, ou ne vous est pas ouverte.'
+        ? "Ces réglages n'existent pas ou n'existent plus."
+        : 'Ces réglages sont introuvables, ou ne vous sont pas ouverts.'
     }}
     <template #action>
       <RouterLink :to="{ name: 'campaigns' }" class="btn btn-secondary no-underline"
-        ><AppIcon name="arrow-left" class="size-4" />Retour aux campagnes</RouterLink
+        ><AppIcon name="arrow-left" class="size-4" />Retour à la liste</RouterLink
       >
     </template>
   </EmptyState>
@@ -539,7 +539,7 @@ const changeLine = computed(() => {
     @retry="catalogue.reload"
   />
 
-  <LoadingState v-else-if="read === null" label="Chargement de la campagne…" />
+  <LoadingState v-else-if="read === null" label="Chargement des réglages…" />
 
   <form
     v-else
@@ -647,10 +647,10 @@ const changeLine = computed(() => {
                   type="checkbox"
                   @change="onToggle(rule)"
                 />
-                <label :for="`ecarter-${rule.code}`">Écarter cette règle pour la campagne</label>
+                <label :for="`ecarter-${rule.code}`">Écarter cette règle dans ces réglages</label>
               </div>
               <p v-if="checked[rule.code] && paramsOf(rule).length > 0" class="help field-help">
-                Seuils masqués : la règle est écartée pour cette campagne.
+                Seuils masqués : la règle est écartée dans ces réglages.
               </p>
               <template v-else-if="!checked[rule.code]">
                 <!-- L'entrée de la règle, illisible : montrée telle quelle, effacée par un geste. -->
@@ -728,7 +728,7 @@ const changeLine = computed(() => {
                 <AppIcon name="lock" class="size-4 text-slate-500" />Réglée par l'équipe QC-auto.
               </p>
               <p v-if="read.disabled_rules.includes(rule.code)" class="text-sm text-slate-600">
-                Écartée pour cette campagne.
+                Écartée dans ces réglages.
               </p>
               <ul
                 v-else-if="paramsOf(rule).length > 0"
@@ -750,7 +750,7 @@ const changeLine = computed(() => {
                   class="visually-hidden"
                   >.</span
                 >
-                <span>Se règle dans le fichier de campagne, pas à l'écran.</span>
+                <span>Se règle côté serveur, pas à l'écran.</span>
               </li>
             </ul>
           </section>
@@ -768,7 +768,7 @@ const changeLine = computed(() => {
           <h3 :id="`regle-${code}`">
             <code class="api-text code-chip">{{ code }}</code>
           </h3>
-          <p>Écartée pour cette campagne, et sortie du catalogue des règles.</p>
+          <p>Écartée dans ces réglages, et sortie du catalogue des règles.</p>
           <p v-if="read.right === 'admin'">
             Ce code n'est plus dans le catalogue : il sera retiré de la liste dès que vous
             enregistrerez les règles écartées.

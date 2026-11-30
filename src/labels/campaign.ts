@@ -102,7 +102,7 @@ export function thresholdRows(thresholds: unknown, rules: Rule[] | null): Thresh
  * campagne serait inatteignable.
  */
 export function campaignName(campaign: { id: number; name: string }): string {
-  return campaign.name.trim() !== '' ? campaign.name : `Campagne n° ${campaign.id} (sans nom)`
+  return campaign.name.trim() !== '' ? campaign.name : `Réglages n° ${campaign.id} (sans nom)`
 }
 
 /**
@@ -113,18 +113,34 @@ export function campaignName(campaign: { id: number; name: string }): string {
  */
 export function linkedProjectText(platform: string | null, projectId: string | null): string {
   if (platform === null || projectId === null) {
-    return 'aucun : aucun project manager ne voit cette campagne'
+    return 'aucun : aucun project manager ne voit ces réglages'
   }
   return `${platform}, identifiant ${projectId}`
 }
 
 /**
- * Le nom de la campagne d'un contrôle, là où il s'affiche (lancement, détail) : « sans
- * campagne » pour un lot qu'aucune campagne ne retenait (`campaign` à null, contrat 0.94),
+ * Le nom des réglages de contrôle d'un contrôle, là où il s'affiche (lancement, détail,
+ * statistiques) : « Sans réglages de contrôle » quand l'API rend `campaign` à null (lot sans
+ * campagne, contrat 0.94, ou contrôle de la ligne de commande avec un fichier de réglages),
  * jamais un nom vide. Un nom reçu s'affiche tel quel, comme du texte.
  */
-export const NO_CAMPAIGN_LABEL = 'sans campagne'
+export const NO_CAMPAIGN_LABEL = 'Sans réglages de contrôle'
 
 export function runCampaignLabel(campaign: string | null): string {
   return campaign === null || campaign.trim() === '' ? NO_CAMPAIGN_LABEL : campaign
+}
+
+/**
+ * L'avertissement constant du serveur pour un lot sans campagne (contrat 0.94), et la phrase
+ * que l'écran montre à sa place : l'API garde le mot « campagne », l'écran dit « réglages de
+ * contrôle » (vocabulaire validé, docs/ux/vocabulaire-reglages-de-controle.md). La phrase
+ * est reconnue en entier et à l'identique ; tout autre avertissement s'affiche tel quel.
+ */
+export const NO_CAMPAIGN_SERVER_WARNING =
+  "Aucune campagne ne correspond à ce lot : il est contrôlé avec les réglages par défaut (consigne d'images-clés déduite du lot, aucun contrôle écarté)."
+export const NO_CAMPAIGN_SCREEN_WARNING =
+  "Aucun réglage de contrôle ne correspond à ce lot : il est contrôlé avec les réglages par défaut (consigne d'images-clés déduite du lot, aucune règle écartée)."
+
+export function warningText(warning: string): string {
+  return warning === NO_CAMPAIGN_SERVER_WARNING ? NO_CAMPAIGN_SCREEN_WARNING : warning
 }

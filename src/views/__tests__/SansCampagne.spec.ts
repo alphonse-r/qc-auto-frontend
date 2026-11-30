@@ -2,7 +2,12 @@ import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import App from '@/App.vue'
-import { runCampaignLabel } from '@/labels/campaign'
+import {
+  NO_CAMPAIGN_SCREEN_WARNING,
+  NO_CAMPAIGN_SERVER_WARNING,
+  runCampaignLabel,
+  warningText,
+} from '@/labels/campaign'
 import { RUNS } from '@/mocks/fixtures/runs'
 import { NO_CAMPAIGN_WARNING } from '@/mocks/transport'
 import { mountAs } from '../../../tests/support/mountAs'
@@ -13,30 +18,47 @@ import { mountAs } from '../../../tests/support/mountAs'
  * de `warnings` se lit comme du texte, au lancement comme au détail.
  */
 describe('Un contrôle sans campagne', () => {
-  it('le libellé : « sans campagne » pour null ou un nom vide, le nom reçu sinon', () => {
-    expect(runCampaignLabel(null)).toBe('sans campagne')
-    expect(runCampaignLabel('  ')).toBe('sans campagne')
+  it('le libellé : « Sans réglages de contrôle » pour null ou un nom vide, le nom reçu sinon', () => {
+    expect(runCampaignLabel(null)).toBe('Sans réglages de contrôle')
+    expect(runCampaignLabel('  ')).toBe('Sans réglages de contrôle')
     expect(runCampaignLabel('Campagne exemple A')).toBe('Campagne exemple A')
   })
 
-  it('au lancement : le succès dit « sans campagne » et montre la phrase du serveur', async () => {
+  it("au lancement : le succès dit « Sans réglages de contrôle » et montre la phrase de l'écran", async () => {
     const { wrapper } = await mountAs('admin', App, '/lancer?lot=sans-campagne')
     await flushPromises()
     await wrapper.find('main form').trigger('submit')
     await flushPromises()
     const success = wrapper.find('.success')
     expect(success.exists()).toBe(true)
-    expect(success.find('.success-title').text()).toMatch(/· sans campagne$/)
-    expect(success.text()).toContain(NO_CAMPAIGN_WARNING)
+    expect(success.find('.success-title').text()).toMatch(/· Sans réglages de contrôle$/)
+    expect(success.text()).toContain(NO_CAMPAIGN_SCREEN_WARNING)
+    expect(success.text()).not.toContain(NO_CAMPAIGN_WARNING)
   })
 
-  it('au détail : l’étiquette « sans campagne » et la phrase dans les avertissements', async () => {
+  it('au détail : l’étiquette « Sans réglages de contrôle » et la phrase de l’écran', async () => {
     const run = { ...RUNS[42]!, campaign: null, warnings: [NO_CAMPAIGN_WARNING] }
     const { wrapper } = await mountAs('admin', App, '/controles/42', {
       fake: { overrides: { 'GET /runs/42': { status: 200, body: run } } },
     })
     await flushPromises()
-    expect(wrapper.find('main .page-header').text()).toContain('sans campagne')
-    expect(wrapper.find('main .warnings').text()).toContain(NO_CAMPAIGN_WARNING)
+    expect(wrapper.find('main .page-header').text()).toContain('Sans réglages de contrôle')
+    expect(wrapper.find('main .warnings').text()).toContain(NO_CAMPAIGN_SCREEN_WARNING)
+    expect(wrapper.find('main .warnings').text()).not.toContain(NO_CAMPAIGN_WARNING)
+  })
+
+  it('la phrase du serveur, reconnue en entier : celle du contrat 0.94 ; une voisine reste telle quelle', () => {
+    // La phrase exacte du contrat, telle que le faux serveur la rend.
+    expect(NO_CAMPAIGN_SERVER_WARNING).toBe(NO_CAMPAIGN_WARNING)
+    expect(warningText(NO_CAMPAIGN_WARNING)).toBe(NO_CAMPAIGN_SCREEN_WARNING)
+    for (const voisine of [
+      NO_CAMPAIGN_WARNING.slice(0, -1),
+      `${NO_CAMPAIGN_WARNING} `,
+      NO_CAMPAIGN_WARNING.replace('Aucune', 'aucune'),
+      'Aucune campagne ne correspond à ce lot.',
+      'Une autre phrase du serveur.',
+    ]) {
+      expect(warningText(voisine), voisine).toBe(voisine)
+    }
   })
 })

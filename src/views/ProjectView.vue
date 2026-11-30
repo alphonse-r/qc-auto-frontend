@@ -137,17 +137,17 @@ const refused = computed(() => campaigns.error.value?.kind === 'forbidden')
   <template v-else>
     <section aria-labelledby="project-campaigns-title" class="card mb-8 overflow-hidden">
       <div class="card-header">
-        <h2 id="project-campaigns-title" class="section-title">Campagnes du projet</h2>
+        <h2 id="project-campaigns-title" class="section-title">Réglages de contrôle du projet</h2>
         <p v-if="session.allows('campaign.create')">
           <RouterLink
             :to="{ name: 'campaign-new', query: { projet: projectId } }"
             class="action-link"
-            >Nouvelle campagne dans ce projet</RouterLink
+            >Nouveaux réglages dans ce projet</RouterLink
           >
         </p>
       </div>
       <div v-if="campaigns.loading.value || campaigns.error.value" class="px-5">
-        <LoadingState v-if="campaigns.loading.value" label="Chargement des campagnes…" />
+        <LoadingState v-if="campaigns.loading.value" label="Chargement de la liste…" />
         <ErrorState
           v-else-if="campaigns.error.value"
           :message="campaigns.error.value.message"
@@ -157,7 +157,7 @@ const refused = computed(() => campaigns.error.value?.kind === 'forbidden')
       </div>
       <template v-else-if="campaigns.data.value">
         <div v-if="campaigns.data.value.total === 0" class="card-body">
-          <EmptyState icon="target">Aucune campagne n'est liée à ce projet.</EmptyState>
+          <EmptyState icon="target">Aucun réglage de contrôle n'est lié à ce projet.</EmptyState>
         </div>
         <template v-else>
           <CampaignsTable :campaigns="campaigns.data.value.campaigns" />

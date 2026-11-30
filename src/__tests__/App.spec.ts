@@ -33,8 +33,8 @@ const SCREENS: { path: string; open: readonly AccessType[] }[] = [
 
 const MENUS: Record<AccessType, string[]> = {
   operator: ['Mes alertes'],
-  projectManager: ['Projets', 'Lots', 'Campagnes', 'Statistiques'],
-  admin: ['Lots', 'Campagnes', 'Projets', 'Lancer un contrôle', 'Statistiques'],
+  projectManager: ['Projets', 'Lots', 'Réglages de contrôle', 'Statistiques'],
+  admin: ['Lots', 'Réglages de contrôle', 'Projets', 'Lancer un contrôle', 'Statistiques'],
 }
 
 /**
@@ -147,8 +147,8 @@ describe('la coquille', () => {
     await router.push('/campagnes')
     await new Promise((resolve) => setTimeout(resolve))
     expect(document.activeElement?.tagName).toBe('H1')
-    expect(document.activeElement?.textContent).toBe('Campagnes')
-    expect(document.title).toBe('Campagnes · QC-auto')
+    expect(document.activeElement?.textContent).toBe('Réglages de contrôle')
+    expect(document.title).toBe('Réglages de contrôle · QC-auto')
   })
 
   it('se déconnecter oublie la personne et ramène à la connexion', async () => {

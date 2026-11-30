@@ -48,7 +48,7 @@ describe('La page du démarrage : compléments', () => {
     const { wrapper } = await open('/campagnes/11/demarrer', 'admin', {
       'GET /campaigns/11': { status: 404, body: { detail: 'Campagne 11 inconnue' } },
     })
-    expect(text(wrapper)).toContain("Cette campagne n'existe pas ou n'existe plus.")
+    expect(text(wrapper)).toContain("Ces réglages n'existent pas ou n'existent plus.")
   })
 
   it("le détail en panne : l'état d'erreur avec « Réessayer », sans formulaire", async () => {
@@ -82,7 +82,7 @@ describe('La page du démarrage : compléments', () => {
     expect(wrapper.find('main form').exists()).toBe(false)
     await section.find('[role="alert"] button').trigger('click')
     await flushPromises()
-    expect(text(wrapper)).toContain('Aucune autre campagne aux réglages actifs dans ce projet.')
+    expect(text(wrapper)).toContain('Aucun autre réglage actif dans ce projet.')
     expect(wrapper.find('main form').exists()).toBe(true)
   })
 
@@ -91,7 +91,7 @@ describe('La page du démarrage : compléments', () => {
     const { wrapper } = await open('/campagnes/11/demarrer', 'projectManager', {
       'GET /campaigns': held.handler,
     })
-    expect(text(wrapper)).toContain('Chargement des campagnes')
+    expect(text(wrapper)).toContain('Chargement de la liste')
     expect(wrapper.find('main form').exists()).toBe(false)
     held.liberer({ status: 200, body: { total: 0, limit: 1000, offset: 0, campaigns: [] } })
     await flushPromises()

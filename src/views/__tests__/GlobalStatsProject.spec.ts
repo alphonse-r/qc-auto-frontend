@@ -32,7 +32,7 @@ import {
  *   `GET /projects` avec `limit=1000` ; un lien de retour vers l'écran du projet ;
  * - un identifiant hors de la forme du contrat : « Projet introuvable. », sans aucune
  *   demande et sans recopier la valeur (précision 2) ;
- * - un tableau vide : « Aucune campagne n'est liée à ce projet. », pour le project manager
+ * - un tableau vide : « Aucun réglage de contrôle n'est lié à ce projet. », pour le project manager
  *   comme pour l'admin (précision 4) ;
  * - une autre période ou une autre page garde le projet ;
  * - le fichier : `statistiques-projet-101-<table>-<jour>.csv` ;
@@ -52,7 +52,7 @@ const PROJETS = 'GET /projects'
 // Le catalogue des règles : noté aussi, pour qu'« aucune demande » le compte.
 const REGLES = 'GET /rules'
 const NOM_101 = 'Projet démo A'
-const VIDE_PROJET = "Aucune campagne n'est liée à ce projet."
+const VIDE_PROJET = "Aucun réglage de contrôle n'est lié à ce projet."
 const INTROUVABLE = 'Projet introuvable.'
 const IDAH_INJOIGNABLE = 'IDAH ne répond pas pour le moment'
 const PERIODE = { from: '2026-10-18', to: '2026-11-16' }
@@ -73,7 +73,7 @@ const texte = (wrapper: VueWrapper) => wrapper.find('main').text()
 const titre = (wrapper: VueWrapper) => wrapper.find('main h1').text()
 const de = (demandes: Demande[], route: string) => demandes.filter((d) => d.route === route)
 const campagnes = (wrapper: VueWrapper) =>
-  lignes(zone(wrapper, 'Alertes par campagne')).map((tr) => tr.find('th, td').text())
+  lignes(zone(wrapper, 'Alertes par réglages de contrôle')).map((tr) => tr.find('th, td').text())
 
 /**
  * Les statistiques du projet 101 pour le project manager, sur une période fixe : celle du
@@ -116,11 +116,11 @@ describe("Statistiques d'un projet : le projet dans l'adresse", () => {
     expect(de(demandes, PROJETS).map((d) => d.query.limit)).toEqual(['1000'])
   })
 
-  it('pour l’admin : l’identifiant au titre, la campagne de ce projet, jamais « Sans campagne »', async () => {
+  it('pour l’admin : l’identifiant au titre, la campagne de ce projet, jamais « Sans réglages de contrôle »', async () => {
     const { wrapper } = await ouvrir(`${ENSEMBLE}?projet=202`, {}, 'admin')
     expect(titre(wrapper)).toBe('Statistiques · identifiant 202')
     expect(campagnes(wrapper)).toEqual(['Campagne mal remplie'])
-    expect(texte(wrapper)).not.toContain('Sans campagne')
+    expect(texte(wrapper)).not.toContain('Sans réglages de contrôle')
   })
 
   it('un lien de retour vers l’écran du projet', async () => {
@@ -184,7 +184,7 @@ describe("Statistiques d'un projet : le projet dans l'adresse", () => {
     pm.wrapper.unmount()
     const admin = await ouvrir(`${ENSEMBLE}?projet=999`, {}, 'admin')
     expect(texte(admin.wrapper)).toContain(VIDE_PROJET)
-    expect(texte(admin.wrapper)).not.toContain('Aucune campagne.')
+    expect(texte(admin.wrapper)).not.toContain('Aucun réglage de contrôle enregistré.')
   })
 })
 
@@ -256,7 +256,7 @@ describe("Statistiques d'un projet : le projet gardé", () => {
         [STATS]: stats101(),
         [EXPORT]: { status: 200, rawBody: 'campagne\r\n', contentType: 'text/csv; charset=utf-8' },
       })
-      const bouton = zone(wrapper, 'Alertes par campagne')
+      const bouton = zone(wrapper, 'Alertes par réglages de contrôle')
         .findAll('button')
         .find((b) => b.text().startsWith('Télécharger en CSV'))
       await bouton!.trigger('click')
@@ -305,14 +305,14 @@ describe("Statistiques d'un projet : d'un projet à l'autre (précision 7)", () 
     const { wrapper, router, demandes } = await ouvrir(`${ENSEMBLE}?projet=202`, {}, 'admin')
     await aller(router, ENSEMBLE)
     expect(titre(wrapper)).toBe('Statistiques')
-    expect(campagnes(wrapper)).toContain('Sans campagne')
+    expect(campagnes(wrapper)).toContain('Sans réglages de contrôle')
     expect(campagnes(wrapper)).toContain('Campagne démo')
     expect(de(demandes, STATS).at(-1)?.query).not.toHaveProperty('project')
   })
 
   it('de l’ensemble à un projet : la ligne sans campagne et les autres campagnes partent', async () => {
     const { wrapper, router } = await ouvrir(ENSEMBLE, {}, 'admin')
-    expect(campagnes(wrapper)).toContain('Sans campagne')
+    expect(campagnes(wrapper)).toContain('Sans réglages de contrôle')
     await aller(router, `${ENSEMBLE}?projet=202`)
     expect(titre(wrapper)).toBe('Statistiques · identifiant 202')
     expect(campagnes(wrapper)).toEqual(['Campagne mal remplie'])

@@ -198,7 +198,7 @@ describe('E9 Campagne : campagne et catalogue', () => {
     const { wrapper } = await open('admin', '/campagnes/3', {
       overrides: { 'GET /campaigns/3': campaign.handler, 'GET /rules': { status: 503 } },
     })
-    expect(wrapper.text()).toContain('Chargement de la campagne…')
+    expect(wrapper.text()).toContain('Chargement des réglages…')
     expect(wrapper.find('.notice').exists()).toBe(false)
     expect(hasAlert(wrapper)).toBe(false)
     await campaign.release(ok(await normal('admin').getCampaign(3)))

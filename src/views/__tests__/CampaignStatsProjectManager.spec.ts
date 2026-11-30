@@ -22,7 +22,7 @@ import { lignes, nombres, zone } from '../../../tests/support/statistiques'
  * d'autre. Les tests sans marque sont des témoins.
  *
  * Ce que l'écran doit tenir pour lui (`mountAs('projectManager')`, faux serveur `bb0e276`) :
- * - E9 lui montre « Statistiques de la campagne » ; l'écran garde son titre et son fil
+ * - E9 lui montre « Statistiques de ces réglages » ; l'écran garde son titre et son fil
  *   d'Ariane vers ses campagnes ; son menu, avec « Statistiques » depuis l'écran d'ensemble
  *   pour lui (la précision 3 de la tâche 11 est tombée) ;
  * - ses chiffres, filtrés par le serveur et affichés tels quels (précision 2) : la photo,
@@ -44,8 +44,8 @@ const PM: AccessType = 'projectManager'
 const CAMPAGNE_3 = '/campagnes/3/statistiques'
 const CAMPAGNE_7 = '/campagnes/7/statistiques'
 const CAMPAGNE_9 = '/campagnes/9/statistiques'
-const INTROUVABLE_PM = 'Cette campagne est introuvable, ou ne vous est pas ouverte.'
-const INTROUVABLE_ADMIN = "Cette campagne n'existe pas ou n'existe plus."
+const INTROUVABLE_PM = 'Ces réglages sont introuvables, ou ne vous sont pas ouverts.'
+const INTROUVABLE_ADMIN = "Ces réglages n'existent pas ou n'existent plus."
 const TROP_DE_TENTATIVES = 'Trop de tentatives. Réessayez dans un instant.'
 const IDAH_INJOIGNABLE = 'IDAH ne répond pas pour le moment'
 const TELECHARGER = 'Télécharger en CSV'
@@ -132,9 +132,9 @@ function ligne(element: DOMWrapper<Element>, libelle: string): DOMWrapper<Elemen
 // --------------------------------------------------------------------------
 
 describe("Statistiques d'une campagne, pour le project manager : l'accès et les liens", () => {
-  it('E9 lui montre « Statistiques de la campagne », qui mène à l’écran de sa campagne', async () => {
+  it('E9 lui montre « Statistiques de ces réglages », qui mène à l’écran de sa campagne', async () => {
     const { wrapper, router } = await ouvrir('/campagnes/3')
-    const lien = wrapper.findAll('main a').find((a) => a.text() === 'Statistiques de la campagne')
+    const lien = wrapper.findAll('main a').find((a) => a.text() === 'Statistiques de ces réglages')
     expect(lien?.attributes('href')).toBe(CAMPAGNE_3)
     await lien!.trigger('click')
     await flushPromises()
@@ -149,7 +149,7 @@ describe("Statistiques d'une campagne, pour le project manager : l'accès et les
     expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
     const fil = wrapper.find('nav[aria-label="Fil d\'Ariane"]')
     expect(fil.findAll('li').map((li) => li.text())).toEqual([
-      'Campagnes',
+      'Réglages de contrôle',
       'Campagne démo',
       'Statistiques',
     ])
@@ -160,7 +160,7 @@ describe("Statistiques d'une campagne, pour le project manager : l'accès et les
     expect(wrapper.findAll('header nav a').map((a) => a.text())).toEqual([
       'Projets',
       'Lots',
-      'Campagnes',
+      'Réglages de contrôle',
       'Statistiques',
     ])
   })
@@ -335,7 +335,7 @@ describe("Statistiques d'une campagne, pour le project manager : les refus et le
     })
   }
 
-  it("témoin : l'admin garde « Cette campagne n'existe pas ou n'existe plus. »", async () => {
+  it("témoin : l'admin garde « Ces réglages n'existent pas ou n'existent plus. »", async () => {
     const { wrapper } = await ouvrir('/campagnes/42/statistiques', {}, 'admin')
     expect(texte(wrapper)).toContain(INTROUVABLE_ADMIN)
     expect(texte(wrapper)).not.toContain(INTROUVABLE_PM)

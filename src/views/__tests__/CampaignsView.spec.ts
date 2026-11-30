@@ -32,10 +32,10 @@ const listReply = (campaigns: unknown[], total = campaigns.length) => ({
 describe("E8 Campagnes, en lecture seule pour l'admin", () => {
   it('liste les campagnes avec leur motif, leurs comptes et leur date de création', async () => {
     const { wrapper } = await openList()
-    expect(wrapper.find('main h1').text()).toBe('Campagnes')
-    expect(wrapper.find('[data-page-count]').text()).toBe('4 campagnes')
+    expect(wrapper.find('main h1').text()).toBe('Réglages de contrôle')
+    expect(wrapper.find('[data-page-count]').text()).toBe('Réglages de contrôle : 4')
     expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual([
-      'Campagne',
+      'Réglages de contrôle',
       'État',
       'Lots concernés (motif)',
       'Règles désactivées',
@@ -59,9 +59,9 @@ describe("E8 Campagnes, en lecture seule pour l'admin", () => {
       '/campagnes/9',
       '/campagnes/7',
     ])
-    expect(wrapper.find('[role="region"][aria-label="Tableau des campagnes"] table').exists()).toBe(
-      true,
-    )
+    expect(
+      wrapper.find('[role="region"][aria-label="Tableau des réglages de contrôle"] table').exists(),
+    ).toBe(true)
   })
 
   it('affiche le motif comme du texte, sans en déduire aucun lot', async () => {
@@ -88,8 +88,8 @@ describe("E8 Campagnes, en lecture seule pour l'admin", () => {
       ]),
     )
     expect(wrapper.findAll('tbody a').map((a) => a.text())).toEqual([
-      'Campagne n° 11 (sans nom)',
-      'Campagne n° 12 (sans nom)',
+      'Réglages n° 11 (sans nom)',
+      'Réglages n° 12 (sans nom)',
     ])
   })
 
@@ -122,14 +122,14 @@ describe("E8 Campagnes, en lecture seule pour l'admin", () => {
 
   it("dit quand aucune campagne n'est enregistrée, et propose « Réessayer » en cas de panne", async () => {
     const empty = await openList(listReply([]))
-    expect(empty.wrapper.text()).toContain('Aucune campagne enregistrée.')
+    expect(empty.wrapper.text()).toContain('Aucun réglage de contrôle enregistré.')
     const down = await openList({ fake: { overrides: { 'GET /campaigns': { status: 503 } } } })
     expect(down.wrapper.find('[role="alert"] button').text()).toBe('Réessayer')
   })
 
   it("annonce l'étendue de la page quand les campagnes tiennent sur plusieurs pages", async () => {
     const { wrapper } = await openList(listReply(FIFTY, 120))
-    expect(wrapper.find('[data-page-count]').text()).toBe('Campagnes 1 à 50 sur 120')
+    expect(wrapper.find('[data-page-count]').text()).toBe('Réglages de contrôle 1 à 50 sur 120')
   })
 
   it('dit « accès refusé » sous son titre quand le serveur refuse la liste (403)', async () => {
@@ -137,7 +137,7 @@ describe("E8 Campagnes, en lecture seule pour l'admin", () => {
       fake: { overrides: { 'GET /campaigns': FORBIDDEN_REPLY } },
     })
     expectServerRefusal(wrapper, {
-      title: 'Campagnes',
+      title: 'Réglages de contrôle',
       access: 'Admin',
       landing: { href: '/lots', label: 'Voir les lots' },
     })
@@ -155,7 +155,7 @@ describe("E8 Campagnes, en lecture seule pour l'admin", () => {
         },
       },
     })
-    expect(wrapper.find('[data-page-count]').text()).toBe('Campagnes 1 à 50 sur 120')
+    expect(wrapper.find('[data-page-count]').text()).toBe('Réglages de contrôle 1 à 50 sur 120')
     await router.push('/campagnes?page=2')
     await flushPromises()
     expect(wrapper.text()).toContain('Cette page ne vous est pas ouverte.')

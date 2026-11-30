@@ -59,7 +59,7 @@ const disabledRules = computed(() =>
 
 /** Le titre : le nom, un repli s'il est vide, ou le numéro tant que la campagne charge. */
 const title = computed(() =>
-  campaign.data.value ? campaignName(campaign.data.value) : `Campagne n° ${campaignId.value}`,
+  campaign.data.value ? campaignName(campaign.data.value) : `Réglages n° ${campaignId.value}`,
 )
 
 const thresholds = computed(() =>
@@ -71,7 +71,7 @@ const thresholds = computed(() =>
   <!-- Refusée par le serveur, la liste des campagnes l'est aussi : pas de lien vers elle. -->
   <BreadcrumbNav
     v-if="!refused"
-    :items="[{ label: 'Campagnes', to: { name: 'campaigns' } }, { label: title }]"
+    :items="[{ label: 'Réglages de contrôle', to: { name: 'campaigns' } }, { label: title }]"
   />
   <div class="page-header">
     <div class="flex min-w-0 items-start gap-4">
@@ -97,8 +97,8 @@ const thresholds = computed(() =>
             }}</code>
           </li>
           <li v-else class="chip">
-            <AppIcon name="filter" class="size-3.5 text-slate-500" />Aucun motif : la campagne n'est
-            jamais déduite d'un nom de lot
+            <AppIcon name="filter" class="size-3.5 text-slate-500" />Aucun motif : ces réglages ne
+            sont jamais choisis d'après un nom de lot
           </li>
           <li class="chip">
             <AppIcon name="calendar" class="size-3.5 text-slate-500" />créée le
@@ -131,7 +131,7 @@ const thresholds = computed(() =>
           <RouterLink
             :to="{ name: 'campaign-settings', params: { campaignId } }"
             class="btn btn-primary no-underline"
-            ><AppIcon name="sliders" class="size-4" />Configurer la campagne</RouterLink
+            ><AppIcon name="sliders" class="size-4" />Modifier les réglages</RouterLink
           >
         </p>
         <p v-if="canStart(campaign.data.value)">
@@ -148,7 +148,7 @@ const thresholds = computed(() =>
     </template>
   </div>
 
-  <LoadingState v-if="campaign.loading.value" label="Chargement de la campagne…" />
+  <LoadingState v-if="campaign.loading.value" label="Chargement des réglages…" />
 
   <template v-else-if="campaign.error.value">
     <!-- Pour le project manager, une campagne qui n'est pas de ses projets répond comme une
@@ -156,13 +156,11 @@ const thresholds = computed(() =>
     <EmptyState v-if="campaign.error.value.kind === 'notFound'" icon="search">
       {{
         session.access === 'admin'
-          ? "Cette campagne n'existe pas ou n'existe plus."
-          : 'Cette campagne est introuvable, ou ne vous est pas ouverte.'
+          ? "Ces réglages n'existent pas ou n'existent plus."
+          : 'Ces réglages sont introuvables, ou ne vous sont pas ouverts.'
       }}
       <template #action>
-        <RouterLink :to="{ name: 'campaigns' }" class="font-semibold"
-          >Retour aux campagnes</RouterLink
-        >
+        <RouterLink :to="{ name: 'campaigns' }" class="font-semibold">Retour à la liste</RouterLink>
       </template>
     </EmptyState>
     <!-- 403 du serveur : « accès refusé » sous le titre (regles.md, section 7). -->
@@ -182,7 +180,7 @@ const thresholds = computed(() =>
         <RouterLink
           :to="{ name: 'campaign-stats', params: { campaignId } }"
           class="inline-flex items-center gap-2 font-semibold"
-          ><AppIcon name="activity" class="size-4" />Statistiques de la campagne</RouterLink
+          ><AppIcon name="activity" class="size-4" />Statistiques de ces réglages</RouterLink
         >
       </p>
 

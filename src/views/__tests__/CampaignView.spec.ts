@@ -57,7 +57,9 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
   it("dit quand il n'y a ni motif, ni règle désactivée, ni seuil", async () => {
     const { wrapper } = await openCampaign('/campagnes/9')
     const context = wrapper.find('.context').text()
-    expect(context).toContain("Aucun motif : la campagne n'est jamais déduite d'un nom de lot")
+    expect(context).toContain(
+      "Aucun motif : ces réglages ne sont jamais choisis d'après un nom de lot",
+    )
     expect(wrapper.text()).toContain('Aucune règle désactivée.')
     expect(wrapper.text()).toContain(
       "Aucun seuil enregistré : les valeurs par défaut s'appliquent.",
@@ -175,8 +177,8 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
 
   it('dit quand la campagne est introuvable, avec un lien vers la liste', async () => {
     const { wrapper } = await openCampaign('/campagnes/42')
-    expect(wrapper.text()).toContain("Cette campagne n'existe pas ou n'existe plus.")
-    const back = wrapper.findAll('main a').find((a) => a.text() === 'Retour aux campagnes')
+    expect(wrapper.text()).toContain("Ces réglages n'existent pas ou n'existent plus.")
+    const back = wrapper.findAll('main a').find((a) => a.text() === 'Retour à la liste')
     expect(back?.attributes('href')).toBe('/campagnes')
     const down = await openCampaign('/campagnes/3', {
       fake: { overrides: { 'GET /campaigns/3': { status: 503 } } },
@@ -189,9 +191,9 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
       fake: { overrides: { 'GET /campaigns/3': FORBIDDEN_REPLY } },
     })
     // Le seul lien de la zone est celui de l'écran d'arrivée : ni « Campagnes » du fil
-    // d'Ariane, refusé lui aussi, ni « Retour aux campagnes ».
+    // d'Ariane, refusé lui aussi, ni « Retour à la liste ».
     expectServerRefusal(wrapper, {
-      title: 'Campagne n° 3',
+      title: 'Réglages n° 3',
       access: 'Admin',
       landing: { href: '/lots', label: 'Voir les lots' },
     })
@@ -245,9 +247,9 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
         },
       },
     })
-    expect(wrapper.find('main h1').text()).toBe('Campagne n° 3 (sans nom)')
+    expect(wrapper.find('main h1').text()).toBe('Réglages n° 3 (sans nom)')
     expect(wrapper.find('nav[aria-label="Fil d\'Ariane"]').text()).toContain(
-      'Campagne n° 3 (sans nom)',
+      'Réglages n° 3 (sans nom)',
     )
   })
 

@@ -53,7 +53,7 @@ describe("L'écran de configuration : compléments", () => {
     const { wrapper } = await open(CONFIGURE, 'admin', {
       'GET /campaigns/11': { status: 404, body: { detail: 'Campagne 11 inconnue' } },
     })
-    expect(wrapper.find('main').text()).toContain("Cette campagne n'existe pas ou n'existe plus.")
+    expect(wrapper.find('main').text()).toContain("Ces réglages n'existent pas ou n'existent plus.")
   })
 
   it("un droit que l'écran ne connaît pas : accès refusé, aucun formulaire", async () => {

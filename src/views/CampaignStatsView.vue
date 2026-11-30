@@ -209,7 +209,7 @@ const refused = computed(() => stats.error.value?.kind === 'forbidden')
 const missing = computed(() => stats.error.value?.kind === 'notFound')
 
 const title = computed(() =>
-  stats.data.value ? campaignName(stats.data.value.campaign) : `Campagne n° ${campaignId.value}`,
+  stats.data.value ? campaignName(stats.data.value.campaign) : `Réglages n° ${campaignId.value}`,
 )
 
 /** Le catalogue, seulement s'il a bien été lu : sinon aucun code n'est dit « sorti ». */
@@ -245,7 +245,7 @@ const annotatorsZone = computed(
   <BreadcrumbNav
     v-if="!refused"
     :items="[
-      { label: 'Campagnes', to: { name: 'campaigns' } },
+      { label: 'Réglages de contrôle', to: { name: 'campaigns' } },
       { label: title, to: { name: 'campaign', params: { campaignId } } },
       { label: 'Statistiques' },
     ]"
@@ -275,12 +275,12 @@ const annotatorsZone = computed(
     <EmptyState v-if="missing" icon="search">
       {{
         session.access === 'admin'
-          ? "Cette campagne n'existe pas ou n'existe plus."
-          : 'Cette campagne est introuvable, ou ne vous est pas ouverte.'
+          ? "Ces réglages n'existent pas ou n'existent plus."
+          : 'Ces réglages sont introuvables, ou ne vous sont pas ouverts.'
       }}
       <template #action>
         <RouterLink :to="{ name: 'campaigns' }" class="btn btn-secondary no-underline"
-          ><AppIcon name="arrow-left" class="size-4" />Retour aux campagnes</RouterLink
+          ><AppIcon name="arrow-left" class="size-4" />Retour à la liste</RouterLink
         >
       </template>
     </EmptyState>
@@ -304,7 +304,7 @@ const annotatorsZone = computed(
     <template #last-run>
       <!-- Sans contrôle, les compteurs restent, à zéro, avec la phrase (plan, section 2). -->
       <p v-if="stats.data.value.last_run_at === null" class="mt-4 text-sm text-slate-600">
-        Aucun contrôle pour cette campagne à cette date.
+        Aucun contrôle avec ces réglages à cette date.
       </p>
       <p v-else class="mt-4 text-sm text-slate-600">
         Dernier contrôle le <DateTime :value="stats.data.value.last_run_at" />
@@ -368,7 +368,7 @@ const annotatorsZone = computed(
       <!-- La phrase pour une campagne sans lot ; une page au-delà de la dernière garde le
            tableau vide et « Précédent », comme le tableau par annotateur. -->
       <p v-if="datasets.data.value.total === 0" class="card-body text-sm text-slate-600">
-        Aucun lot contrôlé pour cette campagne à cette date.
+        Aucun lot contrôlé avec ces réglages à cette date.
       </p>
       <template v-else>
         <StatsRowsTable

@@ -106,7 +106,7 @@ export const routes: RouteRecordRaw[] = [
     component: CampaignsView,
     // Lecture seule, pour l'admin et le project manager, qui ne reçoit que les campagnes
     // de ses projets (contrat 0.65, ADR 0006).
-    meta: { title: 'Campagnes', access: PM_AND_ADMIN, section: 'campaigns' },
+    meta: { title: 'Réglages de contrôle', access: PM_AND_ADMIN, section: 'campaigns' },
   },
   {
     // Créer une campagne (contrat 0.80, ligne I) : ouvert à qui a le droit de créer.
@@ -114,7 +114,7 @@ export const routes: RouteRecordRaw[] = [
     name: 'campaign-new',
     component: CampaignCreateView,
     meta: {
-      title: 'Nouvelle campagne',
+      title: 'Nouveaux réglages de contrôle',
       access: PERMISSIONS['campaign.create'],
       section: 'campaigns',
     },
@@ -123,7 +123,7 @@ export const routes: RouteRecordRaw[] = [
     path: '/campagnes/:campaignId(\\d+)',
     name: 'campaign',
     component: CampaignView,
-    meta: { title: 'Campagne', access: PM_AND_ADMIN, section: 'campaigns' },
+    meta: { title: 'Réglages de contrôle', access: PM_AND_ADMIN, section: 'campaigns' },
   },
   {
     // Configurer une campagne en préparation (contrat 0.79, ligne I) : ce que la personne
@@ -132,7 +132,7 @@ export const routes: RouteRecordRaw[] = [
     name: 'campaign-settings',
     component: CampaignSettingsView,
     meta: {
-      title: 'Configurer la campagne',
+      title: 'Modifier les réglages',
       access: PERMISSIONS['campaign.editSettings'],
       section: 'campaigns',
     },
@@ -161,7 +161,7 @@ export const routes: RouteRecordRaw[] = [
     path: '/campagnes/:campaignId(\\d+)/statistiques',
     name: 'campaign-stats',
     component: CampaignStatsView,
-    meta: { title: 'Statistiques de la campagne', access: PM_AND_ADMIN, section: 'campaigns' },
+    meta: { title: 'Statistiques de ces réglages', access: PM_AND_ADMIN, section: 'campaigns' },
   },
   {
     // Les statistiques de l'ensemble, pour l'admin et le project manager, qui ne reçoit
