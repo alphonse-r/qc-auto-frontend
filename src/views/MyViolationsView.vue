@@ -104,6 +104,14 @@ function groupsOf(violations: MyViolation[]): VideoGroup[] {
  */
 const refused = computed(() => mine.error.value?.kind === 'forbidden')
 
+/**
+ * GET /me/violations est encore « À CRÉER » au contrat : contre le vrai serveur, elle répond
+ * 404, derrière nginx par une page HTML du mandataire, devant l'API seule par un JSON. Ce
+ * 404, reconnu à son seul statut et pour cette seule route, n'est pas une panne : la page le
+ * dit sans encadré d'erreur ni « Réessayer » (plan frontend-guider-l-operateur.md, point B).
+ */
+const notYetAvailable = computed(() => mine.error.value?.status === 404)
+
 const heading = useTemplateRef<HTMLElement>('heading')
 const stateChoices = useTemplateRef<HTMLElement>('stateChoices')
 /**
@@ -186,7 +194,7 @@ const STATE_CHOICES: { value: State; title: string; hint: string }[] = [
     </div>
   </div>
 
-  <fieldset v-if="!refused" ref="stateChoices" class="state mb-6">
+  <fieldset v-if="!refused && !notYetAvailable" ref="stateChoices" class="state mb-6">
     <legend class="visually-hidden">Afficher</legend>
     <div class="grid max-w-3xl gap-3 sm:grid-cols-2">
       <label v-for="choice in STATE_CHOICES" :key="choice.value" class="radio-card group">
@@ -213,6 +221,12 @@ const STATE_CHOICES: { value: State; title: string; hint: string }[] = [
 
   <!-- 403 du serveur : « accès refusé » sous le titre (regles.md, section 7). -->
   <AccessDeniedView v-else-if="refused" :heading="false" />
+
+  <EmptyState v-else-if="notYetAvailable" icon="info">
+    <span class="not-yet block font-medium text-slate-900"
+      >Vos alertes ne s'affichent pas encore ici.</span
+    >
+  </EmptyState>
 
   <ErrorState
     v-else-if="mine.error.value"

@@ -35,12 +35,17 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Connexion', public: true },
   },
   {
-    // L'écran d'arrivée dépend du type d'accès (regles.md, section 10).
+    // L'écran d'arrivée dépend du type d'accès (regles.md, section 10). Sans session, la
+    // connexion, sans adresse de retour : renvoyer vers /lots y mènerait un opérateur, qui
+    // n'y a pas accès. Un compte sans type d'accès prévu voit « Accès non prévu ».
     path: '/',
     name: 'home',
     redirect: () => {
-      const access = useSessionStore().access
-      return access ? landingRoute(access) : { name: 'lots' }
+      const session = useSessionStore()
+      if (session.me === null && !session.startupError) {
+        return { name: 'login' }
+      }
+      return session.access ? landingRoute(session.access) : { name: 'lots' }
     },
   },
   {

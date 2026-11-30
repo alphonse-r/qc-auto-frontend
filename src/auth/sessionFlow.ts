@@ -3,7 +3,7 @@ import type { Router } from 'vue-router'
 
 import type { Api } from '@/api/endpoints'
 import { type ApiError, isApiError, toApiError } from '@/api/errors'
-import { landingRoute } from '@/auth/access'
+import { type AccessType, canView, landingRoute } from '@/auth/access'
 import { isSafeReturnPath } from '@/auth/returnPath'
 import { useSessionStore } from '@/auth/session'
 import { clearToken, readToken, saveToken } from '@/auth/token'
@@ -91,11 +91,28 @@ export function createSessionFlow(api: Api, router: Router): SessionFlow {
       throw caught
     }
     const access = session.access
-    if (isSafeReturnPath(returnPath)) {
+    if (isSafeReturnPath(returnPath) && opensTo(returnPath, access)) {
       await router.push(returnPath)
     } else {
       await router.push(access ? landingRoute(access) : { name: 'lots' })
     }
+  }
+
+  /**
+   * Vrai si l'adresse de retour mène à une page que ce type d'accès voit : on la résout par
+   * le routeur, puis on lui applique `canView`, la règle du garde et de l'affichage. Une
+   * page refusée, une adresse inconnue (« introuvable ») ou la connexion elle-même mènent
+   * à l'écran d'arrivée : sinon un opérateur renvoyé vers /lots tomberait sur « Accès
+   * refusé » dès sa connexion. Les droits ne changent pas : le serveur décide toujours.
+   * Limite voulue : une route de redirection (/campagnes/3/demarrer) n'a pas de `meta.access`,
+   * donc mène à l'écran d'arrivée au lieu de suivre sa redirection ; jamais une page refusée.
+   */
+  function opensTo(path: string, access: AccessType | null): boolean {
+    const target = router.resolve(path)
+    if (target.matched.length === 0 || target.name === 'not-found' || target.name === 'login') {
+      return false
+    }
+    return access !== null && canView(target.meta, access)
   }
 
   async function signOut(): Promise<void> {
