@@ -88,6 +88,8 @@ const failure = ref<ApiError | null>(null)
 /** Le lot du dernier lancement refusé, pour « Réessayer ». */
 const failedLot = ref<string | null>(null)
 const resultTitle = useTemplateRef<HTMLElement>('resultTitle')
+/** L'encadré du refus : il reçoit le focus, sinon le clavier ne sait pas que c'est un échec. */
+const failureBox = useTemplateRef<HTMLElement>('failureBox')
 let alive = true
 
 function failureText(error: ApiError): string {
@@ -122,6 +124,8 @@ async function launch(datasetId: string): Promise<void> {
     if (!alive) return
     failure.value = toApiError(caught)
     failedLot.value = datasetId
+    await nextTick()
+    failureBox.value?.focus()
   } finally {
     clearTimeout(slowTimer)
     launching.value = null
@@ -153,6 +157,133 @@ markPageOutcome(
       <AppIcon name="info" class="callout-icon text-sky-600" />
       <p>{{ MY_VIDEOS_TEXTS.recorded }}</p>
     </div>
+
+    <!-- Le résultat et les refus au-dessus de la liste : avec 50 lots, ils seraient
+         bien plus bas (revue d'ux). -->
+    <p v-if="launching !== null" class="waiting text-sm font-medium text-brand-900" role="status">
+      {{ slow ? MY_VIDEOS_TEXTS.slow : MY_VIDEOS_TEXTS.waiting }}
+    </p>
+
+    <div
+      v-if="failure && failure.status === 503"
+      ref="failureBox"
+      class="failure busy-failure callout callout-warning items-start"
+      tabindex="-1"
+      role="alert"
+    >
+      <AppIcon name="alert" class="callout-icon text-yellow-700" />
+      <div class="space-y-2">
+        <p>{{ failureText(failure) }}</p>
+        <p>
+          <BaseButton
+            size="sm"
+            icon="refresh"
+            class="retry"
+            :disabled="launching !== null"
+            @click="launch(failedLot!)"
+            >Réessayer</BaseButton
+          >
+        </p>
+      </div>
+    </div>
+    <div
+      v-else-if="failure"
+      ref="failureBox"
+      class="failure callout callout-danger items-start"
+      tabindex="-1"
+      role="alert"
+    >
+      <AppIcon name="x-circle" class="callout-icon text-red-600" />
+      <p class="api-text">{{ failureText(failure) }}</p>
+    </div>
+
+    <template v-if="result">
+      <div class="assigned-result card overflow-hidden" role="status">
+        <div class="border-b border-slate-200 bg-slate-50 px-6 py-5">
+          <p
+            ref="resultTitle"
+            class="result-title api-text text-lg font-semibold break-words text-slate-900"
+            tabindex="-1"
+          >
+            Contrôle terminé · {{ result.dataset }}
+          </p>
+          <!-- Sans vidéo assignée, l'encadré dessous le dit : ni puce ni compte à zéro. -->
+          <template v-if="result.entries.length > 0">
+            <p class="mt-2 flex flex-wrap gap-2 text-sm">
+              <span class="chip bg-white">{{
+                plural(totalsOf(result).violations, 'alerte', 'alertes')
+              }}</span>
+            </p>
+            <p class="controlled mt-2 text-sm text-slate-600">
+              {{ controlledLine(totalsOf(result).controlled, totalsOf(result).missed) }}
+            </p>
+          </template>
+          <p class="mt-1 text-sm text-slate-500">{{ MY_VIDEOS_TEXTS.kept }}</p>
+        </div>
+      </div>
+
+      <div v-if="result.entries.length === 0" class="no-entry callout callout-info">
+        <AppIcon name="info" class="callout-icon text-sky-600" />
+        <p>{{ MY_VIDEOS_TEXTS.noEntry }}</p>
+      </div>
+
+      <section
+        v-for="entry in result.entries"
+        :key="entry.entry_id"
+        class="entry card overflow-hidden"
+        :aria-label="entryTitle(entry)"
+      >
+        <header class="flex items-start gap-3.5 border-b border-slate-100 bg-slate-50/60 px-5 py-4">
+          <span class="icon-tile"><AppIcon name="film" class="size-5" /></span>
+          <h2 class="entry-title section-title api-text break-words">{{ entryTitle(entry) }}</h2>
+        </header>
+        <div v-if="!entry.controlled" class="not-controlled callout callout-warning m-5">
+          <AppIcon name="alert" class="callout-icon text-yellow-700" />
+          <p>{{ MY_VIDEOS_TEXTS.notControlled }}</p>
+        </div>
+        <template v-else>
+          <p
+            v-for="(warning, index) in entry.warnings"
+            :key="`w${index}`"
+            class="api-text warning flex gap-2 px-5 pt-4 text-sm text-slate-900"
+          >
+            <AppIcon name="alert" class="mt-0.5 size-4 shrink-0 text-yellow-700" />{{
+              warningText(warning)
+            }}
+          </p>
+          <div v-if="entry.items_truncated" class="truncated callout callout-info m-5">
+            <AppIcon name="info" class="callout-icon text-sky-600" />
+            <p>
+              La liste montre au plus {{ formatNumber(result.items_limit) }} alertes par règle ; le
+              nombre d'alertes de la vidéo est complet.
+            </p>
+          </div>
+          <p v-if="entry.items.length === 0" class="no-alert flex gap-2 px-5 py-5 text-slate-700">
+            <AppIcon name="check-circle" class="mt-0.5 size-4 shrink-0 text-emerald-600" />{{
+              MY_VIDEOS_TEXTS.noAlert
+            }}
+          </p>
+          <article
+            v-for="(item, index) in entry.items"
+            :key="index"
+            class="alert border-b border-slate-100 px-5 py-5 last:border-b-0"
+          >
+            <h3 class="title api-text text-base font-semibold text-slate-900">
+              {{ titleOf(item) }}
+            </h3>
+            <p class="object api-text mt-1 text-sm font-medium text-slate-700">
+              {{ objectOf(item) }}
+            </p>
+            <p class="message api-text mt-2 text-slate-700">{{ item.message }}</p>
+            <p v-if="todoOf(item)" class="todo api-text callout callout-info mt-3">
+              <AppIcon name="arrow-right" class="callout-icon text-sky-600" /><span
+                ><strong class="font-semibold">À faire :</strong> {{ todoOf(item) }}</span
+              >
+            </p>
+          </article>
+        </template>
+      </section>
+    </template>
 
     <section aria-labelledby="my-lots-title" class="card overflow-hidden">
       <div class="card-header">
@@ -232,119 +363,5 @@ markPageOutcome(
         </template>
       </template>
     </section>
-
-    <p v-if="launching !== null" class="waiting text-sm font-medium text-brand-900" role="status">
-      {{ slow ? MY_VIDEOS_TEXTS.slow : MY_VIDEOS_TEXTS.waiting }}
-    </p>
-
-    <div
-      v-if="failure && failure.status === 503"
-      class="failure busy-failure callout callout-warning items-start"
-      role="alert"
-    >
-      <AppIcon name="alert" class="callout-icon text-yellow-700" />
-      <div class="space-y-2">
-        <p>{{ failureText(failure) }}</p>
-        <p>
-          <BaseButton
-            size="sm"
-            icon="refresh"
-            class="retry"
-            :disabled="launching !== null"
-            @click="launch(failedLot!)"
-            >Réessayer</BaseButton
-          >
-        </p>
-      </div>
-    </div>
-    <div v-else-if="failure" class="failure callout callout-danger items-start" role="alert">
-      <AppIcon name="x-circle" class="callout-icon text-red-600" />
-      <p class="api-text">{{ failureText(failure) }}</p>
-    </div>
-
-    <template v-if="result">
-      <div class="assigned-result card overflow-hidden" role="status">
-        <div class="border-b border-slate-200 bg-slate-50 px-6 py-5">
-          <p
-            ref="resultTitle"
-            class="result-title api-text text-lg font-semibold break-words text-slate-900"
-            tabindex="-1"
-          >
-            Contrôle terminé · {{ result.dataset }}
-          </p>
-          <p class="mt-2 flex flex-wrap gap-2 text-sm">
-            <span class="chip bg-white">{{
-              plural(totalsOf(result).violations, 'alerte', 'alertes')
-            }}</span>
-          </p>
-          <p class="controlled mt-2 text-sm text-slate-600">
-            {{ controlledLine(totalsOf(result).controlled, totalsOf(result).missed) }}
-          </p>
-          <p class="mt-1 text-sm text-slate-500">{{ MY_VIDEOS_TEXTS.kept }}</p>
-        </div>
-      </div>
-
-      <div v-if="result.entries.length === 0" class="no-entry callout callout-info">
-        <AppIcon name="info" class="callout-icon text-sky-600" />
-        <p>{{ MY_VIDEOS_TEXTS.noEntry }}</p>
-      </div>
-
-      <section
-        v-for="entry in result.entries"
-        :key="entry.entry_id"
-        class="entry card overflow-hidden"
-        :aria-label="entryTitle(entry)"
-      >
-        <header class="flex items-start gap-3.5 border-b border-slate-100 bg-slate-50/60 px-5 py-4">
-          <span class="icon-tile"><AppIcon name="film" class="size-5" /></span>
-          <h2 class="entry-title section-title api-text break-words">{{ entryTitle(entry) }}</h2>
-        </header>
-        <div v-if="!entry.controlled" class="not-controlled callout callout-warning m-5">
-          <AppIcon name="alert" class="callout-icon text-yellow-700" />
-          <p>{{ MY_VIDEOS_TEXTS.notControlled }}</p>
-        </div>
-        <template v-else>
-          <p
-            v-for="(warning, index) in entry.warnings"
-            :key="`w${index}`"
-            class="api-text warning flex gap-2 px-5 pt-4 text-sm text-slate-900"
-          >
-            <AppIcon name="alert" class="mt-0.5 size-4 shrink-0 text-yellow-700" />{{
-              warningText(warning)
-            }}
-          </p>
-          <div v-if="entry.items_truncated" class="truncated callout callout-info m-5">
-            <AppIcon name="info" class="callout-icon text-sky-600" />
-            <p>
-              La liste montre au plus {{ formatNumber(result.items_limit) }} alertes par règle ; le
-              nombre d'alertes de la vidéo est complet.
-            </p>
-          </div>
-          <p v-if="entry.items.length === 0" class="no-alert flex gap-2 px-5 py-5 text-slate-700">
-            <AppIcon name="check-circle" class="mt-0.5 size-4 shrink-0 text-emerald-600" />{{
-              MY_VIDEOS_TEXTS.noAlert
-            }}
-          </p>
-          <article
-            v-for="(item, index) in entry.items"
-            :key="index"
-            class="alert border-b border-slate-100 px-5 py-5 last:border-b-0"
-          >
-            <h3 class="title api-text text-base font-semibold text-slate-900">
-              {{ titleOf(item) }}
-            </h3>
-            <p class="object api-text mt-1 text-sm font-medium text-slate-700">
-              {{ objectOf(item) }}
-            </p>
-            <p class="message api-text mt-2 text-slate-700">{{ item.message }}</p>
-            <p v-if="todoOf(item)" class="todo api-text callout callout-info mt-3">
-              <AppIcon name="arrow-right" class="callout-icon text-sky-600" /><span
-                ><strong class="font-semibold">À faire :</strong> {{ todoOf(item) }}</span
-              >
-            </p>
-          </article>
-        </template>
-      </section>
-    </template>
   </div>
 </template>

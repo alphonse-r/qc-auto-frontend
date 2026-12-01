@@ -243,6 +243,9 @@ describe('« Contrôler mes vidéos » : le lancement', () => {
       "Ce résultat reste affiché jusqu'à ce que vous quittiez ou rechargiez la page.",
     )
     expect(document.activeElement).toBe(result.find('.result-title').element)
+    // Au-dessus de la liste : pas besoin de descendre sous 50 lots pour le lire.
+    const html = main(wrapper).html()
+    expect(html.indexOf('assigned-result')).toBeLessThan(html.indexOf('my-lots'))
     const entries = wrapper.findAll('section.entry')
     expect(entries).toHaveLength(3)
     const titles = entries.map((section) => section.find('.entry-title').text())
@@ -341,7 +344,9 @@ describe('« Contrôler mes vidéos » : le lancement', () => {
       "Aucune vidéo de ce lot ne vous est assignée : rien n'a été contrôlé.",
     )
     expect(wrapper.findAll('section.entry')).toHaveLength(0)
-    expect(wrapper.find('.controlled').text()).toBe('0 vidéo contrôlée')
+    // L'encadré le dit : ni puce « 0 alerte » ni compte à zéro dans l'en-tête.
+    expect(wrapper.find('.controlled').exists()).toBe(false)
+    expect(wrapper.find('.assigned-result .chip').exists()).toBe(false)
   })
 
   it('liste coupée : l’encadré avec items_limit, le compte de la vidéo complet', async () => {
@@ -438,6 +443,10 @@ describe('« Contrôler mes vidéos » : les refus du lancement', () => {
     await launchRow(wrapper, 'LOT_DEMO_01')
     const failure = wrapper.find('.busy-failure')
     expect(failure.find('p').text()).toBe(text)
+    // Le focus va à l'encadré du refus, au-dessus de la liste.
+    expect(document.activeElement).toBe(failure.element)
+    const html = main(wrapper).html()
+    expect(html.indexOf('busy-failure')).toBeLessThan(html.indexOf('my-lots'))
     await failure.find('button.retry').trigger('click')
     await flushPromises()
     expect(asked).toEqual([MY_LOT_DEMO, MY_LOT_DEMO])
@@ -461,6 +470,7 @@ describe('« Contrôler mes vidéos » : les refus du lancement', () => {
     })
     await launchRow(wrapper, 'LOT_DEMO_01')
     expect(wrapper.find('.failure').text()).toBe('Lot introuvable dans IDAH')
+    expect(document.activeElement).toBe(wrapper.find('.failure').element)
   })
 
   it('504 : une partie des vidéos a peut-être été contrôlée', async () => {
