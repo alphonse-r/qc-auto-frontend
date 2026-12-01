@@ -17,6 +17,7 @@ import ScopeLabel from '@/components/common/ScopeLabel.vue'
 import StatCard from '@/components/common/StatCard.vue'
 import LaunchedBy from '@/components/common/LaunchedBy.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
+import { markPageOutcome } from '@/composables/usePageOutcome'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { originLabel } from '@/labels'
@@ -106,6 +107,12 @@ async function openLot(): Promise<void> {
   lotError.value = ''
   await router.push({ name: 'lot', params: { dataset: name } })
 }
+
+// Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
+markPageOutcome(
+  () => false,
+  () => refused.value,
+)
 </script>
 
 <template>

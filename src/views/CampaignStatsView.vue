@@ -7,6 +7,7 @@ import { useSessionStore } from '@/auth/session'
 import type { CampaignExportTable, StatsPeriodRequest } from '@/api/endpoints'
 import type { StatsDay } from '@/api/types'
 import AppIcon from '@/components/base/AppIcon.vue'
+import BackButton from '@/components/common/BackButton.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import DateTime from '@/components/common/DateTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -18,6 +19,7 @@ import StatsExportButton from '@/components/stats/StatsExportButton.vue'
 import StatsPeriodForm from '@/components/stats/StatsPeriodForm.vue'
 import StatsRowsTable from '@/components/stats/StatsRowsTable.vue'
 import StatsSummary from '@/components/stats/StatsSummary.vue'
+import { markPageOutcome } from '@/composables/usePageOutcome'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useRequestQueue } from '@/composables/useRequestQueue'
 import { useResource, type Resource } from '@/composables/useResource'
@@ -240,18 +242,27 @@ const annotatorsZone = computed(
       stats.data.value.open_alerts.total > 0 &&
       !datasets.error.value),
 )
+
+// Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
+markPageOutcome(
+  () => missing.value,
+  () => refused.value,
+)
 </script>
 
 <template>
   <!-- Refusée par le serveur, la liste des campagnes l'est aussi : pas de lien vers elle. -->
   <BreadcrumbNav
     v-if="!refused"
+    :missing="missing"
     :items="[
       { label: 'Réglages de contrôle', to: { name: 'campaigns' } },
       { label: title, to: { name: 'campaign', params: { campaignId } } },
       { label: 'Statistiques' },
     ]"
   />
+  <!-- Refusé : « Retour » seulement si la page d'avant est valable (pas de repli). -->
+  <div v-else class="mb-3"><BackButton /></div>
   <div class="page-header">
     <div class="flex min-w-0 items-start gap-4">
       <span class="icon-tile mt-0.5 hidden sm:grid"

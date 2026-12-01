@@ -6,6 +6,7 @@ import { useApi } from '@/api'
 import { canConfigure, canStart } from '@/auth/campaignRights'
 import { useSessionStore } from '@/auth/session'
 import AppIcon from '@/components/base/AppIcon.vue'
+import BackButton from '@/components/common/BackButton.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import CampaignHistory from '@/components/campaigns/CampaignHistory.vue'
 import CampaignState from '@/components/campaigns/CampaignState.vue'
@@ -15,6 +16,7 @@ import LaunchedBy from '@/components/common/LaunchedBy.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
+import { markPageOutcome } from '@/composables/usePageOutcome'
 import { useResource } from '@/composables/useResource'
 import { campaignName, linkedProjectText, thresholdRows } from '@/labels/campaign'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
@@ -65,6 +67,12 @@ const title = computed(() =>
 const thresholds = computed(() =>
   campaign.data.value ? thresholdRows(campaign.data.value.thresholds, rules.value) : null,
 )
+
+// Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
+markPageOutcome(
+  () => campaign.error.value?.kind === 'notFound',
+  () => refused.value,
+)
 </script>
 
 <template>
@@ -73,6 +81,8 @@ const thresholds = computed(() =>
     v-if="!refused"
     :items="[{ label: 'Réglages de contrôle', to: { name: 'campaigns' } }, { label: title }]"
   />
+  <!-- Refusé : « Retour » seulement si la page d'avant est valable (pas de repli). -->
+  <div v-else class="mb-3"><BackButton /></div>
   <div class="page-header">
     <div class="flex min-w-0 items-start gap-4">
       <span class="icon-tile mt-0.5 hidden sm:grid"><AppIcon name="target" class="size-5" /></span>

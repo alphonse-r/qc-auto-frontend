@@ -8,6 +8,7 @@ import {
 } from 'vue-router'
 
 import { installGuard } from '@/auth/guard'
+import { installReturnNote } from '@/router/retour'
 import { routes } from '@/router/routes'
 
 /** Le titre de l'onglet : « Lots · QC-auto », ou « QC-auto » seul. */
@@ -82,6 +83,7 @@ export function isPageChange(to: PageLocation, from: PageLocation): boolean {
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({ history, routes })
   installGuard(router)
+  installReturnNote(router)
   router.afterEach((to, from, failure) => {
     if (failure) {
       return

@@ -9,6 +9,7 @@ import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
 import type { IconName } from '@/components/base/icons'
+import { markPageOutcome } from '@/composables/usePageOutcome'
 import { runCampaignLabel, warningText } from '@/labels/campaign'
 import { formatNumber, plural } from '@/labels/format'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
@@ -240,6 +241,12 @@ const waitingText = computed(() => {
     ? 'Envoi du fichier et contrôle en cours…'
     : 'Contrôle en cours… Lecture du lot et exécution des règles.'
 })
+
+// Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
+markPageOutcome(
+  () => false,
+  () => refused.value,
+)
 </script>
 
 <template>

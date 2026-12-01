@@ -10,10 +10,12 @@ import { useSessionStore } from '@/auth/session'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
+import BackButton from '@/components/common/BackButton.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
+import { markPageOutcome } from '@/composables/usePageOutcome'
 import { useResource } from '@/composables/useResource'
 import { campaignName } from '@/labels/campaign'
 import { reasonProblem } from '@/labels/campaignForm'
@@ -114,7 +116,8 @@ async function submit(): Promise<void> {
   sending.value = true
   try {
     await api.startCampaign(campaignId.value, reason.value === '' ? undefined : reason.value)
-    await router.push({ name: 'campaign', params: { campaignId: campaignId.value } })
+    // Une étape terminée ne se rejoue pas : « Retour » ne rouvre pas l'activation.
+    await router.replace({ name: 'campaign', params: { campaignId: campaignId.value } })
   } catch (caught) {
     const error = toApiError(caught)
     if (error.kind === 'invalid') {
@@ -149,17 +152,26 @@ const missing = computed(() => gone.value || campaign.error.value?.kind === 'not
 const startedAlready = computed(() => alreadyStarted.value || detail.value?.state === 'started')
 /** Un droit que l'écran ne connaît pas ne démarre rien. */
 const unknownRight = computed(() => detail.value !== null && !canStart(detail.value!))
+
+// Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
+markPageOutcome(
+  () => missing.value,
+  () => blocked.value || unknownRight.value,
+)
 </script>
 
 <template>
   <BreadcrumbNav
     v-if="!blocked"
+    :missing="missing"
     :items="[
       { label: 'Réglages de contrôle', to: { name: 'campaigns' } },
       { label: title, to: { name: 'campaign', params: { campaignId } } },
       { label: 'Activer les réglages' },
     ]"
   />
+  <!-- Refusé : « Retour » seulement si la page d'avant est valable (pas de repli). -->
+  <div v-else class="mb-3"><BackButton /></div>
   <div class="page-header">
     <div class="flex min-w-0 items-start gap-4">
       <span class="icon-tile mt-0.5 hidden sm:grid"><AppIcon name="play" class="size-5" /></span>

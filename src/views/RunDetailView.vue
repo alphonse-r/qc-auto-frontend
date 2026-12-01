@@ -6,6 +6,7 @@ import { useApi } from '@/api'
 import type { Run, RunRule } from '@/api/types'
 import { useSessionStore } from '@/auth/session'
 import AppIcon from '@/components/base/AppIcon.vue'
+import BackButton from '@/components/common/BackButton.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import ComparisonBlock from '@/components/common/ComparisonBlock.vue'
 import DateTime from '@/components/common/DateTime.vue'
@@ -19,6 +20,7 @@ import RuleStatusLabel from '@/components/common/RuleStatusLabel.vue'
 import SeverityBadge from '@/components/common/SeverityBadge.vue'
 import LaunchedBy from '@/components/common/LaunchedBy.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
+import { markPageOutcome } from '@/composables/usePageOutcome'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { originLabel, ruleRan } from '@/labels'
@@ -99,6 +101,12 @@ function scopeLine(current: Run): string {
     : ''
   return `${videos}${objects}`
 }
+
+// Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
+markPageOutcome(
+  () => run.error.value?.kind === 'notFound',
+  () => run.error.value?.kind === 'forbidden',
+)
 </script>
 
 <template>
@@ -113,6 +121,11 @@ function scopeLine(current: Run): string {
       { label: `Contrôle n° ${data.run_id}` },
     ]"
   />
+  <!-- Sans fil d'Ariane (chargement, refus, introuvable) : « Retour » seul ; introuvable,
+       repli vers Lots ; sinon seulement un pas en arrière valable. -->
+  <div v-else class="mb-3">
+    <BackButton :fallback="run.error.value?.kind === 'notFound' ? { name: 'lots' } : null" />
+  </div>
   <div class="page-header">
     <div class="min-w-0">
       <!-- Le titre est là dès l'arrivée : après une navigation, le focus va sur lui. -->

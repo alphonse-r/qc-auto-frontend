@@ -16,6 +16,7 @@ import LoadingState from '@/components/common/LoadingState.vue'
 import LaunchedBy from '@/components/common/LaunchedBy.vue'
 import ScopeLabel from '@/components/common/ScopeLabel.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
+import { markPageOutcome } from '@/composables/usePageOutcome'
 import { useResource } from '@/composables/useResource'
 import { originLabel } from '@/labels'
 import { formatNumber, plural } from '@/labels/format'
@@ -220,6 +221,12 @@ const SCOPE_CHOICES: { value: Scope; label: string }[] = [
   { value: 'lot', label: 'Lot entier' },
   { value: 'video', label: 'Une vidéo' },
 ]
+
+// Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
+markPageOutcome(
+  () => byProject.value && project.value.invalid,
+  () => history.error.value?.kind === 'forbidden',
+)
 </script>
 
 <template>

@@ -9,6 +9,7 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
+import { markPageOutcome } from '@/composables/usePageOutcome'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { formatNumber, formatRange } from '@/labels/format'
@@ -42,6 +43,12 @@ function countLine(page: { total: number; limit: number; offset: number; count: 
     ? `Réglages de contrôle ${formatRange(page.offset, page.count, page.total)}`
     : `Réglages de contrôle : ${formatNumber(page.total)}`
 }
+
+// Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
+markPageOutcome(
+  () => false,
+  () => refused.value,
+)
 </script>
 
 <template>

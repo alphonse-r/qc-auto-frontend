@@ -6,6 +6,7 @@ import { useApi } from '@/api'
 import { useSessionStore } from '@/auth/session'
 import type { GlobalExportTable } from '@/api/endpoints'
 import AppIcon from '@/components/base/AppIcon.vue'
+import BackButton from '@/components/common/BackButton.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -15,6 +16,7 @@ import StatsExportButton from '@/components/stats/StatsExportButton.vue'
 import StatsPeriodForm from '@/components/stats/StatsPeriodForm.vue'
 import StatsRowsTable from '@/components/stats/StatsRowsTable.vue'
 import StatsSummary from '@/components/stats/StatsSummary.vue'
+import { markPageOutcome } from '@/composables/usePageOutcome'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useRequestQueue } from '@/composables/useRequestQueue'
 import { useResource } from '@/composables/useResource'
@@ -159,6 +161,12 @@ function exportTable(table: GlobalExportTable): void {
 /** L'alerte d'un téléchargement échoué, sous le bouton de son tableau. */
 const exportError = (table: GlobalExportTable) =>
   exporter.error.value?.table === table ? exporter.error.value.message : null
+
+// Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
+markPageOutcome(
+  () => project.value.invalid,
+  () => refused.value,
+)
 </script>
 
 <template>
@@ -174,6 +182,10 @@ const exportError = (table: GlobalExportTable) =>
       { label: 'Statistiques' },
     ]"
   />
+  <!-- Projet introuvable : repli vers Projets ; refusé : seulement un pas en arrière. -->
+  <div v-else-if="project.invalid || (project.id !== null && refused)" class="mb-3">
+    <BackButton :fallback="project.invalid ? { name: 'projects' } : null" />
+  </div>
   <div class="page-header">
     <div class="flex min-w-0 items-start gap-4">
       <span class="icon-tile mt-0.5 hidden sm:grid"

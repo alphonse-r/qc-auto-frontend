@@ -6,6 +6,7 @@ import { useApi } from '@/api'
 import type { Rule, Run, RunViolations, Violation } from '@/api/types'
 import { useSessionStore } from '@/auth/session'
 import AppIcon from '@/components/base/AppIcon.vue'
+import BackButton from '@/components/common/BackButton.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import DateTime from '@/components/common/DateTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -17,6 +18,7 @@ import PaginationBar from '@/components/common/PaginationBar.vue'
 import RecipientBadge from '@/components/common/RecipientBadge.vue'
 import SeverityBadge from '@/components/common/SeverityBadge.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
+import { markPageOutcome } from '@/composables/usePageOutcome'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { closeDetails } from '@/composables/closeDetails'
 import { useResource } from '@/composables/useResource'
@@ -240,6 +242,12 @@ function detailSummary(violation: Violation): string {
   const replies = violation.note?.replies.length ?? 0
   return replies === 0 ? 'Détail' : `Détail et ${plural(replies, 'réponse', 'réponses')}`
 }
+
+// Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
+markPageOutcome(
+  () => runMissing.value,
+  () => run.error.value?.kind === 'forbidden',
+)
 </script>
 
 <template>
@@ -255,6 +263,10 @@ function detailSummary(violation: Violation): string {
       { label: 'Alertes' },
     ]"
   />
+  <!-- Sans fil d'Ariane : « Retour » seul ; introuvable, repli vers Lots. -->
+  <div v-else class="mb-3">
+    <BackButton :fallback="runMissing ? { name: 'lots' } : null" />
+  </div>
   <div class="page-header">
     <div class="min-w-0">
       <h1 tabindex="-1" class="page-title">Alertes du contrôle n° {{ runId }}</h1>

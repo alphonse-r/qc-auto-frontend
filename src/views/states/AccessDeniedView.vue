@@ -11,6 +11,7 @@ import {
 } from '@/auth/access'
 import { useSessionStore } from '@/auth/session'
 import AppIcon from '@/components/base/AppIcon.vue'
+import BackButton from '@/components/common/BackButton.vue'
 
 /**
  * « Accès refusé » (maquette etats-communs.html). Affiché à l'adresse demandée, à la place
@@ -50,6 +51,8 @@ const landing = computed(() => {
 
 <template>
   <!-- Refus décidé par la route : l'écran entier, avec son titre. -->
+  <!-- Page réservée : « Retour » seulement si la page d'avant est valable (bouton-retour.md). -->
+  <div v-if="heading" class="mb-3"><BackButton /></div>
   <div v-if="heading" class="mx-auto max-w-lg py-12 text-center">
     <span
       class="mx-auto grid size-14 place-items-center rounded-2xl bg-yellow-50 text-yellow-700 ring-1 ring-yellow-100"
