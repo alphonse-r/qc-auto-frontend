@@ -18,6 +18,8 @@
 !tsconfig.json
 !tsconfig.app.json
 !tsconfig.node.json
+# Cité par tsconfig.json : sans lui, la résolution des références échoue au build.
+!tsconfig.vitest.json
 !src/
 !public/
 !securite/
