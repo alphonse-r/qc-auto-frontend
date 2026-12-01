@@ -62,6 +62,7 @@ describe('E10 Utilisateurs : la liste', () => {
       'Léa Démoannotateur.demo@exemple.test',
       'Admin Secondadmin.second@exemple.test',
       'Nom inconnue-mail inconnu',
+      'Nom inconnue-mail inconnu',
     ])
     expect(table.map((row) => [row[1], row[2], row[5]])).toEqual([
       ['IDAH', 'Project Manager', 'Non bloqué'],
@@ -69,12 +70,13 @@ describe('E10 Utilisateurs : la liste', () => {
       ['IDAH', 'Opérateur', 'Non bloqué'],
       ['QC-auto', 'Admin', 'Non bloqué'],
       ['IDAH', 'Opérateur', expect.stringMatching(/^Bloqué depuis le 21 nov\. 2026/)],
+      ['QC-auto', 'Admin', expect.stringMatching(/^Bloqué depuis le 25 nov\. 2026/)],
     ])
     // Le texte du badge est un seul nœud : l'écart du flex ne double pas l'espace avant la date.
     const badge = wrapper.find('main tbody tr:last-child td.blocking > span')
     expect(badge.element.children).toHaveLength(2)
-    expect(badge.element.children[1]!.textContent).toMatch(/^Bloqué depuis le 21 nov\. 2026/)
-    expect(wrapper.find('main [data-page-count]').text()).toBe('5 personnes')
+    expect(badge.element.children[1]!.textContent).toMatch(/^Bloqué depuis le 25 nov\. 2026/)
+    expect(wrapper.find('main [data-page-count]').text()).toBe('6 personnes')
   })
 
   it('le nom est le seul lien de la ligne, vers la personne ; nom et e-mail absents en italique', async () => {
@@ -120,7 +122,10 @@ describe('E10 Utilisateurs : la liste', () => {
 
   it('avec le faux serveur : « Bloqués » ne garde que la personne bloquée', async () => {
     const { wrapper } = await open('/utilisateurs?bloque=oui')
-    expect(rows(wrapper).map((row) => row[0])).toEqual(['Nom inconnue-mail inconnu'])
+    expect(rows(wrapper).map((row) => row[0])).toEqual([
+      'Nom inconnue-mail inconnu',
+      'Nom inconnue-mail inconnu',
+    ])
     const checked = wrapper
       .findAll('main .segment input')
       .map((i) => (i.element as HTMLInputElement).checked)

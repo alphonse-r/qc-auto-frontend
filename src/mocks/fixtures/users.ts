@@ -95,4 +95,26 @@ export const USERS: readonly UserRecord[] = [
       },
     ],
   },
+  {
+    // Un compte de l'équipe bloqué avant le contrat 0.123 : il ne se bloque plus, mais se
+    // débloque encore. Le même que le compte-9 des comptes de l'équipe.
+    id: 30,
+    issuer: 'qc-auto',
+    identity: 'compte-9',
+    name: null,
+    email: null,
+    profile: 'admin',
+    first_seen_at: '2026-10-10T09:00:00Z',
+    last_seen_at: '2026-11-15T09:00:00Z',
+    blocked: true,
+    blocked_at: '2026-11-25T09:00:00Z',
+    history: [
+      {
+        action: 'block',
+        at: '2026-11-25T09:00:00Z',
+        by: 'compte-3',
+        reason: 'Compte prêté à une autre personne',
+      },
+    ],
+  },
 ]

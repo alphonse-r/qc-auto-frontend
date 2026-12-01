@@ -91,12 +91,56 @@ describe('E11 Utilisateur : la personne', () => {
     expect(wrapper.find('main .blocked-since').exists()).toBe(false)
   })
 
-  it('non bloquable (son propre compte) : aucun bouton, la phrase qui dit pourquoi', async () => {
+  it('un compte de l’équipe (son propre compte) : aucun bouton, le renvoi vers Comptes de l’équipe', async () => {
     const { wrapper } = await open('/utilisateurs/3')
+    expect(headerButtons(wrapper)).toEqual([])
+    const team = wrapper.find('main .team-account')
+    expect(team.text()).toBe(
+      "Un compte de l'équipe ne se bloque pas : il se désactive depuis Comptes de l'équipe.",
+    )
+    expect(team.find('a').attributes('href')).toBe('/utilisateurs/comptes')
+    expect(wrapper.find('main .not-offered').exists()).toBe(false)
+  })
+
+  it('une personne d’IDAH non bloquable : la phrase d’avant, sans renvoi', async () => {
+    const { wrapper } = await open('/utilisateurs/12', {
+      'GET /users/12': ok(detail({ can_block: false })),
+    })
     expect(headerButtons(wrapper)).toEqual([])
     expect(wrapper.find('main .not-offered').text()).toBe(
       "Le blocage n'est pas proposé pour ce compte (votre propre compte, ou le dernier compte admin actif).",
     )
+    expect(wrapper.find('main .team-account').exists()).toBe(false)
+  })
+
+  it('un compte de l’équipe dont le serveur dit can_block vrai : « Bloquer », sans le renvoi', async () => {
+    const { wrapper } = await open('/utilisateurs/12', {
+      'GET /users/12': ok(detail({ issuer: 'qc-auto', can_block: true })),
+    })
+    expect(headerButtons(wrapper)).toEqual(['Bloquer'])
+    expect(wrapper.find('main .team-account').exists()).toBe(false)
+  })
+
+  it('un issuer inconnu ou d’une autre casse : la phrase d’avant', async () => {
+    for (const issuer of ['QC-auto', 'autre', 'constructor']) {
+      const { wrapper } = await open('/utilisateurs/12', {
+        'GET /users/12': ok(detail({ issuer, can_block: false })),
+      })
+      expect(wrapper.find('main .team-account').exists()).toBe(false)
+      expect(wrapper.find('main .not-offered').exists()).toBe(true)
+      wrapper.unmount()
+    }
+  })
+
+  it('un compte de l’équipe déjà bloqué : « Débloquer » de bout en bout, puis le renvoi sans « Bloquer »', async () => {
+    const { wrapper } = await open('/utilisateurs/30')
+    expect(headerButtons(wrapper)).toEqual(['Débloquer'])
+    expect(wrapper.find('main .team-account').exists()).toBe(false)
+    await openForm(wrapper)
+    await send(wrapper, 'Compte rendu à son titulaire')
+    expect(headerButtons(wrapper)).toEqual([])
+    expect(wrapper.find('main .team-account').exists()).toBe(true)
+    expect(wrapper.find('.notification').text()).toContain('Accès débloqué.')
   })
 
   it('bloquée : « Débloquer », même avec can_block à faux, et l’encadré daté', async () => {
@@ -468,9 +512,9 @@ describe('E11 Utilisateur : bloquer', () => {
     expect(headerButtons(wrapper)).toEqual(['Débloquer'])
   })
 
-  it('un 409 « dernier compte admin » avec le faux serveur : la phrase de l’écran', async () => {
-    const { wrapper } = await open('/utilisateurs/4', {
-      'POST /users/4/block': { status: 409, body: { detail: 'Dernier compte admin' } },
+  it('un 409 dont la relecture laisse la personne bloquable : la phrase, le champ et sa saisie', async () => {
+    const { wrapper } = await open('/utilisateurs/12', {
+      'POST /users/12/block': { status: 409, body: { detail: 'Dernier compte admin' } },
     })
     await openForm(wrapper)
     await send(wrapper, 'Motif exemple')

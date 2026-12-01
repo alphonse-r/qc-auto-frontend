@@ -260,6 +260,18 @@ markPageOutcome(
           >.
         </p>
       </div>
+      <!-- Un compte de l'équipe se désactive, il ne se bloque plus (contrat 0.123) : quand le
+           serveur dit `can_block` faux, la phrase est choisie sur `issuer`, un champ reçu,
+           comparé strictement ; jamais sur un `detail`. « Bloquer » suit `can_block` seul. -->
+      <p
+        v-else-if="!person.can_block && person.issuer === 'qc-auto'"
+        class="team-account text-sm text-slate-600"
+      >
+        {{ USER_MESSAGES.teamNotBlockable }}
+        <RouterLink :to="{ name: 'team-accounts' }" class="font-semibold">{{
+          USER_MESSAGES.teamLink
+        }}</RouterLink>.
+      </p>
       <p v-else-if="!person.can_block" class="not-offered text-sm text-slate-600">
         {{ USER_MESSAGES.blockNotOffered }}
       </p>

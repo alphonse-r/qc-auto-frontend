@@ -1035,28 +1035,21 @@ function accountIndexOf(request: FakeRequest): number | FakeReply {
   return index === -1 ? detail(404, `Compte ${raw} inconnu`) : index
 }
 
-/** Un compte admin de QC-auto actif et non bloqué. */
-function activeAdmin(user: UserRecord): boolean {
-  return user.profile === 'admin' && user.issuer === 'qc-auto' && !user.blocked
-}
-
 /**
- * Ce que le serveur rend d'une personne : `can_block` faux pour l'appelant lui-même, pour le
- * dernier compte admin actif et non bloqué, et pour une personne déjà bloquée.
+ * Ce que le serveur rend d'une personne : `can_block` faux pour une personne déjà bloquée,
+ * et pour un compte de l'équipe (`issuer` à `qc-auto`), qui se désactive et ne se bloque
+ * plus (contrat 0.123). Tout admin est un compte de l'équipe : l'appelant et le dernier
+ * admin y sont compris.
  */
-export function userView(user: UserRecord, users: readonly UserRecord[]) {
-  const lastAdmin = activeAdmin(user) && users.filter(activeAdmin).length === 1
+export function userView(user: UserRecord) {
   const { history: _history, ...fields } = user
   void _history
-  return {
-    ...fields,
-    can_block: !user.blocked && user.identity !== CALLER_IDENTITY && !lastAdmin,
-  }
+  return { ...fields, can_block: !user.blocked && user.issuer !== 'qc-auto' }
 }
 
-function userDetailView(user: UserRecord, users: readonly UserRecord[]) {
+function userDetailView(user: UserRecord) {
   return {
-    ...userView(user, users),
+    ...userView(user),
     history: user.history.map((entry) => ({ ...entry, by_caller: entry.by === CALLER_IDENTITY })),
   }
 }
@@ -1987,7 +1980,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         total: kept.length,
         limit: page.limit,
         offset: page.offset,
-        users: kept.slice(page.offset, page.offset + page.limit).map((u) => userView(u, users)),
+        users: kept.slice(page.offset, page.offset + page.limit).map((u) => userView(u)),
       })
     },
     { allowed: ['admin'] },
@@ -1998,9 +1991,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     '/users/:userId',
     (request) => {
       const index = userIndexOf(request)
-      return isReply(index)
-        ? index
-        : json(200, userDetailView(request.users[index]!, request.users))
+      return isReply(index) ? index : json(200, userDetailView(request.users[index]!))
     },
     { allowed: ['admin'] },
   ],
@@ -2008,19 +1999,18 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'POST',
     '/users/:userId/block',
-    // Le motif est obligatoire ; 422, puis 404, puis les trois 409 du contrat.
+    // Le motif est obligatoire ; 422, puis 404, puis 409 : un compte de l'équipe (soi-même et
+    // le dernier admin compris, contrat 0.123), ou une personne déjà bloquée.
     (request) => {
       const reason = userReasonOf(request.json, true)
       if (isReply(reason)) return reason
       const index = userIndexOf(request)
       if (isReply(index)) return index
       const user = request.users[index]!
-      if (user.identity === CALLER_IDENTITY)
-        return detail(409, 'Un admin ne se bloque pas lui-même')
-      if (user.blocked) return detail(409, 'Utilisateur déjà bloqué')
-      if (activeAdmin(user) && request.users.filter(activeAdmin).length === 1) {
-        return detail(409, 'Dernier compte admin')
+      if (user.issuer === 'qc-auto') {
+        return detail(409, "Un compte de l'équipe ne se bloque pas")
       }
+      if (user.blocked) return detail(409, 'Utilisateur déjà bloqué')
       const at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
       const next: UserRecord = {
         ...user,
@@ -2029,7 +2019,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         history: [{ action: 'block', at, by: CALLER_IDENTITY, reason }, ...user.history],
       }
       request.users[index] = next
-      return json(200, userDetailView(next, request.users))
+      return json(200, userDetailView(next))
     },
     { allowed: ['admin'] },
   ],
@@ -2053,7 +2043,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         history: [{ action: 'unblock', at, by: CALLER_IDENTITY, reason }, ...user.history],
       }
       request.users[index] = next
-      return json(200, userDetailView(next, request.users))
+      return json(200, userDetailView(next))
     },
     { allowed: ['admin'] },
   ],
