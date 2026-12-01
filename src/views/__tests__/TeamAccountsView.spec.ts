@@ -120,11 +120,26 @@ describe('E12 : les onglets et la liste', () => {
     ['absent', undefined],
     ['"true"', 'true'],
     ['1', 1],
+    ['null', null],
     ['faux', false],
   ])('can_deactivate %s : pas de « Désactiver… », « Non proposé »', async (_label, value) => {
     const fields: Record<string, unknown> = { can_deactivate: value }
     const body = account(fields)
     if (value === undefined) delete (body as Record<string, unknown>).can_deactivate
+    const { wrapper } = await open('/utilisateurs/comptes', { 'GET /accounts': list(body) })
+    expect(buttons(wrapper, 4)).toEqual([])
+    expect(row(wrapper, 4).find('td.actions').text()).toBe('Non proposé')
+  })
+
+  it.each<[string, unknown]>([
+    ['absent', undefined],
+    ['"true"', 'true'],
+    ['1', 1],
+    ['null', null],
+    ['faux', false],
+  ])('can_reactivate %s : pas de « Réactiver », « Non proposé »', async (_label, value) => {
+    const body = account({ active: false, can_deactivate: false, can_reactivate: value })
+    if (value === undefined) delete (body as Record<string, unknown>).can_reactivate
     const { wrapper } = await open('/utilisateurs/comptes', { 'GET /accounts': list(body) })
     expect(buttons(wrapper, 4)).toEqual([])
     expect(row(wrapper, 4).find('td.actions').text()).toBe('Non proposé')
