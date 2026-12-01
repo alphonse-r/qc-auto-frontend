@@ -231,16 +231,56 @@ signatures. Tout doit être vert avant de proposer une branche.
   l'équipe).
 - **Intégration continue** (`.github/workflows/ci.yml`, contrôle « controles ») : relance
   tout sur chaque pull request et sur `main`, avec Gitleaks sur tout l'historique et sur
-  le build. Les étapes de `npm run check` y sont réparties en trois travaux qui tournent
-  en même temps (`tests`, `qualite`, `build-et-audits`) ; le travail `controles` attend
-  les trois et ne réussit que s'ils ont réussi. `scripts/etapes-ci.mjs`, lancé par
+  le build. Les étapes de `npm run check` y sont réparties en quatre travaux qui tournent
+  en même temps (`tests`, `qualite`, `build-et-audits`, `image`) ; le travail `controles`
+  attend les quatre et ne réussit que s'ils ont réussi. `scripts/etapes-ci.mjs`, lancé par
   `npm run check` et par la CI, vérifie que la CI lance chaque étape de `check`, une
   fois et une seule : une étape ajoutée à `check` doit l'être aussi au workflow. Une
   nouvelle poussée sur une pull request annule l'exécution en cours de la même pull
   request. Chaque lundi, les audits des dépendances tournent seuls. Les actions sont
-  épinglées par l'empreinte de leur commit, le workflow ne lit que le dépôt et n'utilise
-  aucun secret.
+  épinglées par l'empreinte de leur commit. Aucun travail d'une pull request ne lit de
+  secret : seul le jeton du registre existe, et seuls `publier` (sur `main`) et
+  `images-du-lundi` le lisent (voir « L'image du frontend »).
 - **Version de Node** : celle de `.nvmrc`, exacte, la même en local et en CI.
+
+## L'image du frontend
+
+Le serveur sert le frontend depuis une **image Docker** : une archive figée qui ne
+contient que `dist/`, un nginx qui tourne sans privilèges (port 8080, utilisateur 101) et
+les en-têtes de sécurité fabriqués au build (`Dockerfile` et `nginx/qc-auto.conf`,
+décision ADR 0011 du dossier de l'équipe). L'adresse de l'API y est `/api`, un chemin de
+la même origine : la même image sert sur n'importe quel serveur.
+
+- **Ce qui reste au nginx du serveur**, devant l'image : TLS et HSTS, la taille des
+  envois, les limites de débit, le journal masqué. L'image pose les autres en-têtes de
+  `securite/en-tetes.json`, une seule fois, et le repli de l'interface : une route comme
+  `/campagnes/12` reçoit `index.html`. `index.html` n'est jamais gardé en cache ; les
+  fichiers de `assets/`, dont le nom change avec le contenu, le sont un an.
+- **Sur chaque pull request, travail `image`** : `scripts/verifier-ci.mjs` contrôle le
+  fichier de CI lui-même (qui a le droit de signer, qui lit le jeton, l'ordre de la
+  publication) et les exceptions de Trivy (`.trivyignore.yaml`, chacune avec sa raison
+  et une fin à 30 jours au plus) ; l'image se construit depuis le dépôt tout juste
+  récupéré (seul ce que Git versionne peut y entrer, `.dockerignore` est une liste
+  permise) ; `scripts/verifier-image.mjs` l'ouvre et échoue s'il y trouve
+  `node_modules/`, `.git`, un `.env`, des sources ou des tests, ou un utilisateur qui
+  n'est pas un numéro non nul, avec son témoin ; le conteneur durci est lancé, et chaque
+  en-tête doit y arriver une fois, sans HSTS ; Trivy échoue pour une faille haute ou
+  critique qui a un correctif. Rien n'est poussé.
+- **Sur `main`, travail `publier`**, dans cet ordre imposé : construire et pousser
+  `frontend-sha-<commit>`, tirer l'image poussée par son empreinte et la contrôler de
+  nouveau, la signer sans clé (cosign, identité de la CI), et seulement alors déplacer
+  `frontend-main`. Puis la garde (`scripts/garde-du-registre.mjs`) ne garde que les 3
+  dernières images `frontend-…`, à blanc tant que la variable `REGISTRE_GARDE` de
+  l'environnement GitHub `registre` ne vaut pas `active`.
+- **Le lundi, travail `images-du-lundi`** : Trivy de nouveau sur l'image en service, et
+  chaque image de base du `Dockerfile` comparée à ce que son tag désigne aujourd'hui.
+
+Construire l'image sur un poste, depuis ce que Git versionne :
+
+```bash
+git archive HEAD | docker build -t qc-auto-frontend:essai -
+node scripts/verifier-image.mjs qc-auto-frontend:essai
+```
 
 ## Publication
 
