@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useApi } from '@/api'
+import { type ApiError, toApiError } from '@/api/errors'
+import type { CampaignDetail } from '@/api/types'
 import { canConfigure, canStart } from '@/auth/campaignRights'
 import { useSessionStore } from '@/auth/session'
 import AppIcon from '@/components/base/AppIcon.vue'
+import BaseButton from '@/components/base/BaseButton.vue'
 import BackButton from '@/components/common/BackButton.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import CampaignHistory from '@/components/campaigns/CampaignHistory.vue'
@@ -19,6 +22,8 @@ import TableScroll from '@/components/common/TableScroll.vue'
 import { markPageOutcome } from '@/composables/usePageOutcome'
 import { useResource } from '@/composables/useResource'
 import { campaignName, linkedProjectText, thresholdRows } from '@/labels/campaign'
+import { DELETE_TEXTS } from '@/labels/campaignDelete'
+import { useNotificationsStore } from '@/stores/notifications'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
@@ -34,6 +39,8 @@ import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 const api = useApi()
 const session = useSessionStore()
 const route = useRoute()
+const router = useRouter()
+const notifications = useNotificationsStore()
 
 const campaignId = computed(() => Number(route.params.campaignId))
 const campaign = useResource((signal) => api.getCampaign(campaignId.value, signal))
@@ -67,6 +74,109 @@ const title = computed(() =>
 const thresholds = computed(() =>
   campaign.data.value ? thresholdRows(campaign.data.value.thresholds, rules.value) : null,
 )
+
+/*
+ * Supprimer des réglages en préparation (contrat 0.118, maquette e9b) : « Supprimer »
+ * seulement si `can_delete` vaut strictement `true` (absent : caché) ; l'écran ne compare
+ * aucune identité. Confirmation en place ; refus dans la carte, `detail` jamais lu.
+ */
+const deleteOffered = computed(() => campaign.data.value?.can_delete === true)
+const confirming = ref(false)
+const deleting = ref(false)
+/** La phrase d'un refus (409, 403), dans la carte. */
+const deleteError = ref('')
+const deleteNotFound = ref(false)
+/** Une panne (503, réseau) : « Réessayer », la carte reste ouverte. */
+const deleteFailure = ref<ApiError | null>(null)
+const confirmTitle = useTemplateRef<HTMLElement>('confirmTitle')
+const deleteRefusal = useTemplateRef<HTMLElement>('deleteRefusal')
+const deleteButton = useTemplateRef<InstanceType<typeof BaseButton>>('deleteButton')
+/** Posé dès le clic, avant toute attente : un double clic n'envoie qu'une demande. */
+let submitting = false
+
+/** Le geste reste-t-il proposé ? Après un refus relu, il peut ne plus l'être. */
+const deleteStillOffered = computed(() => deleteOffered.value && !deleteNotFound.value)
+
+function confirmHeading(current: CampaignDetail): string {
+  const name = current.name.trim()
+  return name ? `Supprimer « ${name} » ?` : DELETE_TEXTS.headingNameless
+}
+
+function clearDeletion(): void {
+  deleteError.value = ''
+  deleteNotFound.value = false
+  deleteFailure.value = null
+}
+
+async function openDeletion(): Promise<void> {
+  clearDeletion()
+  confirming.value = true
+  await nextTick()
+  confirmTitle.value?.focus()
+}
+
+async function closeDeletion(): Promise<void> {
+  confirming.value = false
+  clearDeletion()
+  await nextTick()
+  ;(deleteButton.value?.$el as HTMLElement | undefined)?.focus()
+}
+
+/** Relit les réglages sans quitter la page ; faux si la relecture échoue (la page le dit). */
+async function reread(id: number): Promise<boolean> {
+  try {
+    const fresh = await api.getCampaign(id)
+    if (campaignId.value !== id) return false
+    campaign.data.value = fresh
+    return true
+  } catch {
+    // La page dit pourquoi (404, 503). Si l'adresse a changé, cet écran est déjà démonté.
+    await campaign.reload()
+    return false
+  }
+}
+
+async function confirmDeletion(current: CampaignDetail): Promise<void> {
+  if (submitting) return
+  submitting = true
+  const id = campaignId.value
+  const name = current.name.trim()
+  clearDeletion()
+  deleting.value = true
+  try {
+    await api.deleteCampaign(id)
+    if (campaignId.value !== id) return
+    notifications.notify({
+      message: name ? `${DELETE_TEXTS.deleted} : ${name}.` : `${DELETE_TEXTS.deleted}.`,
+      tone: 'success',
+    })
+    // Remplacement : ni « Retour » ni la flèche ne ramènent sur une page qui n'existe plus.
+    await router.replace({ name: 'campaigns' })
+  } catch (caught) {
+    if (campaignId.value !== id) return
+    const error = toApiError(caught)
+    if (error.kind === 'conflict') {
+      if (await reread(id)) {
+        deleteError.value =
+          campaign.data.value?.state === 'preparation' ? DELETE_TEXTS.cited : DELETE_TEXTS.activated
+      } else if (campaignId.value === id) {
+        deleteError.value = DELETE_TEXTS.notDone
+      }
+    } else if (error.kind === 'forbidden') {
+      await reread(id)
+      deleteError.value = DELETE_TEXTS.forbidden
+    } else if (error.kind === 'notFound') {
+      deleteNotFound.value = true
+    } else {
+      deleteFailure.value = error
+    }
+    await nextTick()
+    deleteRefusal.value?.focus()
+  } finally {
+    deleting.value = false
+    submitting = false
+  }
+}
 
 // Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
 markPageOutcome(
@@ -155,8 +265,70 @@ markPageOutcome(
       <span v-else class="help chip self-start py-1"
         ><AppIcon name="lock" class="size-3.5" />Lecture seule.</span
       >
+      <!-- Séparé des autres actions ; caché tant que la carte de confirmation est ouverte. -->
+      <p v-if="deleteOffered && !confirming" class="self-start sm:ms-4">
+        <BaseButton
+          ref="deleteButton"
+          class="delete-campaign text-red-700"
+          icon="x"
+          @click="openDeletion"
+          >Supprimer</BaseButton
+        >
+      </p>
     </template>
   </div>
+
+  <section
+    v-if="confirming && campaign.data.value"
+    class="delete-card card mb-6 space-y-4 border border-red-200 p-5 sm:p-6"
+    aria-labelledby="delete-title"
+  >
+    <h2 id="delete-title" ref="confirmTitle" tabindex="-1" class="section-title api-text">
+      {{ confirmHeading(campaign.data.value) }}
+    </h2>
+    <p class="text-sm text-slate-700">{{ DELETE_TEXTS.noReturn }}</p>
+    <p class="text-sm text-slate-700">{{ DELETE_TEXTS.reassure }}</p>
+    <div
+      v-if="deleteError || deleteNotFound || deleteFailure"
+      ref="deleteRefusal"
+      class="delete-refusal"
+      tabindex="-1"
+      role="alert"
+    >
+      <p v-if="deleteError" class="field-error">{{ deleteError }}</p>
+      <template v-if="deleteNotFound">
+        <p class="field-error">{{ DELETE_TEXTS.notFound }}</p>
+        <RouterLink :to="{ name: 'campaigns' }" replace class="font-semibold"
+          >Retour à la liste</RouterLink
+        >
+      </template>
+      <ErrorState
+        v-if="deleteFailure"
+        :message="deleteFailure.message"
+        :retryable="deleteFailure.retryable"
+        @retry="confirmDeletion(campaign.data.value)"
+      />
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button
+        v-if="deleteStillOffered"
+        type="button"
+        class="confirm-delete btn bg-red-700 text-white hover:bg-red-800"
+        :aria-busy="deleting ? 'true' : undefined"
+        :aria-disabled="deleting ? 'true' : undefined"
+        @click="confirmDeletion(campaign.data.value)"
+      >
+        {{ DELETE_TEXTS.confirm }}
+      </button>
+      <BaseButton
+        class="cancel-delete"
+        variant="ghost"
+        :disabled="deleting"
+        @click="closeDeletion"
+        >{{ deleteStillOffered ? 'Annuler' : 'Fermer' }}</BaseButton
+      >
+    </div>
+  </section>
 
   <LoadingState v-if="campaign.loading.value" label="Chargement des réglages…" />
 
