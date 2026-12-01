@@ -143,6 +143,21 @@ export interface RunResult {
   comparison: Comparison | null
 }
 
+/** Une alerte d'un essai : celle d'un contrôle, sans note (il n'y en a jamais). */
+export type TrialViolation = Omit<Violation, 'note'>
+
+/**
+ * Réponse 200 des quatre routes `/trials/…` (contrat 0.110, ADR 0009) : le résultat d'un
+ * contrôle, sans `run_id`, `comparison` ni `notes` (rien n'est enregistré), avec les
+ * alertes dans `items`, au plus `items_limit` par règle. Gardée en mémoire seulement.
+ */
+export interface TrialResult extends Omit<RunResult, 'run_id' | 'comparison' | 'notes'> {
+  trial: true
+  items: TrialViolation[]
+  items_truncated: boolean
+  items_limit: number
+}
+
 /** GET /runs/{run_id} (section 3). */
 export interface Run extends WithLaunchedBy {
   run_id: number

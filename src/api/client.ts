@@ -216,7 +216,11 @@ export class ApiClient {
     }
 
     if (!response.ok) {
-      const error = errorFromResponse(response.status, await readJson(response))
+      const error = errorFromResponse(
+        response.status,
+        await readJson(response),
+        response.headers.get('Retry-After'),
+      )
       if (error.kind === 'unauthenticated' && !options.login) {
         this.options.onUnauthenticated?.()
       }
