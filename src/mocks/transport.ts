@@ -10,7 +10,16 @@
  */
 import type { Transport } from '@/api/client'
 import { CAMPAIGN_EXPORT_TABLES, GLOBAL_EXPORT_TABLES } from '@/api/endpoints'
-import type { Run, RunResult, TrialResult, TrialViolation, Violation } from '@/api/types'
+import type {
+  AssignedEntry,
+  AssignedResult,
+  AssignedViolation,
+  Run,
+  RunResult,
+  TrialResult,
+  TrialViolation,
+  Violation,
+} from '@/api/types'
 import type { AccessType } from '@/auth/access'
 import {
   CAMPAIGN_HISTORY,
@@ -27,6 +36,16 @@ import {
   type CampaignRecord,
 } from '@/mocks/fixtures/campaigns'
 import { USERS, type UserRecord } from '@/mocks/fixtures/users'
+import {
+  ASSIGNED_ITEMS_LIMIT,
+  ASSIGNED_TALKATIVE_COUNT,
+  MY_DATASETS,
+  MY_LOT_BUSY_SERVER,
+  MY_LOT_DEMO,
+  MY_LOT_NO_BUSY,
+  MY_LOT_NO_VIDEO,
+  MY_LOT_TRUNCATED,
+} from '@/mocks/fixtures/assigned'
 import {
   BUSY_SERVER_LOT,
   NO_BUSY_LOT,
@@ -173,6 +192,9 @@ const IDAH_ASKING_ROUTES = [
   // Les essais du project manager lisent le lot dans IDAH avec son jeton (contrat 0.110).
   'POST /trials/dataset',
   'POST /trials/entry',
+  // L'opérateur liste ses lots en cours et contrôle ses vidéos (contrat 0.115).
+  'GET /me/datasets',
+  'POST /runs/assigned',
   'POST /campaigns',
   'POST /campaigns/:campaignId/start',
   'PATCH /campaigns/:campaignId',
@@ -897,6 +919,82 @@ function trialLotRefusal(access: AccessType | null, datasetId: string): FakeRepl
     return detail(404, TRIAL_NOT_FOUND)
   }
   return null
+}
+
+/** Une alerte destinée à l'annotateur, pour une vidéo : sans `annotator` ni note. */
+function assignedItems(entryId: string, media: string): AssignedViolation[] {
+  return RUN_VIOLATIONS[42]!
+    .filter(
+      (violation) =>
+        violation.entry_id !== null &&
+        RULES.find((rule) => rule.code === violation.rule)?.recipient === 'Annotateur',
+    )
+    .map(({ note: _note, annotator: _annotator, ...violation }) => {
+      void _note
+      void _annotator
+      return { ...violation, entry_id: entryId, media }
+    })
+}
+
+function assignedEntry(index: number, items: AssignedViolation[]): AssignedEntry {
+  return {
+    entry_id: `0190a0b1-0000-7000-8000-0000000003${String(index).padStart(2, '0')}`,
+    media: `video_demo_00${index}.mp4`,
+    controlled: true,
+    run_id: 70 + index,
+    violations: items.length,
+    warnings: [],
+    items,
+    items_truncated: false,
+  }
+}
+
+/**
+ * Le contrôle des vidéos assignées (contrat 0.115) : enregistré au vrai serveur ; le faux
+ * n'ajoute rien à son historique. Une vidéo avec alertes, une sans, une non contrôlée.
+ */
+function assignedResult(datasetId: string): AssignedResult {
+  const lot = MY_DATASETS.find((row) => row.dataset_id === datasetId)!
+  const dataset = lot.name ?? lot.dataset_id
+  if (datasetId === MY_LOT_NO_VIDEO)
+    return { dataset, entries: [], items_limit: ASSIGNED_ITEMS_LIMIT }
+  if (datasetId === MY_LOT_TRUNCATED) {
+    const media = 'video_demo_bavarde.mp4'
+    const all = Array.from({ length: ASSIGNED_TALKATIVE_COUNT }, (_, index) => ({
+      rule: 'TRK_KEYFRAME_SPACING',
+      idah_name: `Voiture-bavarde-${index + 1}`,
+      track_id: `trk-bavard-${index + 1}`,
+      frame: index + 1,
+      media,
+      category: 'vehicule/voiture',
+      message: 'Intervalle trop long entre deux images-clés (consigne : 5)',
+      entry_id: 'demo_bavarde_01',
+    }))
+    return {
+      dataset,
+      entries: [
+        {
+          ...assignedEntry(1, all.slice(0, ASSIGNED_ITEMS_LIMIT)),
+          media,
+          violations: all.length,
+          items_truncated: true,
+        },
+      ],
+      items_limit: ASSIGNED_ITEMS_LIMIT,
+    }
+  }
+  const first = assignedEntry(1, [])
+  const entries: AssignedEntry[] = [
+    { ...first, items: assignedItems(first.entry_id, first.media!) },
+    assignedEntry(2, []),
+    { ...assignedEntry(3, []), controlled: false, run_id: null },
+  ]
+  entries[0]!.violations = entries[0]!.items.length
+  return {
+    dataset,
+    entries: datasetId === MY_LOT_DEMO ? entries : entries.slice(0, 1),
+    items_limit: ASSIGNED_ITEMS_LIMIT,
+  }
 }
 
 /** Les routes du faux serveur : « MÉTHODE /chemin », avec des paramètres « :nom ». */
@@ -1663,6 +1761,44 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     { allowed: ['admin'] },
   ],
 
+  [
+    'GET',
+    '/me/datasets',
+    // Contrat 0.113 : les lots en cours de l'appelant, au serveur ; jamais pour un jeton de
+    // QC-auto (l'admin n'a pas de compte dans IDAH).
+    ({ query, access }) => {
+      if (access === 'admin') return FORBIDDEN
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      return json(200, {
+        total: MY_DATASETS.length,
+        limit: page.limit,
+        offset: page.offset,
+        datasets: MY_DATASETS.slice(page.offset, page.offset + page.limit),
+      })
+    },
+    { allowed: ['operator', 'projectManager'] },
+  ],
+
+  [
+    'POST',
+    '/runs/assigned',
+    // Contrat 0.115 : 403 à l'admin et au gestionnaire du projet du lot ; 404 pour un lot
+    // inconnu ; les 503 des lancements (busy partagé avec les essais).
+    ({ json: body, access }) => {
+      if (access === 'admin') return FORBIDDEN
+      const datasetId = (body as { dataset_id?: unknown } | null)?.dataset_id
+      if (typeof datasetId !== 'string' || datasetId === '') return validationError('dataset_id')
+      if (datasetId === MY_LOT_BUSY_SERVER) return trialBusy('server')
+      if (datasetId === MY_LOT_NO_BUSY) return detail(503, 'Base de données indisponible')
+      const lot = MY_DATASETS.find((row) => row.dataset_id === datasetId)
+      if (!lot) return detail(404, TRIAL_NOT_FOUND)
+      if (access === 'projectManager' && PM_PROJECTS.includes(lot.project_id)) return FORBIDDEN
+      return json(200, assignedResult(datasetId))
+    },
+    { allowed: ['operator', 'projectManager'] },
+  ],
+
   // Les essais (contrat 0.110, ADR 0009) : 200, rien n'est écrit dans l'état du faux
   // serveur. Lot et vidéo : l'admin, et le project manager pour un lot de ses projets (une
   // session d'IDAH y arrive aussi, par IDAH_ASKING_ROUTES : l'opérateur est refusé ici).
@@ -2004,14 +2140,13 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
   return async (url, init) => {
     const token = new Headers(init.headers).get('Authorization')?.replace(/^Bearer /, '') ?? null
     const access = accessFromFakeToken(token)
-    const mayTry =
-      access === 'admin' ||
-      access === 'projectManager' ||
-      idahSessionFromFakeToken(token) === 'project_manager'
+    const idah = idahSessionFromFakeToken(token)
+    const mayLaunch = access !== null || idah === 'project_manager' || idah === 'annotateur'
+    // Un lancement à la fois par personne : essais et contrôle de ses vidéos (contrat 0.112).
     const trial =
-      mayTry &&
+      mayLaunch &&
       (init.method ?? 'GET').toUpperCase() === 'POST' &&
-      /\/trials\/[a-z]+$/.test(new URL(url, 'http://api.invalid').pathname)
+      /\/(trials\/[a-z]+|runs\/assigned)$/.test(new URL(url, 'http://api.invalid').pathname)
     if (!trial) return handle(url, init)
     if (trialsInFlight.has(token!)) return toResponse(trialBusy('caller'))
     trialsInFlight.add(token!)

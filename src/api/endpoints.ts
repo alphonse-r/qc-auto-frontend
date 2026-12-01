@@ -2,6 +2,7 @@ import { apiPath, type ApiClient } from '@/api/client'
 import { ApiError, MESSAGES } from '@/api/errors'
 import { isProjectId } from '@/labels/project'
 import type {
+  AssignedResult,
   CampaignAnnotators,
   CampaignCreate,
   CampaignHistory,
@@ -152,6 +153,23 @@ export function createApi(client: ApiClient) {
       client.request<DatasetRuns>('GET', apiPath`/datasets/${dataset}/runs`, {
         query: { ...page },
         signal,
+      }),
+
+    /**
+     * Les lots en cours où la personne annote (contrat 0.113) : le serveur ne rend que ceux
+     * à l'état `in_progress`, l'écran ne filtre rien.
+     */
+    listMyDatasets: (page: PageRequest, signal?: AbortSignal) =>
+      client.request<DatasetList>('GET', '/me/datasets', { query: { ...page }, signal }),
+
+    /**
+     * Contrôler les vidéos assignées dans un lot (contrat 0.115) : enregistré, sans note ;
+     * le délai d'un contrôle.
+     */
+    launchAssignedRun: (datasetId: string) =>
+      client.request<AssignedResult>('POST', '/runs/assigned', {
+        json: { dataset_id: datasetId },
+        control: true,
       }),
 
     listDatasets: (page: PageRequest & ProjectFilter, signal?: AbortSignal) =>
