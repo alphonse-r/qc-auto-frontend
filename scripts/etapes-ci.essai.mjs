@@ -10,13 +10,13 @@ import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { etapesDeLaCi, etapesDuCheck, juger } from './etapes-ci.mjs'
+import { etapesDeLaCi, etapesDuCheck, juger, travauxHorsDeLaCoche } from './etapes-ci.mjs'
 
 const PACKAGE = JSON.stringify({
   scripts: { check: 'npm run lint && npm run test -- --coverage && node scripts/a.mjs' },
 })
 
-const flux = (etapesDesTravaux, lundi = ['node scripts/a.mjs']) => {
+const flux = (etapesDesTravaux, lundi = ['node scripts/a.mjs'], needs = undefined) => {
   const lignes = ['name: Controles', 'on:', '  pull_request:', '  schedule:', 'jobs:']
   for (const [nom, etapes] of Object.entries(etapesDesTravaux)) {
     lignes.push(`  ${nom}:`, "    if: github.event_name != 'schedule'", '    steps:')
@@ -26,6 +26,12 @@ const flux = (etapesDesTravaux, lundi = ['node scripts/a.mjs']) => {
   }
   lignes.push('  audits:', "    if: github.event_name == 'schedule'", '    steps:')
   for (const etape of lundi) lignes.push('      - name: Lundi', `        run: ${etape}`)
+  if (needs !== null) {
+    const liste = needs ?? Object.keys(etapesDesTravaux)
+    lignes.push('  controles:', "    if: ${{ always() && github.event_name != 'schedule' }}")
+    lignes.push(`    needs: [${liste.join(', ')}]`, '    steps:')
+    lignes.push('      - name: Coche', '        run: test "$A" = success')
+  }
   return lignes.join('\n')
 }
 
@@ -85,6 +91,30 @@ test('une étape répétée dans check est une faute', () => {
   ])
 })
 
+test('chaque travail qui porte des étapes figure dans le needs de controles : aucune faute', () => {
+  assert.deepEqual(travauxHorsDeLaCoche(FLUX_JUSTE), [])
+})
+
+test('un travail oublié dans le needs de controles est une faute', () => {
+  const texte = flux(
+    {
+      tests: ['npm run test -- --coverage'],
+      qualite: ['npm run lint'],
+      build: ['node scripts/a.mjs'],
+    },
+    undefined,
+    ['tests', 'qualite'],
+  )
+  assert.deepEqual(travauxHorsDeLaCoche(texte), ['travail absent du needs de controles : build'])
+})
+
+test('sans travail controles, ou sans son needs, le contrôle échoue', () => {
+  const texte = flux({ tests: ['npm run test -- --coverage'] }, undefined, null)
+  assert.deepEqual(travauxHorsDeLaCoche(texte), [
+    'le travail « controles » ou son needs est absent',
+  ])
+})
+
 test('un check absent ou vide fait échouer', () => {
   assert.throws(() => etapesDuCheck(JSON.stringify({ scripts: {} })), /check/)
   assert.throws(() => etapesDuCheck(JSON.stringify({ scripts: { check: '  ' } })), /check/)
@@ -100,6 +130,6 @@ test('le dépôt lui-même passe, et le verdict le dit sur une ligne', () => {
   assert.equal(sortie.status, 0, sortie.stderr)
   assert.match(
     sortie.stdout,
-    /^Étapes de la CI : les \d+ étapes de npm run check, chacune une fois\.\n$/,
+    /^Étapes de la CI : les \d+ étapes de npm run check, chacune une fois, dans des travaux qui comptent pour controles\.\n$/,
   )
 })

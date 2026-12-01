@@ -9,6 +9,8 @@
 // `npm run `, `npm audit ` ou `node `, dans les travaux qui ne sont pas celui du lundi.
 // Refuse une étape absente d'un côté, et une étape répétée d'un côté comme de l'autre :
 // sans ce contrôle, une étape ajoutée à `check` sur un poste pourrait manquer à la CI.
+// Refuse aussi un travail qui porte des étapes sans figurer dans le `needs` du travail
+// `controles`, celui de la coche exigée : son échec ne bloquerait rien.
 // Bibliothèque standard de Node seulement. Sort avec 0 et une ligne de verdict, ou avec 1
 // et la liste des fautes.
 
@@ -26,11 +28,15 @@ export function etapesDuCheck(texteDuPackage) {
   return check.split('&&').map((etape) => etape.trim())
 }
 
+/** Le travail dont le résultat donne la coche exigée par la protection de main. */
+const TRAVAIL_DE_LA_COCHE = 'controles'
+
 /**
- * Les étapes que lance la CI, travail par travail, hors du travail du lundi (celui dont
- * la condition porte `github.event_name == 'schedule'`).
+ * Les travaux du flux : pour chacun, s'il est celui du lundi (sa condition porte
+ * `github.event_name == 'schedule'`), ses étapes comparées, et son `needs` (une liste
+ * entre crochets sur une ligne, ou null).
  */
-export function etapesDeLaCi(texteDuFlux) {
+export function travauxDuFlux(texteDuFlux) {
   const travaux = new Map()
   let travail = null
   for (const ligne of texteDuFlux.split('\n')) {
@@ -43,19 +49,41 @@ export function etapesDeLaCi(texteDuFlux) {
     const debut = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(ligne)
     if (debut) {
       travail = debut[1]
-      travaux.set(travail, { duLundi: false, etapes: [] })
+      travaux.set(travail, { duLundi: false, etapes: [], needs: null })
       continue
     }
     if (!travail) continue
     if (/^ {4}if: .*github\.event_name == 'schedule'/.test(ligne)) {
       travaux.get(travail).duLundi = true
     }
+    const needs = /^ {4}needs: \[([^\]]*)\]\s*$/.exec(ligne)
+    if (needs) {
+      travaux.get(travail).needs = needs[1]
+        .split(',')
+        .map((nom) => nom.trim())
+        .filter(Boolean)
+    }
     const run = /^\s+run: (.+)$/.exec(ligne)
     if (run && COMMANDE_COMPAREE.test(run[1].trim())) {
       travaux.get(travail).etapes.push(run[1].trim())
     }
   }
-  return [...travaux.values()].filter((t) => !t.duLundi).flatMap((t) => t.etapes)
+  return travaux
+}
+
+/** Les étapes que lance la CI, travail par travail, hors du travail du lundi. */
+export function etapesDeLaCi(texteDuFlux) {
+  return [...travauxDuFlux(texteDuFlux).values()].filter((t) => !t.duLundi).flatMap((t) => t.etapes)
+}
+
+/** Les travaux qui portent des étapes sans compter pour la coche exigée. */
+export function travauxHorsDeLaCoche(texteDuFlux) {
+  const travaux = travauxDuFlux(texteDuFlux)
+  const needs = travaux.get(TRAVAIL_DE_LA_COCHE)?.needs
+  if (!needs) return [`le travail « ${TRAVAIL_DE_LA_COCHE} » ou son needs est absent`]
+  return [...travaux.entries()]
+    .filter(([nom, t]) => !t.duLundi && t.etapes.length > 0 && !needs.includes(nom))
+    .map(([nom]) => `travail absent du needs de ${TRAVAIL_DE_LA_COCHE} : ${nom}`)
 }
 
 /** Les fautes : étapes répétées, puis absentes d'un côté. */
@@ -87,7 +115,8 @@ if (import.meta.main) {
   try {
     const check = etapesDuCheck(readFileSync('package.json', 'utf8'))
     nombre = check.length
-    fautes = juger(check, etapesDeLaCi(readFileSync('.github/workflows/ci.yml', 'utf8')))
+    const flux = readFileSync('.github/workflows/ci.yml', 'utf8')
+    fautes = [...juger(check, etapesDeLaCi(flux)), ...travauxHorsDeLaCoche(flux)]
   } catch (erreur) {
     fautes = [`contrôle impossible : ${erreur.message}`]
   }
@@ -96,7 +125,7 @@ if (import.meta.main) {
     process.exitCode = 1
   } else {
     process.stdout.write(
-      `Étapes de la CI : les ${nombre} étapes de npm run check, chacune une fois.\n`,
+      `Étapes de la CI : les ${nombre} étapes de npm run check, chacune une fois, dans des travaux qui comptent pour ${TRAVAIL_DE_LA_COCHE}.\n`,
     )
   }
 }
