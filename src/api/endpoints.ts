@@ -2,6 +2,8 @@ import { apiPath, type ApiClient } from '@/api/client'
 import { ApiError, MESSAGES } from '@/api/errors'
 import { isProjectId } from '@/labels/project'
 import type {
+  TeamAccount,
+  TeamAccountList,
   AssignedResult,
   CampaignAnnotators,
   CampaignCreate,
@@ -221,6 +223,23 @@ export function createApi(client: ApiClient) {
       client.request<UserDetail>('GET', apiPath`/users/${userId}`, { signal }),
 
     /** Bloquer : le motif est obligatoire. Rend la personne, historique compris. */
+    /** Les comptes de l'équipe (contrat 0.122), l'admin seulement ; une liste mal formée est refusée. */
+    listAccounts: async (signal?: AbortSignal) => {
+      const list = await client.request<TeamAccountList>('GET', '/accounts', { signal })
+      if (!Array.isArray((list as { accounts?: unknown } | null)?.accounts)) {
+        throw new ApiError('unexpected', MESSAGES.unexpected, 200, null)
+      }
+      return list
+    },
+
+    /** Désactiver un compte : sans corps, 200 et le compte. Coupe ses sessions (contrat 0.122). */
+    deactivateAccount: (accountId: number) =>
+      client.request<TeamAccount>('POST', apiPath`/accounts/${accountId}/deactivate`),
+
+    /** Réactiver un compte : sans corps, 200 et le compte. */
+    reactivateAccount: (accountId: number) =>
+      client.request<TeamAccount>('POST', apiPath`/accounts/${accountId}/reactivate`),
+
     blockUser: (userId: number, reason: string) =>
       client.request<UserDetail>('POST', apiPath`/users/${userId}/block`, { json: { reason } }),
 

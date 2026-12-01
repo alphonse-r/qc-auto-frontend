@@ -671,6 +671,31 @@ export interface UserDetail extends User {
   history: UserHistoryEntry[]
 }
 
+/**
+ * Un compte de l'équipe (contrat 0.122, ADR 0010) : il se connecte avec un e-mail et un
+ * mot de passe. `can_*` : ce que l'appelant peut en faire maintenant, calculé par le
+ * serveur ; l'écran ne montre un geste que si son champ vaut strictement `true`.
+ */
+export interface TeamAccount {
+  id: number
+  identity: string
+  name: string | null
+  email: string | null
+  active: boolean
+  blocked: boolean
+  created_at: string
+  updated_at: string
+  is_caller: boolean
+  can_deactivate: boolean
+  can_reactivate: boolean
+  can_delete: boolean
+}
+
+/** GET /accounts : tous les comptes, par identifiant, sans pagination. */
+export interface TeamAccountList {
+  accounts: TeamAccount[]
+}
+
 /** GET /users, paginée. */
 export interface UserList extends Page {
   users: User[]
