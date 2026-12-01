@@ -28,7 +28,7 @@ defineProps<{ campaigns: readonly CampaignSummary[] }>()
           <th scope="col">Lots concernés (motif)</th>
           <th scope="col" class="num">Règles désactivées</th>
           <th scope="col" class="num">Seuils enregistrés</th>
-          <th scope="col">Créée le</th>
+          <th scope="col">Créés le</th>
         </tr>
       </thead>
       <tbody>

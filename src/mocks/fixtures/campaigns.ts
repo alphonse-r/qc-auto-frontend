@@ -209,6 +209,28 @@ export const CAMPAIGN_HISTORY: Record<number, CampaignChangeRecord[]> = {
   ],
 }
 
+/** Le project manager fictif, tel que le serveur le garde comme auteur d'une campagne. */
+const PM_AUTHOR = { identity: 'idah-42', issuer: 'idah' } as const
+
+/**
+ * Le droit de supprimer, calculé par le serveur (contrat 0.118) : une campagne en
+ * préparation, pour l'admin, ou pour le project manager qui l'a créée (émetteur et
+ * identité gardés à la création). Seul le faux serveur compare l'auteur ; l'écran, jamais.
+ */
+export function canDelete(access: AccessType | null, campaign: CampaignRecord): boolean {
+  return campaign.state === 'preparation' && authorOrAdmin(access, campaign)
+}
+
+/** L'admin, ou le project manager auteur de la campagne : qui peut la supprimer, si elle l'est. */
+export function authorOrAdmin(access: AccessType | null, campaign: CampaignRecord): boolean {
+  if (access === 'admin') return true
+  return (
+    access === 'projectManager' &&
+    campaign.created_by?.identity === PM_AUTHOR.identity &&
+    campaign.created_by.issuer === PM_AUTHOR.issuer
+  )
+}
+
 /**
  * Ce que l'appelant voit d'une campagne (contrat 0.65) : l'admin, toutes ; le project
  * manager, celles des projets dont il est responsable, et null pour les autres, que le
@@ -219,7 +241,7 @@ export function campaignFor(
   campaign: CampaignRecord,
 ): CampaignDetail | null {
   if (access === 'admin') {
-    return { ...campaign, right: 'admin' }
+    return { ...campaign, right: 'admin', can_delete: canDelete(access, campaign) }
   }
   // Les routes refusent déjà les autres en 403 ; la fonction ne compte pas sur elles.
   if (access !== 'projectManager') {
@@ -230,7 +252,14 @@ export function campaignFor(
     campaign.platform_project_id !== null &&
     PM_PROJECTS.includes(campaign.platform_project_id)
   // `created_by` n'est rendu qu'à l'admin de QC-auto (contrat 0.78).
-  return own ? { ...campaign, right: 'gestionnaire', created_by: null } : null
+  return own
+    ? {
+        ...campaign,
+        right: 'gestionnaire',
+        created_by: null,
+        can_delete: canDelete(access, campaign),
+      }
+    : null
 }
 
 /**
@@ -252,8 +281,11 @@ export function countThresholds(thresholds: unknown): number {
   )
 }
 
-/** La ligne de GET /campaigns d'une campagne. */
-export function campaignSummary(campaign: CampaignRecord): CampaignSummary {
+/** La ligne de GET /campaigns d'une campagne, avec le droit de l'appelant de la supprimer. */
+export function campaignSummary(
+  campaign: CampaignRecord,
+  access: AccessType | null = null,
+): CampaignSummary {
   return {
     id: campaign.id,
     name: campaign.name,
@@ -265,5 +297,6 @@ export function campaignSummary(campaign: CampaignRecord): CampaignSummary {
     platform_project_id: campaign.platform_project_id,
     state: campaign.state,
     started_at: campaign.started_at,
+    can_delete: canDelete(access, campaign),
   }
 }
