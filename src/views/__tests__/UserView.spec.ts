@@ -113,6 +113,19 @@ describe('E11 Utilisateur : la personne', () => {
     expect(wrapper.find('main .team-account').exists()).toBe(false)
   })
 
+  it.each<[string, unknown]>([
+    ['absent', undefined],
+    ['"true"', 'true'],
+    ['1', 1],
+    ['null', null],
+  ])('can_block %s : pas de « Bloquer », la phrase d’avant', async (_label, value) => {
+    const body = detail({ can_block: value })
+    if (value === undefined) delete (body as Record<string, unknown>).can_block
+    const { wrapper } = await open('/utilisateurs/12', { 'GET /users/12': ok(body) })
+    expect(headerButtons(wrapper)).toEqual([])
+    expect(wrapper.find('main .not-offered').exists()).toBe(true)
+  })
+
   it('un compte de l’équipe dont le serveur dit can_block vrai : « Bloquer », sans le renvoi', async () => {
     const { wrapper } = await open('/utilisateurs/12', {
       'GET /users/12': ok(detail({ issuer: 'qc-auto', can_block: true })),

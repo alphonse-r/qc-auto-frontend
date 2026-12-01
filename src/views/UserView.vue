@@ -59,7 +59,10 @@ const missing = computed(() => user.error.value?.kind === 'notFound')
 const name = computed(() => personName(person.value?.name ?? null))
 const title = computed(() => (person.value ? (name.value ?? 'Nom inconnu') : 'Utilisateur'))
 
-const canBlock = computed(() => !!person.value && !person.value.blocked && person.value.can_block)
+/** « Bloquer » : `can_block` comparé strictement à `true`, comme les autres droits de l'écran. */
+const canBlock = computed(
+  () => !!person.value && !person.value.blocked && person.value.can_block === true,
+)
 const canUnblock = computed(() => !!person.value && person.value.blocked)
 
 // Le formulaire du motif, en place sous les puces (pas de dialogue).
@@ -264,7 +267,7 @@ markPageOutcome(
            serveur dit `can_block` faux, la phrase est choisie sur `issuer`, un champ reçu,
            comparé strictement ; jamais sur un `detail`. « Bloquer » suit `can_block` seul. -->
       <p
-        v-else-if="!person.can_block && person.issuer === 'qc-auto'"
+        v-else-if="person.can_block !== true && person.issuer === 'qc-auto'"
         class="team-account text-sm text-slate-600"
       >
         {{ USER_MESSAGES.teamNotBlockable }}
@@ -272,7 +275,7 @@ markPageOutcome(
           USER_MESSAGES.teamLink
         }}</RouterLink>.
       </p>
-      <p v-else-if="!person.can_block" class="not-offered text-sm text-slate-600">
+      <p v-else-if="person.can_block !== true" class="not-offered text-sm text-slate-600">
         {{ USER_MESSAGES.blockNotOffered }}
       </p>
 
