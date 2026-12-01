@@ -17,6 +17,8 @@
 // - La clé `environment`, sous toutes ses formes : seulement dans `publier` et
 //   `images-du-lundi`, et seulement `environment: registre`.
 // - Les conditions de `publier` et de `images-du-lundi`, au niveau du travail.
+// - Aucun travail n'appelle un autre fichier de CI (`uses:` au niveau du travail), et
+//   chaque action d'étape est épinglée par un commit entier.
 // - Aucun argument ni secret de build.
 // - Dans `publier` : pousser, ouvrir l'image poussée, signer, puis déplacer
 //   `frontend-main`, dans cet ordre, une fois chacun.
@@ -36,6 +38,8 @@ const DECLENCHEURS_PERMIS = new Set(['pull_request', 'push', 'schedule'])
 const TRAVAUX_DU_REGISTRE = ['publier', 'images-du-lundi']
 /** Une exception de Trivy vit 30 jours au plus (décision du propriétaire, ADR 0011, D15). */
 export const JOURS_MAX_D_UNE_EXCEPTION = 30
+/** Une action d'étape : épinglée par un commit entier, jamais par un tag ni une branche. */
+const ACTION_EPINGLEE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_./-]+@[0-9a-f]{40}$/
 const ORDRE_DE_PUBLIER = [
   'docker buildx build --push',
   'scripts/verifier-image.mjs',
@@ -162,6 +166,21 @@ export function defautsDuFichierDeCi(texte) {
     }
     if (nom === 'images-du-lundi' && !egal(nettes(cles.get('if')), [SI_LUNDI])) {
       defauts.push('images-du-lundi ne se limite pas, au niveau du travail, au lundi')
+    }
+  }
+  for (const [nom, bloc] of jobs) {
+    if (clesDuTravail(bloc).has('uses')) {
+      defauts.push(`le travail ${nom} appelle un autre fichier de CI (uses)`)
+    }
+    for (const ligne of bloc) {
+      const appel = /^\s*(?:-\s+)?uses:\s*(\S*)/.exec(ligne)
+      if (
+        appel &&
+        !/^ {4}uses:/.test(ligne) &&
+        !ACTION_EPINGLEE.test(appel[1].replace(/^["']|["']$/g, ''))
+      ) {
+        defauts.push(`${nom} : action non épinglée par un commit entier`)
+      }
     }
   }
   for (const nom of TRAVAUX_DU_REGISTRE) {

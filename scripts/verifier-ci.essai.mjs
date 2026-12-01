@@ -63,6 +63,16 @@ const TEMOINS = [
   ['publier sur toute poussée', SI_PUBLIER, "    if: github.event_name == 'push'\n"],
   ['publier sans condition', SI_PUBLIER, ''],
   [
+    "appel d'un autre fichier de CI",
+    IMAGE,
+    `${IMAGE}    uses: exemple/ci/.github/workflows/x.yml@main\n    secrets: inherit\n`,
+  ],
+  [
+    'action épinglée par un tag',
+    'uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n\n      - name: Installer Node, à la version exacte de .nvmrc\n        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0\n        with:\n          node-version-file: .nvmrc\n\n      - name: Le registre',
+    'uses: actions/checkout@v7\n        with:\n          persist-credentials: false\n\n      - name: Installer Node, à la version exacte de .nvmrc\n        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0\n        with:\n          node-version-file: .nvmrc\n\n      - name: Le registre',
+  ],
+  [
     'argument de build',
     '            --sbom=true --provenance=mode=min \\\n',
     '            --sbom=true --provenance=mode=min --build-arg X=1 \\\n',
