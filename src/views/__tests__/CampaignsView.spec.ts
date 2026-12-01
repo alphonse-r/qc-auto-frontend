@@ -40,7 +40,7 @@ describe("E8 Campagnes, en lecture seule pour l'admin", () => {
       'Lots concernés (motif)',
       'Règles désactivées',
       'Seuils enregistrés',
-      'Créée le',
+      'Créés le',
     ])
     const rows = wrapper.findAll('tbody tr').map((row) => row.findAll('td').map((td) => td.text()))
     // L'état passe en deuxième colonne (proposition tranchée le 2026-11-26) : on le saute ici.

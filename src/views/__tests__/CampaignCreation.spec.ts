@@ -550,7 +550,7 @@ describe('L’état d’une campagne', () => {
     const { wrapper } = await ouvrir('/campagnes', {}, 'admin')
     expect(cellule(wrapper, 'Campagne démo B', 'État')).toBe('En préparation')
     const etat = cellule(wrapper, 'Campagne démo', 'État')
-    expect(etat).toBe(`Réglages actifs depuis le ${cellule(wrapper, 'Campagne démo', 'Créée le')}`)
+    expect(etat).toBe(`Réglages actifs depuis le ${cellule(wrapper, 'Campagne démo', 'Créés le')}`)
   })
 
   it('l’écran d’un projet porte la même colonne', async () => {
