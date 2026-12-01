@@ -234,7 +234,8 @@ describe("E4 Détail d'un contrôle", () => {
     const missing = await openRun('/controles/9999')
     expect(missing.wrapper.find('main h1').text()).toBe('Contrôle n° 9999')
     expect(missing.wrapper.text()).toContain("Ce contrôle n'existe pas ou n'existe plus.")
-    expect(missing.wrapper.find('main a[href="/lots"]').text()).toBe('Retour aux lots')
+    // Le bouton « Retour » mène aussi à Lots : on vise le lien du message, dans l'état vide.
+    expect(missing.wrapper.find('main .empty a[href="/lots"]').text()).toBe('Retour aux lots')
     const forbidden = await openRun('/controles/42', 'projectManager', {
       fake: { overrides: { 'GET /runs/42': { status: 403 } } },
     })

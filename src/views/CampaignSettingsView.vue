@@ -10,11 +10,13 @@ import { useSessionStore } from '@/auth/session'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
+import BackButton from '@/components/common/BackButton.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import CampaignState from '@/components/campaigns/CampaignState.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
+import { markPageOutcome } from '@/composables/usePageOutcome'
 import { useResource } from '@/composables/useResource'
 import { campaignName } from '@/labels/campaign'
 import {
@@ -485,17 +487,26 @@ const changeLine = computed(() => {
     ? '1 modification non enregistrée.'
     : `${formatNumber(count)} modifications non enregistrées.`
 })
+
+// Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
+markPageOutcome(
+  () => gone.value || loadError.value?.kind === 'notFound',
+  () => blocked.value || unknownRight.value,
+)
 </script>
 
 <template>
   <BreadcrumbNav
     v-if="!blocked"
+    :missing="gone || loadError?.kind === 'notFound'"
     :items="[
       { label: 'Réglages de contrôle', to: { name: 'campaigns' } },
       { label: title, to: { name: 'campaign', params: { campaignId } } },
       { label: 'Modifier' },
     ]"
   />
+  <!-- Refusé : « Retour » seulement si la page d'avant est valable (pas de repli). -->
+  <div v-else class="mb-3"><BackButton /></div>
   <div class="page-header">
     <div class="flex min-w-0 items-start gap-4">
       <span class="icon-tile mt-0.5 hidden sm:grid"><AppIcon name="sliders" class="size-5" /></span>

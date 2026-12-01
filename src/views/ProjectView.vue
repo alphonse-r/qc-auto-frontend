@@ -5,6 +5,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useApi } from '@/api'
 import CampaignsTable from '@/components/campaigns/CampaignsTable.vue'
 import AppIcon from '@/components/base/AppIcon.vue'
+import BackButton from '@/components/common/BackButton.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import DateTime from '@/components/common/DateTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -12,6 +13,7 @@ import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
+import { markPageOutcome } from '@/composables/usePageOutcome'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { originLabel, runScopeLabel } from '@/labels'
@@ -107,6 +109,12 @@ const title = computed(() =>
 
 /** Le serveur refuse les campagnes (403) : « accès refusé » sous le titre. */
 const refused = computed(() => campaigns.error.value?.kind === 'forbidden')
+
+// Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
+markPageOutcome(
+  () => !valid.value,
+  () => refused.value,
+)
 </script>
 
 <template>
@@ -115,6 +123,8 @@ const refused = computed(() => campaigns.error.value?.kind === 'forbidden')
     v-if="!refused"
     :items="[{ label: 'Projets', to: { name: 'projects' } }, { label: title }]"
   />
+  <!-- Refusé : « Retour » seulement si la page d'avant est valable (pas de repli). -->
+  <div v-else class="mb-3"><BackButton /></div>
   <div class="page-header">
     <div class="flex min-w-0 items-start gap-4">
       <span class="icon-tile mt-0.5 hidden sm:grid"><AppIcon name="folder" class="size-5" /></span>

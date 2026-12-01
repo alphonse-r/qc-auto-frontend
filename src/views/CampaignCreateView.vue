@@ -9,10 +9,12 @@ import { useSessionStore } from '@/auth/session'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
+import BackButton from '@/components/common/BackButton.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
+import { markPageOutcome } from '@/composables/usePageOutcome'
 import { useResource } from '@/composables/useResource'
 import {
   CAMPAIGN_FORM_MESSAGES,
@@ -228,6 +230,12 @@ const projectDescribedBy = computed(
       .filter(Boolean)
       .join(' ') || undefined,
 )
+
+// Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
+markPageOutcome(
+  () => false,
+  () => hidden.value,
+)
 </script>
 
 <template>
@@ -238,6 +246,8 @@ const projectDescribedBy = computed(
       { label: 'Nouveaux réglages de contrôle' },
     ]"
   />
+  <!-- Refusé : « Retour » seulement si la page d'avant est valable (pas de repli). -->
+  <div v-else class="mb-3"><BackButton /></div>
   <div class="page-header">
     <div class="max-w-3xl">
       <h1 tabindex="-1" class="page-title">Nouveaux réglages de contrôle</h1>

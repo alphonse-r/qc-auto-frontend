@@ -13,6 +13,7 @@ import LoadingState from '@/components/common/LoadingState.vue'
 import NoteStatus from '@/components/common/NoteStatus.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import SeverityBadge from '@/components/common/SeverityBadge.vue'
+import { markPageOutcome } from '@/composables/usePageOutcome'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { closeDetails } from '@/composables/closeDetails'
 import { useResource } from '@/composables/useResource'
@@ -184,6 +185,12 @@ const STATE_CHOICES: { value: State; title: string; hint: string }[] = [
   { value: 'todo', title: 'À corriger', hint: 'note ouverte ou pas de note' },
   { value: 'all', title: 'Tout', hint: 'y compris les notes résolues ou supprimées' },
 ]
+
+// Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
+markPageOutcome(
+  () => false,
+  () => refused.value,
+)
 </script>
 
 <template>
