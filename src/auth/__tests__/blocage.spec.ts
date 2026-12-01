@@ -21,6 +21,9 @@ import { mountAs } from '../../../tests/support/mountAs'
  */
 const BLOCKED: FakeReply = { status: 403, body: { detail: BLOCKED_DETAIL, blocked: true } }
 
+/** Une phrase de serveur différente de celle de l'écran : sinon rien ne prouve laquelle s'affiche. */
+const SERVER_PHRASE = 'Accès fermé par un administrateur (phrase du serveur, exemple).'
+
 describe('Le 403 « bloqué » se reconnaît au champ, jamais au texte', () => {
   it('blocked strictement vrai : la nature « blocked », avec la phrase reçue', () => {
     const error = errorFromResponse(403, { detail: BLOCKED_DETAIL, blocked: true })
@@ -85,6 +88,20 @@ describe('Bloquée pendant sa session', () => {
       expect(wrapper.find('main .blocked').exists()).toBe(false)
       wrapper.unmount()
     }
+  })
+
+  it.each([
+    ['la phrase du serveur quand elle est un texte', SERVER_PHRASE, SERVER_PHRASE],
+    ['la phrase de l’écran sans phrase reçue', undefined, MESSAGES.blocked],
+    ['la phrase de l’écran quand detail n’est pas un texte', ['liste'], MESSAGES.blocked],
+  ])('la connexion affiche %s', async (_label, detail, shown) => {
+    const body = detail === undefined ? { blocked: true } : { blocked: true, detail }
+    const { wrapper, router } = await mountAs('admin', App, '/lots', {
+      fake: { overrides: { 'GET /runs': { status: 403, body } } },
+    })
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(wrapper.find('main .blocked[role="alert"]').text()).toBe(shown)
   })
 
   it('une seule sortie, même si plusieurs demandes reviennent bloquées ; rien ne repart', async () => {
