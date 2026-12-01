@@ -9,7 +9,11 @@ export const PAGE_SIZE = 50
  * Une page invalide (texte, zéro, négative) ramène à l'adresse sans elle, pas à une erreur
  * (regles.md, section 10 ; remarque de ux-designer).
  */
-export function usePageOffset(param = 'page'): {
+export function usePageOffset(
+  param = 'page',
+  /** Le nombre de lignes d'une page : 50 par défaut, moins pour une liste à parcourir vite. */
+  size = PAGE_SIZE,
+): {
   offset: ComputedRef<number>
   goTo: (offset: number) => Promise<void>
 } {
@@ -25,7 +29,7 @@ export function usePageOffset(param = 'page'): {
     return Number.isInteger(value) && value >= 1 ? value : null
   })
 
-  const offset = computed(() => ((page.value ?? 1) - 1) * PAGE_SIZE)
+  const offset = computed(() => ((page.value ?? 1) - 1) * size)
 
   if (page.value === null) {
     const query = { ...route.query }
@@ -34,7 +38,7 @@ export function usePageOffset(param = 'page'): {
   }
 
   async function goTo(newOffset: number): Promise<void> {
-    const newPage = Math.floor(newOffset / PAGE_SIZE) + 1
+    const newPage = Math.floor(newOffset / size) + 1
     const query = { ...route.query }
     if (newPage === 1) {
       delete query[param]

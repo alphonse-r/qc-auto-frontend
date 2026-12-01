@@ -92,7 +92,8 @@ describe('« Contrôler mes vidéos » : la liste', () => {
       "Le contrôle est enregistré, comme à la soumission dans IDAH ; aucune note n'est déposée.",
     )
     expect(document.title).toBe('Contrôler mes vidéos · QC-auto')
-    expect(rows(wrapper)).toHaveLength(50)
+    // 20 lots par page (décision du chef de projet).
+    expect(rows(wrapper)).toHaveLength(20)
     expect(rows(wrapper)[0]!.find('td.lot').text()).toBe('LOT_DEMO_01')
     expect(rows(wrapper)[0]!.find('td.project').text()).toBe('Projet démo')
     expect(rows(wrapper)[0]!.find('button.launch').text()).toBe('Contrôler')
@@ -108,13 +109,41 @@ describe('« Contrôler mes vidéos » : la liste', () => {
     expect(nameless.find('td.project .italic').text()).toBe('Projet inconnu')
   })
 
-  it('la pagination de la liste, dans l’adresse', async () => {
-    const { wrapper, router } = await open()
-    const next = wrapper.findAll('main .pagination button').find((b) => b.text() === 'Suivant')!
-    await next.trigger('click')
+  it('la pagination de la liste, 20 par page, dans l’adresse et dans la demande', async () => {
+    const asked: [string | null, string | null][] = []
+    const { wrapper, router } = await open('/controler-mes-videos', {
+      'GET /me/datasets': ({ query }: { query: URLSearchParams }) => {
+        const limit = Number(query.get('limit'))
+        const offset = Number(query.get('offset'))
+        asked.push([query.get('limit'), query.get('offset')])
+        return ok({
+          total: MY_DATASETS.length,
+          limit,
+          offset,
+          datasets: MY_DATASETS.slice(offset, offset + limit),
+        })
+      },
+    })
+    expect(wrapper.find('main .pagination p').text()).toBe(`1 à 20 sur ${MY_DATASETS.length}`)
+    const next = () =>
+      wrapper.findAll('main .pagination button').find((b) => b.text() === 'Suivant')!
+    await next().trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ page: '2' })
-    expect(rows(wrapper)).toHaveLength(MY_DATASETS.length - 50)
+    await next().trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ page: '3' })
+    expect(rows(wrapper)).toHaveLength(MY_DATASETS.length - 40)
+    expect(asked).toEqual([
+      ['20', '0'],
+      ['20', '20'],
+      ['20', '40'],
+    ])
+  })
+
+  it('l’adresse ?page=2 ouvre directement les lots 21 à 40', async () => {
+    const { wrapper } = await open('/controler-mes-videos?page=2')
+    expect(rows(wrapper)[0]!.find('td.lot').text()).toBe(MY_DATASETS[20]!.name)
   })
 
   it('une seule page : pas de pagination', async () => {

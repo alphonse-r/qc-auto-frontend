@@ -12,7 +12,7 @@ import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
 import { markPageOutcome } from '@/composables/usePageOutcome'
-import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
+import { usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { warningText } from '@/labels/campaign'
 import { formatNumber, plural } from '@/labels/format'
@@ -33,12 +33,14 @@ import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
  * Le résultat vit dans la mémoire de l'écran, jamais dans le navigateur.
  */
 const api = useApi()
-const { offset, goTo } = usePageOffset()
+/** 20 lots par page : une liste qu'un relecteur parcourt vite (décision du chef de projet). */
+const LOTS_PER_PAGE = 20
+const { offset, goTo } = usePageOffset('page', LOTS_PER_PAGE)
 
 const SLOW_AFTER_MS = 30_000
 
 const datasets = useResource((signal) =>
-  api.listMyDatasets({ limit: PAGE_SIZE, offset: offset.value }, signal),
+  api.listMyDatasets({ limit: LOTS_PER_PAGE, offset: offset.value }, signal),
 )
 const catalogue = useResource((signal) => api.listRules(signal))
 
@@ -158,7 +160,7 @@ markPageOutcome(
       <p>{{ MY_VIDEOS_TEXTS.recorded }}</p>
     </div>
 
-    <!-- Le résultat et les refus au-dessus de la liste : avec 50 lots, ils seraient
+    <!-- Le résultat et les refus au-dessus de la liste : sous une page de lots, ils seraient
          bien plus bas (revue d'ux). -->
     <p v-if="launching !== null" class="waiting text-sm font-medium text-brand-900" role="status">
       {{ slow ? MY_VIDEOS_TEXTS.slow : MY_VIDEOS_TEXTS.waiting }}
