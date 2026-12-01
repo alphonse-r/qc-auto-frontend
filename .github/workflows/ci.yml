@@ -17,6 +17,13 @@ on:
 permissions:
   contents: read
 
+# Une nouvelle poussée sur une pull request annule l'exécution encore en cours de la
+# même pull request : seule la dernière version compte. Les exécutions sur main et celle
+# du lundi ne sont jamais annulées.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Le nom « controles » est celui du backend : la protection de main exige la même coche.
   controles:
