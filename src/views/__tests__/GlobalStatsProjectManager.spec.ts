@@ -133,6 +133,7 @@ describe("Statistiques de l'ensemble, pour le project manager : l'accès et les 
       'Projets',
       'Lots',
       'Réglages de contrôle',
+      'Lancer un essai',
       'Statistiques',
     ])
     const lien = menu(wrapper).find((a) => a.text() === 'Statistiques')

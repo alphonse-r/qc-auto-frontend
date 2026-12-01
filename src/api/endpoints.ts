@@ -32,10 +32,12 @@ import type {
 
 /**
  * Une réponse de `/trials/…` dont `trial` n'est pas strictement `true` n'est pas un essai :
- * l'écran ne l'affiche pas comme tel (condition 2 d'architect). Réponse inattendue.
+ * l'écran ne l'affiche pas comme tel (condition 2 d'architect). Sans liste `items`, elle est
+ * mal formée (suggestion d'architect). Dans les deux cas : réponse inattendue.
  */
 function checkedTrial(result: TrialResult): TrialResult {
-  if ((result as { trial?: unknown } | null)?.trial !== true) {
+  const shape = result as { trial?: unknown; items?: unknown } | null
+  if (shape?.trial !== true || !Array.isArray(shape.items)) {
     throw new ApiError('unexpected', MESSAGES.unexpected, 200, null)
   }
   return result

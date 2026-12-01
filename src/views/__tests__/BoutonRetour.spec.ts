@@ -152,7 +152,7 @@ describe('« Retour » : le repli, ou rien', () => {
   })
 
   it('après une page réservée : pas de pas en arrière vers elle, le repli', async () => {
-    const { wrapper, router } = await open('projectManager', '/lancer') // réservée à l'admin
+    const { wrapper, router } = await open('projectManager', '/utilisateurs') // réservée à l'admin
     await go(router, '/controles/42')
     expect(back(wrapper).element.tagName).toBe('A')
   })

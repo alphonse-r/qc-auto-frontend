@@ -85,7 +85,13 @@ export const routes: RouteRecordRaw[] = [
     path: '/lancer',
     name: 'launch',
     component: LaunchRunView,
-    meta: { title: 'Lancer un contrôle', access: ['admin'], section: 'launch' },
+    // Le project manager n'y lance que des essais (contrat 0.110, ADR 0009).
+    meta: {
+      title: 'Lancer un contrôle',
+      titleFor: { projectManager: 'Lancer un essai' },
+      access: PERMISSIONS['trial.launch'],
+      section: 'launch',
+    },
   },
   {
     // Les projets de l'appelant (contrat 0.70, ligne U) : l'écran d'arrivée du project

@@ -17,7 +17,8 @@ const SCREENS: { path: string; open: readonly AccessType[] }[] = [
   { path: '/controles/42', open: ['projectManager', 'admin'] },
   { path: '/controles/42/alertes', open: ['projectManager', 'admin'] },
   { path: '/mes-alertes', open: ['operator'] },
-  { path: '/lancer', open: ['admin'] },
+  // L'écran de lancement s'ouvre au project manager, en essai seulement (contrat 0.110).
+  { path: '/lancer', open: ['projectManager', 'admin'] },
   // Les campagnes, en lecture seule, pour l'admin et le project manager (tâche 11,
   // contrat 0.65, ADR 0006).
   { path: '/campagnes', open: ['projectManager', 'admin'] },
@@ -36,7 +37,7 @@ const SCREENS: { path: string; open: readonly AccessType[] }[] = [
 
 const MENUS: Record<AccessType, string[]> = {
   operator: ['Mes alertes'],
-  projectManager: ['Projets', 'Lots', 'Réglages de contrôle', 'Statistiques'],
+  projectManager: ['Projets', 'Lots', 'Réglages de contrôle', 'Lancer un essai', 'Statistiques'],
   admin: [
     'Lots',
     'Réglages de contrôle',

@@ -161,6 +161,7 @@ describe("Statistiques d'une campagne, pour le project manager : l'accès et les
       'Projets',
       'Lots',
       'Réglages de contrôle',
+      'Lancer un essai',
       'Statistiques',
     ])
   })

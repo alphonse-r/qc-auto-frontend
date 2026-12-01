@@ -39,8 +39,8 @@ describe('Après la connexion : le retour selon le type d’accès', () => {
     expect(wrapper.text()).not.toContain('Cette page est réservée')
   })
 
-  it('project manager renvoyé vers /lancer (admin seulement) : il arrive sur ses projets', async () => {
-    const { router } = await signIn('/connexion?retour=/lancer', 'idah', FAKE_IDAH_PM_EMAIL)
+  it('project manager renvoyé vers /utilisateurs (admin seulement) : il arrive sur ses projets', async () => {
+    const { router } = await signIn('/connexion?retour=/utilisateurs', 'idah', FAKE_IDAH_PM_EMAIL)
     expect(router.currentRoute.value.name).toBe('projects')
   })
 

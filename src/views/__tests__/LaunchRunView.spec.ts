@@ -8,6 +8,11 @@ import { expectServerRefusal, FORBIDDEN_REPLY } from '../../../tests/support/ref
 async function openLaunch(path = '/lancer', options: MountAsOptions = {}) {
   const mounted = await mountAs('admin', App, path, options)
   await flushPromises()
+  // Ces tests portent sur le contrôle enregistré : la case « Contrôle d'essai », cochée à
+  // l'arrivée, est décochée.
+  const trialBox = mounted.wrapper.get('.trial-choice input[type="checkbox"]')
+  expect((trialBox.element as HTMLInputElement).checked).toBe(true)
+  await trialBox.setValue(false)
   return mounted
 }
 

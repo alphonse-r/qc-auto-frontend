@@ -201,6 +201,23 @@ describe('Le faux serveur : les essais', () => {
   })
 })
 
+describe('Une réponse de /trials/ mal formée', () => {
+  it.each([undefined, null, {}, 'liste', 3])('items %j : réponse inattendue', async (items) => {
+    const { api } = createTestApi('admin', {
+      overrides: {
+        'POST /trials/dataset': () => {
+          const body: Record<string, unknown> = { trial: true, dataset: 'LOT_DEMO_01' }
+          if (items !== undefined) body.items = items
+          return { status: 200, body }
+        },
+      },
+    })
+    await expect(api.launchDatasetTrial('LOT_DEMO_01')).rejects.toMatchObject({
+      kind: 'unexpected',
+    })
+  })
+})
+
 describe('Le 503 lu par le client : busy et Retry-After', () => {
   it.each([
     [{ busy: 'server' }, 'server'],

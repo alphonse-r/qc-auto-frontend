@@ -6,6 +6,8 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** Le titre de l'onglet. Un texte fixe : jamais d'e-mail ni de donnée reçue. */
     title?: string
+    /** Un autre titre pour un type d'accès (« Lancer un essai » pour le project manager). */
+    titleFor?: Partial<Record<AccessType, string>>
     /**
      * Les types d'accès à qui l'écran est ouvert. Obligatoire sauf si `public` est vrai :
      * un test parcourt toutes les routes et échoue si une route n'en déclare aucun.

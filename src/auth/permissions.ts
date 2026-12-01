@@ -16,6 +16,13 @@ export const PERMISSIONS = {
   /** E7 : lancer un contrôle depuis le frontend. */
   'run.launch': ['admin'],
   /**
+   * E7 : l'écran de lancement, en essai (contrat 0.110, ADR 0009). Le project manager essaie
+   * un lot ou une vidéo de ses projets ; le serveur vérifie le projet du lot.
+   */
+  'trial.launch': ['projectManager', 'admin'],
+  /** E7 : la case « Contrôle d'essai » et les sources fichier et téléversement. */
+  'run.record': ['admin'],
+  /**
    * E2, E3, E4 : voir qui a lancé un contrôle. Décidé sur le type d'accès, jamais sur la
    * valeur : pour qui n'est pas admin, le serveur rend `null`, qui veut dire « pas pour
    * vous », pas « personne » (contrat 0.20, maquette lance-par.html).
