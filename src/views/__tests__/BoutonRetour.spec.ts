@@ -61,6 +61,31 @@ describe('« Retour » : un pas en arrière vers une page valable', () => {
     expect(router.currentRoute.value.fullPath).toBe('/campagnes?page=1')
   })
 
+  it('réglages activés : Retour ne rouvre pas l’écran d’activation', async () => {
+    const { wrapper, router } = await open('admin', '/campagnes')
+    await go(router, '/campagnes/11')
+    await go(router, '/campagnes/11/activer')
+    await wrapper.find('main form').trigger('submit')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/campagnes/11')
+    await stepBack(wrapper)
+    expect(router.currentRoute.value.name).not.toBe('campaign-start')
+    expect(router.currentRoute.value.fullPath).toBe('/campagnes/11')
+  })
+
+  it('réglages enregistrés : Retour ne rouvre pas l’écran Modifier', async () => {
+    const { wrapper, router } = await open('admin', '/campagnes')
+    await go(router, '/campagnes/11')
+    await go(router, '/campagnes/11/configurer')
+    await wrapper.find('#seuil-TRK_KEYFRAME_SPACING-factor').setValue('3')
+    await wrapper.find('main form.settings').trigger('submit')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/campagnes/11')
+    await stepBack(wrapper)
+    expect(router.currentRoute.value.name).not.toBe('campaign-settings')
+    expect(router.currentRoute.value.fullPath).toBe('/campagnes/11')
+  })
+
   it('les pages d’une même liste : Retour revient d’abord à la page précédente de l’écran', async () => {
     const entries = Array.from({ length: 50 }, (_, i) => ({
       entry_id: `demo_${i}`,
