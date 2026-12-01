@@ -426,7 +426,7 @@ describe('Créer une campagne : l’envoi et les refus', () => {
     expect(wrapper.find('main form').exists()).toBe(false)
     expectServerRefusal(wrapper, {
       title: wrapper.find('main h1').text(),
-      access: 'Project manager',
+      access: 'Project Manager',
       landing: { href: '/projets', label: 'Voir les projets' },
     })
   })

@@ -24,7 +24,7 @@ describe('la session', () => {
   it("n'affiche jamais l'e-mail, même quand c'est la seule donnée disponible", () => {
     const session = useSessionStore()
     session.setMe({ ...fakeMe('projectManager'), name: null })
-    expect(session.displayName).toBe('Project manager')
+    expect(session.displayName).toBe('Project Manager')
     expect(session.displayName).not.toContain('@')
   })
 

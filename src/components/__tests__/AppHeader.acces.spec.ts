@@ -7,16 +7,16 @@ import { fakeMe } from '@/mocks/session'
 import { mountAs } from '../../../tests/support/mountAs'
 
 /**
- * L'en-tête écrit le type d'accès en étiquette à côté du nom (proposition tranchée le
- * 2026-11-26). Un lecteur d'écran entend toujours « Nom · Type », jamais l'e-mail.
+ * L'en-tête écrit le nom au-dessus et le type d'accès dessous (contrat 0.103). Un lecteur
+ * d'écran entend toujours « Nom · Type », jamais l'e-mail.
  */
-describe("En-tête : le type d'accès à côté du nom", () => {
-  it('le project manager : son nom, puis « Project manager » en étiquette', async () => {
+describe("En-tête : le type d'accès sous le nom", () => {
+  it('le project manager : son nom, puis « Project Manager » dessous', async () => {
     const { wrapper } = await mountAs('projectManager', App, '/projets')
     await flushPromises()
     const name = wrapper.find('[data-test="display-name"]')
-    expect(name.find('.chip').text()).toBe('Project manager')
-    expect(name.text()).toBe('Sam Démo · Project manager')
+    expect(name.find('.chip').text()).toBe('Project Manager')
+    expect(name.text()).toBe('Sam Démo · Project Manager')
     expect(wrapper.find('header').text()).not.toContain('@')
   })
 

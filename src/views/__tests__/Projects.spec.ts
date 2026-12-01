@@ -204,7 +204,7 @@ describe('Projets : la liste', () => {
     const { wrapper } = await ouvrir('/projets', { [PROJETS]: FORBIDDEN_REPLY })
     expectServerRefusal(wrapper, {
       title: 'Projets',
-      access: 'Project manager',
+      access: 'Project Manager',
       landing: null,
     })
     expect(wrapper.find('main table').exists()).toBe(false)
@@ -283,7 +283,7 @@ describe('Projets : l’écran d’un projet', () => {
     expect(titre(wrapper)).toMatch(/^Projet/)
     expectServerRefusal(wrapper, {
       title: titre(wrapper),
-      access: 'Project manager',
+      access: 'Project Manager',
       landing: { href: '/projets', label: 'Voir les projets' },
     })
   })

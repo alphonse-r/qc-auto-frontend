@@ -128,12 +128,13 @@ async function signOut(): Promise<void> {
           data-test="avatar"
           >{{ initials }}</span
         >
-        <!-- Le nom, puis le type d'accès en étiquette (proposition tranchée le 2026-11-26) : la
-             personne sait ce qu'elle peut faire. Lu « Nom · Type », sans e-mail ; sans type
-             connu (profil que l'application ne prévoit pas), pas d'étiquette vide. -->
+        <!-- Le nom au-dessus, le type d'accès dessous (contrat 0.103) : la personne sait ce
+             qu'elle peut faire. Lu « Nom · Type », sans e-mail ; le type seul quand il n'y a pas
+             de nom ; sans type connu (profil que l'application ne prévoit pas), pas
+             d'étiquette vide. -->
         <span
           data-test="display-name"
-          class="flex items-center gap-2 text-sm leading-tight font-medium text-slate-700"
+          class="flex flex-col items-start gap-0.5 text-sm leading-tight font-medium text-slate-700"
           ><template v-if="personName"
             >{{ personName
             }}<span v-if="accessLabel" class="visually-hidden">{{ ' · ' }}</span></template

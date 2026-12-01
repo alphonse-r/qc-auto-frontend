@@ -351,7 +351,7 @@ describe("Statistiques d'un projet : d'un projet à l'autre (précision 7)", () 
     expect(titre(wrapper)).toBe(`Statistiques · ${NOM_101}`)
     expectServerRefusal(wrapper, {
       title: `Statistiques · ${NOM_101}`,
-      access: 'Project manager',
+      access: 'Project Manager',
       landing: { href: '/projets', label: 'Voir les projets' },
     })
   })

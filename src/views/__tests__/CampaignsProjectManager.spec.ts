@@ -128,7 +128,7 @@ describe('E8 Campagnes, pour le project manager', () => {
     const { wrapper } = await ouvrir('/campagnes', PM, { 'GET /campaigns': FORBIDDEN_REPLY })
     expectServerRefusal(wrapper, {
       title: 'Réglages de contrôle',
-      access: 'Project manager',
+      access: 'Project Manager',
       landing: { href: '/projets', label: 'Voir les projets' },
     })
     expect(wrapper.find('table').exists()).toBe(false)
@@ -268,7 +268,7 @@ describe('E9 Campagne, pour le project manager', () => {
     const { wrapper } = await ouvrir('/campagnes/3', PM, { 'GET /campaigns/3': FORBIDDEN_REPLY })
     expectServerRefusal(wrapper, {
       title: 'Réglages n° 3',
-      access: 'Project manager',
+      access: 'Project Manager',
       landing: { href: '/projets', label: 'Voir les projets' },
     })
     expect(wrapper.find('nav.breadcrumb').exists()).toBe(false)

@@ -150,7 +150,7 @@ describe('E2 Lots pour le project manager', () => {
     expect(texte(wrapper)).not.toContain("Saisissez le nom d'un lot")
     expectServerRefusal(wrapper, {
       title: 'Lots',
-      access: 'Project manager',
+      access: 'Project Manager',
       landing: { href: '/projets', label: 'Voir les projets' },
     })
   })
