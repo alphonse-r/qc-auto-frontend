@@ -254,6 +254,24 @@ describe('E10 Utilisateurs : à qui l’écran est ouvert', () => {
     },
   )
 
+  it('le menu : « Utilisateurs » pour l’admin seulement, marqué sur le détail', async () => {
+    const nav = (wrapper: { findAll: (s: string) => { text: () => string }[] }) =>
+      wrapper.findAll('header nav a').map((a) => a.text())
+    const admin = await mountAs('admin', App, '/utilisateurs/12')
+    await flushPromises()
+    expect(nav(admin.wrapper).at(-1)).toBe('Utilisateurs')
+    const link = admin.wrapper.findAll('header nav a').at(-1)!
+    expect(link.attributes('href')).toBe('/utilisateurs')
+    expect(link.attributes('aria-current')).toBe('true')
+    admin.wrapper.unmount()
+    for (const access of ['projectManager', 'operator'] as const) {
+      const other = await mountAs(access, App, '/')
+      await flushPromises()
+      expect(nav(other.wrapper)).not.toContain('Utilisateurs')
+      other.wrapper.unmount()
+    }
+  })
+
   it('le faux serveur refuse la liste au project manager, comme le serveur', async () => {
     const { api } = await mountAs('projectManager', App, '/projets')
     await expect(api.listUsers({ limit: 50, offset: 0 })).rejects.toMatchObject({

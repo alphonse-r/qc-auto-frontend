@@ -29,12 +29,22 @@ const SCREENS: { path: string; open: readonly AccessType[] }[] = [
   // Les écrans « Projets » (contrat 0.71, ligne U) : la liste et l'écran d'un projet.
   { path: '/projets', open: ['projectManager', 'admin'] },
   { path: '/projets/101', open: ['projectManager', 'admin'] },
+  // Les écrans « Utilisateurs », pour l'admin seulement (contrat 0.104).
+  { path: '/utilisateurs', open: ['admin'] },
+  { path: '/utilisateurs/12', open: ['admin'] },
 ]
 
 const MENUS: Record<AccessType, string[]> = {
   operator: ['Mes alertes'],
   projectManager: ['Projets', 'Lots', 'Réglages de contrôle', 'Statistiques'],
-  admin: ['Lots', 'Réglages de contrôle', 'Projets', 'Lancer un contrôle', 'Statistiques'],
+  admin: [
+    'Lots',
+    'Réglages de contrôle',
+    'Projets',
+    'Lancer un contrôle',
+    'Statistiques',
+    'Utilisateurs',
+  ],
 }
 
 /**

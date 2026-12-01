@@ -34,6 +34,8 @@ const NAVIGATION: Record<AccessType, NavLink[]> = {
     { label: 'Projets', name: 'projects', section: 'projects', icon: 'folder' },
     { label: 'Lancer un contrôle', name: 'launch', section: 'launch', icon: 'play' },
     { label: 'Statistiques', name: 'stats', section: 'stats', icon: 'activity' },
+    // Les personnes et leur blocage, pour l'admin seulement (contrat 0.104).
+    { label: 'Utilisateurs', name: 'users', section: 'users', icon: 'user' },
   ],
 }
 
