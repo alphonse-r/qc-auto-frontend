@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, type RouteLocationRaw } from 'vue-router'
 
 import { useApi } from '@/api'
@@ -12,6 +12,7 @@ import BaseField from '@/components/base/BaseField.vue'
 import type { IconName } from '@/components/base/icons'
 import TrialResultCard from '@/components/trials/TrialResult.vue'
 import { markPageOutcome } from '@/composables/usePageOutcome'
+import { useResource } from '@/composables/useResource'
 import { runCampaignLabel, warningText } from '@/labels/campaign'
 import { formatNumber, plural } from '@/labels/format'
 import { busyText, TRIAL_TEXTS } from '@/labels/trial'
@@ -46,6 +47,22 @@ const SLOW_AFTER_MS = 30_000
 const api = useApi()
 const route = useRoute()
 const session = useSessionStore()
+
+/**
+ * Le catalogue, lu une fois à l'ouverture : le titre d'une alerte d'essai est celui de la
+ * note de sa règle (revue d'ux). Ce n'est pas une relecture du résultat ; sans catalogue,
+ * l'écran prend la description de la règle rendue par l'essai.
+ */
+const catalogue = useResource((signal) => api.listRules(signal))
+onMounted(() => void catalogue.reload())
+const noteTitles = computed(
+  () =>
+    new Map<string, string>(
+      (catalogue.data.value ?? []).flatMap((rule) =>
+        rule.note_title ? [[rule.code, rule.note_title] as [string, string]] : [],
+      ),
+    ),
+)
 
 /** L'admin enregistre s'il le veut ; le project manager ne lance que des essais. */
 const canRecord = computed(() => session.allows('run.record'))
@@ -250,11 +267,27 @@ function launch(): Promise<RunResult> {
   }
 }
 
+/**
+ * Vrai dès le clic, avant même la vérification des champs : deux envois dans le même tour
+ * (double clic, Entrée puis clic) ne lancent qu'un contrôle. `busy`, lui, ne passe à vrai
+ * qu'après la vérification, et laissait passer le second.
+ */
+let submitting = false
+
 async function submit(): Promise<void> {
   // Un envoi est déjà en cours : le bouton occupé garde le focus, mais ne relance rien.
-  if (busy.value) {
+  if (submitting) {
     return
   }
+  submitting = true
+  try {
+    await send()
+  } finally {
+    submitting = false
+  }
+}
+
+async function send(): Promise<void> {
   // La case est lue ici, une fois : elle décide de la route et de la carte (condition 2).
   const trial = trialChosen.value
   failure.value = null
@@ -361,10 +394,12 @@ markPageOutcome(
     </div>
   </div>
 
-  <div class="max-w-3xl space-y-5">
+  <!-- Le formulaire et ses messages tiennent dans une colonne de 3xl ; le résultat d'un
+       essai prend toute la largeur : ses deux tableaux n'y tiendraient pas (revue d'ux). -->
+  <div class="space-y-5">
     <div
       v-if="result"
-      class="success card overflow-hidden motion-safe:animate-fade-in"
+      class="success card max-w-3xl overflow-hidden motion-safe:animate-fade-in"
       role="status"
     >
       <div class="flex items-start gap-4 border-b border-emerald-100 bg-emerald-50/70 px-6 py-5">
@@ -426,7 +461,7 @@ markPageOutcome(
       </div>
     </div>
 
-    <div v-if="!canRecord" class="pm-info callout callout-info">
+    <div v-if="!canRecord" class="pm-info callout callout-info max-w-3xl">
       <AppIcon name="info" class="callout-icon text-sky-600" />
       <p>{{ TRIAL_TEXTS.pmInfo }}</p>
     </div>
@@ -436,12 +471,13 @@ markPageOutcome(
       ref="trialCard"
       :result="trialResult.data"
       :kind="trialResult.kind"
+      :note-titles="noteTitles"
       @another="reset"
     />
 
     <div
       v-if="failure && !refused && busyFailure"
-      class="failure busy-failure callout callout-warning items-start"
+      class="failure busy-failure callout callout-warning max-w-3xl items-start"
       role="alert"
     >
       <AppIcon name="alert" class="callout-icon text-yellow-700" />
@@ -455,7 +491,7 @@ markPageOutcome(
 
     <div
       v-if="failure && !refused && !busyFailure"
-      class="failure callout callout-danger items-start"
+      class="failure callout callout-danger max-w-3xl items-start"
       role="alert"
     >
       <AppIcon name="x-circle" class="callout-icon text-red-600" />
@@ -470,13 +506,13 @@ markPageOutcome(
     </div>
 
     <!-- Le refus suit un envoi : annoncé comme le bloc d'échec qu'il remplace. -->
-    <div v-if="refused" role="alert">
+    <div v-if="refused" class="max-w-3xl" role="alert">
       <AccessDeniedView :heading="false" />
     </div>
 
     <form
       v-if="!refused"
-      class="card space-y-6 p-5 sm:p-7"
+      class="card max-w-3xl space-y-6 p-5 sm:p-7"
       novalidate
       :aria-busy="busy ? 'true' : undefined"
       @submit.prevent="submit"
@@ -602,7 +638,8 @@ markPageOutcome(
           durer plusieurs minutes pour un gros lot. La page attend la fin ; la fermer n'arrête pas
           le contrôle côté serveur.
         </li>
-        <li class="help flex gap-2">
+        <!-- Le project manager le lit déjà dans l'encadré du haut. -->
+        <li v-if="canRecord" class="help flex gap-2">
           <AppIcon name="shield-check" class="mt-0.5 size-4 shrink-0 text-slate-400" />Aucune note
           n'est déposée dans IDAH depuis cet écran.
         </li>

@@ -22,7 +22,12 @@ import { scopeText, TRIAL_TEXTS } from '@/labels/trial'
  * Les alertes sont regroupées par règle dans des `Map` (condition 4 d'architect) : un code
  * reçu comme « constructor » ou « __proto__ » ne rencontre rien d'hérité.
  */
-const props = defineProps<{ result: TrialResult; kind: 'dataset' | 'entry' | 'file' }>()
+const props = defineProps<{
+  result: TrialResult
+  kind: 'dataset' | 'entry' | 'file'
+  /** Le titre de la note de chaque règle, lu au catalogue par l'écran (peut être vide). */
+  noteTitles: ReadonlyMap<string, string>
+}>()
 const emit = defineEmits<{ another: [] }>()
 
 const PAGE = 50
@@ -59,9 +64,9 @@ function shownLine(rule: TrialRule): string | null {
     : null
 }
 
-/** Le titre d'une alerte : la description de la règle, sinon son code. */
+/** Le titre d'une alerte : celui de la note de la règle, sinon sa description, sinon son code. */
 function titleOf(code: string): string {
-  return rulesByCode.value.get(code)?.description ?? code
+  return props.noteTitles.get(code) ?? rulesByCode.value.get(code)?.description ?? code
 }
 
 // Le filtre « Règle » et la page, calculés dans la page : le résultat n'a pas d'adresse.
@@ -179,15 +184,15 @@ const heading = computed(() => {
   <section aria-labelledby="trial-alerts-title" class="card overflow-hidden">
     <div class="card-header flex-wrap gap-3">
       <h2 id="trial-alerts-title" class="section-title">Alertes</h2>
-      <label v-if="result.items.length > 0" class="flex items-center gap-2 text-sm">
-        <span class="text-slate-600">Règle :</span>
-        <select v-model="chosenRule" class="rule-filter select">
+      <div v-if="result.items.length > 0" class="w-full sm:w-auto">
+        <label for="trial-rule-filter" class="field-label">Règle</label>
+        <select id="trial-rule-filter" v-model="chosenRule" class="rule-filter select max-w-md">
           <option :value="null">{{ TRIAL_TEXTS.allRules }}</option>
           <option v-for="choice in ruleChoices" :key="choice.value" :value="choice.value">
             {{ choice.label }}
           </option>
         </select>
-      </label>
+      </div>
       <p class="shown-count text-sm text-slate-500 tabular-nums" aria-live="polite">
         {{ formatNumber(filtered.length) }} {{ filtered.length < 2 ? 'affichée' : 'affichées' }}
       </p>
@@ -227,7 +232,7 @@ const heading = computed(() => {
                   {{ item.annotator }}
                 </p>
               </td>
-              <td class="api-text break-all">{{ item.media ?? '–' }}</td>
+              <td class="api-text whitespace-nowrap">{{ item.media ?? '–' }}</td>
               <td class="num tabular-nums">{{ item.frame ?? '–' }}</td>
               <td><RecipientBadge :value="rulesByCode.get(item.rule)?.recipient ?? null" /></td>
             </tr>
