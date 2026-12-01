@@ -26,6 +26,7 @@ import {
   type CampaignChangeRecord,
   type CampaignRecord,
 } from '@/mocks/fixtures/campaigns'
+import { USERS, type UserRecord } from '@/mocks/fixtures/users'
 import {
   ADMIN_STATS_VIEW,
   campaignStatsOf,
@@ -48,6 +49,8 @@ import { MOCK_MARKER, MOCK_MARKER_HEADER } from '@/mocks/marker'
 import {
   accessFromFakeToken,
   FAKE_ADMIN_EMAIL,
+  FAKE_BLOCKED_EMAIL,
+  FAKE_BLOCKED_TOKEN,
   FAKE_IDAH_DOWN_EMAIL,
   FAKE_IDAH_EMAIL,
   FAKE_IDAH_PM_EMAIL,
@@ -88,6 +91,8 @@ export interface FakeRequest {
   campaigns: CampaignRecord[]
   /** L'historique des campagnes de cette instance, du plus ancien au plus récent (0.79). */
   history: Map<number, CampaignChangeRecord[]>
+  /** Les personnes connues de cette instance (contrat 0.104), remplacées, jamais modifiées. */
+  users: UserRecord[]
   /**
    * Une session d'IDAH dont IDAH est en panne : seules les routes qui vérifient leurs
    * paramètres avant d'interroger IDAH (les statistiques d'une campagne) le reçoivent.
@@ -203,6 +208,10 @@ function lotRefusal(datasetId: unknown): FakeReply | null {
 }
 
 const FORBIDDEN = detail(403, 'Droit insuffisant pour cette action.')
+
+/** Le refus d'une personne bloquée (contrat 0.104) : le corps porte `blocked` à vrai. */
+export const BLOCKED_DETAIL = 'Votre accès à QC-auto a été bloqué par un administrateur.'
+const BLOCKED = json(403, { detail: BLOCKED_DETAIL, blocked: true })
 
 /**
  * Une erreur de validation à la façon de FastAPI : `loc`, `msg` et `type` seulement, sans
@@ -773,6 +782,54 @@ function launchedRun(dataset: string, entryId: string | null): RunResult {
 }
 
 /** Les routes du faux serveur : « MÉTHODE /chemin », avec des paramètres « :nom ». */
+
+/** L'admin fictif qui appelle les routes des utilisateurs (l'appelant des tests). */
+const CALLER_IDENTITY = CREATED_BY.admin.identity
+
+/** Un compte admin de QC-auto actif et non bloqué. */
+function activeAdmin(user: UserRecord): boolean {
+  return user.profile === 'admin' && user.issuer === 'qc-auto' && !user.blocked
+}
+
+/**
+ * Ce que le serveur rend d'une personne : `can_block` faux pour l'appelant lui-même, pour le
+ * dernier compte admin actif et non bloqué, et pour une personne déjà bloquée.
+ */
+export function userView(user: UserRecord, users: readonly UserRecord[]) {
+  const lastAdmin = activeAdmin(user) && users.filter(activeAdmin).length === 1
+  const { history: _history, ...fields } = user
+  void _history
+  return {
+    ...fields,
+    can_block: !user.blocked && user.identity !== CALLER_IDENTITY && !lastAdmin,
+  }
+}
+
+function userDetailView(user: UserRecord, users: readonly UserRecord[]) {
+  return {
+    ...userView(user, users),
+    history: user.history.map((entry) => ({ ...entry, by_caller: entry.by === CALLER_IDENTITY })),
+  }
+}
+
+/** Le motif d'un geste : obligatoire pour bloquer, facultatif pour débloquer ; 422 sinon. */
+function userReasonOf(value: unknown, required: boolean): string | null | FakeReply {
+  if (!isPlainObject(value) || Object.keys(value).some((key) => key !== 'reason')) {
+    return validationError('body', 'body')
+  }
+  const { reason } = value
+  if (!required && (reason === undefined || reason === null || reason === '')) return null
+  return boundedText(reason, 500) ? reason : validationError('reason', 'body')
+}
+
+/** La personne d'un identifiant d'adresse : 422 hors de la forme, 404 inconnue. */
+function userIndexOf(request: FakeRequest): number | FakeReply {
+  const raw = request.params.userId!
+  if (!/^\d+$/.test(raw)) return validationError('user_id')
+  const index = request.users.findIndex((user) => user.id === Number(raw))
+  return index === -1 ? detail(404, `Utilisateur ${raw} inconnu`) : index
+}
+
 const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly AccessType[] }][] = [
   ['GET', '/health', () => json(200, HEALTH), { open: true }],
 
@@ -827,6 +884,9 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       }
       if (email === FAKE_IDAH_DOWN_EMAIL) {
         return IDAH_ERROR
+      }
+      if (email === FAKE_BLOCKED_EMAIL) {
+        return BLOCKED
       }
       const token = idahAccountToken(email)
       return token
@@ -1484,6 +1544,96 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         : detail(422, "Le fichier envoyé n'est pas un export .upd"),
     { allowed: ['admin'] },
   ],
+
+  [
+    'GET',
+    '/users',
+    // Contrat 0.104 : les personnes connues, la connexion la plus récente d'abord ; l'admin
+    // seulement. `blocked` facultatif, `true` ou `false`, sinon 422.
+    ({ query, users }) => {
+      const page = pageOf(query)
+      if (isReply(page)) return page
+      const filter = query.get('blocked')
+      if (filter !== null && filter !== 'true' && filter !== 'false') {
+        return validationError('blocked')
+      }
+      const kept = users
+        .filter((user) => filter === null || user.blocked === (filter === 'true'))
+        .sort((a, b) => b.last_seen_at.localeCompare(a.last_seen_at))
+      return json(200, {
+        total: kept.length,
+        limit: page.limit,
+        offset: page.offset,
+        users: kept.slice(page.offset, page.offset + page.limit).map((u) => userView(u, users)),
+      })
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'GET',
+    '/users/:userId',
+    (request) => {
+      const index = userIndexOf(request)
+      return isReply(index)
+        ? index
+        : json(200, userDetailView(request.users[index]!, request.users))
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'POST',
+    '/users/:userId/block',
+    // Le motif est obligatoire ; 422, puis 404, puis les trois 409 du contrat.
+    (request) => {
+      const reason = userReasonOf(request.json, true)
+      if (isReply(reason)) return reason
+      const index = userIndexOf(request)
+      if (isReply(index)) return index
+      const user = request.users[index]!
+      if (user.identity === CALLER_IDENTITY)
+        return detail(409, 'Un admin ne se bloque pas lui-même')
+      if (user.blocked) return detail(409, 'Utilisateur déjà bloqué')
+      if (activeAdmin(user) && request.users.filter(activeAdmin).length === 1) {
+        return detail(409, 'Dernier compte admin')
+      }
+      const at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+      const next: UserRecord = {
+        ...user,
+        blocked: true,
+        blocked_at: at,
+        history: [{ action: 'block', at, by: CALLER_IDENTITY, reason }, ...user.history],
+      }
+      request.users[index] = next
+      return json(200, userDetailView(next, request.users))
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'POST',
+    '/users/:userId/unblock',
+    // Le motif est facultatif ; 422, puis 404, puis 409 si la personne n'est pas bloquée.
+    (request) => {
+      const reason = userReasonOf(request.json, false)
+      if (isReply(reason)) return reason
+      const index = userIndexOf(request)
+      if (isReply(index)) return index
+      const user = request.users[index]!
+      if (!user.blocked) return detail(409, "Utilisateur qui n'est pas bloqué")
+      const at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+      const next: UserRecord = {
+        ...user,
+        blocked: false,
+        blocked_at: null,
+        history: [{ action: 'unblock', at, by: CALLER_IDENTITY, reason }, ...user.history],
+      }
+      request.users[index] = next
+      return json(200, userDetailView(next, request.users))
+    },
+    { allowed: ['admin'] },
+  ],
 ]
 
 /** « /runs/:runId » reconnaît « /runs/42 » et rend { runId: '42' }. */
@@ -1582,6 +1732,7 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
   const history = new Map(
     Object.entries(CAMPAIGN_HISTORY).map(([id, changes]) => [Number(id), [...changes]]),
   )
+  const users: UserRecord[] = [...USERS]
   return async (url, init) => {
     await wait(options.delayMs ?? 0, init.signal)
     const parsed = new URL(url, 'http://api.invalid')
@@ -1604,6 +1755,7 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
       form: body instanceof FormData ? body : null,
       campaigns,
       history,
+      users,
     }
 
     const override = options.overrides?.[`${method} ${path}`]
@@ -1629,6 +1781,10 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
       // ouverts, avec l'accès de son profil ; toute autre route lui répond 403, et non 401,
       // puisque le jeton est valable. Écart connu : le vrai serveur ouvre aussi
       // POST /runs/entry (le Submit d'IDAH) à une session d'IDAH.
+      // Une personne bloquée : 403 « bloqué » sur toute route qui exige un jeton.
+      if (!rules.open && token === FAKE_BLOCKED_TOKEN) {
+        return toResponse(BLOCKED)
+      }
       const idah = rules.open ? null : idahSessionFromFakeToken(token)
       if (idah) {
         const route = `${routeMethod} ${pattern}`

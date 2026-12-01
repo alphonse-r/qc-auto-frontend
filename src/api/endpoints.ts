@@ -22,6 +22,8 @@ import type {
   Run,
   RunEntries,
   RunList,
+  UserDetail,
+  UserList,
   RunResult,
   RunViolations,
   StatsDay,
@@ -171,6 +173,23 @@ export function createApi(client: ApiClient) {
     /** Les projets de l'appelant (contrat 0.70, ligne U) : une question à IDAH par demande. */
     listProjects: (page: PageRequest, signal?: AbortSignal) =>
       client.request<ProjectList>('GET', '/projects', { query: { ...page }, signal }),
+
+    /** Les personnes connues (contrat 0.104), l'admin seulement ; filtre facultatif. */
+    listUsers: (page: PageRequest & { blocked?: boolean }, signal?: AbortSignal) =>
+      client.request<UserList>('GET', '/users', { query: { ...page }, signal }),
+
+    getUser: (userId: number, signal?: AbortSignal) =>
+      client.request<UserDetail>('GET', apiPath`/users/${userId}`, { signal }),
+
+    /** Bloquer : le motif est obligatoire. Rend la personne, historique compris. */
+    blockUser: (userId: number, reason: string) =>
+      client.request<UserDetail>('POST', apiPath`/users/${userId}/block`, { json: { reason } }),
+
+    /** Débloquer : le motif est facultatif ; absent, le corps est un objet vide. */
+    unblockUser: (userId: number, reason?: string) =>
+      client.request<UserDetail>('POST', apiPath`/users/${userId}/unblock`, {
+        json: reason === undefined ? {} : { reason },
+      }),
 
     getCampaign: (campaignId: number, signal?: AbortSignal) =>
       client.request<CampaignDetail>('GET', apiPath`/campaigns/${campaignId}`, { signal }),
