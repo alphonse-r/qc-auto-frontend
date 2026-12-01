@@ -231,7 +231,13 @@ signatures. Tout doit être vert avant de proposer une branche.
   l'équipe).
 - **Intégration continue** (`.github/workflows/ci.yml`, contrôle « controles ») : relance
   tout sur chaque pull request et sur `main`, avec Gitleaks sur tout l'historique et sur
-  le build. Chaque lundi, les audits des dépendances tournent seuls. Les actions sont
+  le build. Les étapes de `npm run check` y sont réparties en trois travaux qui tournent
+  en même temps (`tests`, `qualite`, `build-et-audits`) ; le travail `controles` attend
+  les trois et ne réussit que s'ils ont réussi. `scripts/etapes-ci.mjs`, lancé par
+  `npm run check` et par la CI, vérifie que la CI lance chaque étape de `check`, une
+  fois et une seule : une étape ajoutée à `check` doit l'être aussi au workflow. Une
+  nouvelle poussée sur une pull request annule l'exécution en cours de la même pull
+  request. Chaque lundi, les audits des dépendances tournent seuls. Les actions sont
   épinglées par l'empreinte de leur commit, le workflow ne lit que le dépôt et n'utilise
   aucun secret.
 - **Version de Node** : celle de `.nvmrc`, exacte, la même en local et en CI.
