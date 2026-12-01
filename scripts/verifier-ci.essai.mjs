@@ -1,15 +1,24 @@
 // Essais du contrôle du fichier de CI qui publie l'image (scripts/verifier-ci.mjs) : le
-// vrai fichier doit passer ; chaque témoin, écrit ici à partir de lui, doit échouer.
+// vrai fichier doit passer ; chaque témoin, écrit ici à partir de lui, doit échouer. Les
+// variantes viennent de la revue de L1 (point 3) : une autre écriture de la même chose
+// est refusée.
 //
 //     node --test scripts/verifier-ci.essai.mjs
 
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { defautsDesExceptions, defautsDuFichierDeCi } from './verifier-ci.mjs'
+import { defautsDesExceptions, defautsDuDossier, defautsDuFichierDeCi } from './verifier-ci.mjs'
 
 const CI = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8')
+const IMAGE = "  image:\n    if: github.event_name != 'schedule'\n"
+const SI_PUBLIER = "    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n"
+const ENV_PUBLIER = '    environment: registre\n    permissions:\n'
+const LUNDI = "  images-du-lundi:\n    if: github.event_name == 'schedule'\n"
+const SIGNER = '          cosign sign --yes "docker.io/$REGISTRE_DEPOT@$EMPREINTE"\n'
 
 function remplacer(texte, avant, apres) {
   assert.equal(texte.split(avant).length - 1, 1, avant)
@@ -22,36 +31,45 @@ test('le vrai fichier de CI passe', () => {
 
 const TEMOINS = [
   ['permissions élargies', 'permissions:\n  contents: read\n', 'permissions:\n  contents: write\n'],
+  ['permissions read-all', 'permissions:\n  contents: read\n', 'permissions: read-all\n'],
   [
-    'droit de signer ailleurs',
-    "  image:\n    if: github.event_name != 'schedule'\n",
-    "  image:\n    if: github.event_name != 'schedule'\n    permissions:\n      id-token: write\n",
+    'permissions entre accolades',
+    'permissions:\n  contents: read\n',
+    'permissions: {contents: read}\n',
+  ],
+  ['write-all sur un autre travail', IMAGE, `${IMAGE}    permissions: write-all\n`],
+  ['id-token sur un autre travail', IMAGE, `${IMAGE}    permissions:\n      id-token: write\n`],
+  ['id-token entre accolades', IMAGE, `${IMAGE}    permissions: {id-token: write}\n`],
+  ['id-token écrit ailleurs', IMAGE, `${IMAGE}    env:\n      X: "id-token"\n`],
+  [
+    'id-token entre guillemets dans publier',
+    "      id-token: write # la signature sans clé : l'identité de ce travail, sur main\n",
+    '      "id-token":  write\n',
+  ],
+  ['jeton sur un autre travail', IMAGE, `${IMAGE}    environment: registre\n`],
+  ['environment entre guillemets', ENV_PUBLIER, '    environment: "registre"\n    permissions:\n'],
+  [
+    'environment en forme longue',
+    ENV_PUBLIER,
+    '    environment:\n      name: registre\n    permissions:\n',
   ],
   [
-    'jeton ailleurs',
-    "  image:\n    if: github.event_name != 'schedule'\n",
-    "  image:\n    if: github.event_name != 'schedule'\n    environment: registre\n",
+    'pull_request_target',
+    'on:\n  pull_request:\n',
+    'on:\n  pull_request_target:\n  pull_request:\n',
   ],
-  [
-    'publier sur toute poussée',
-    "    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n",
-    "    if: github.event_name == 'push'\n",
-  ],
+  ['workflow_dispatch', 'on:\n  pull_request:\n', 'on:\n  workflow_dispatch:\n  pull_request:\n'],
+  ['push sur une autre branche', '    branches: [main]\n', '    branches: [main, essai]\n'],
+  ['publier sur toute poussée', SI_PUBLIER, "    if: github.event_name == 'push'\n"],
+  ['publier sans condition', SI_PUBLIER, ''],
   [
     'argument de build',
     '            --sbom=true --provenance=mode=min \\\n',
     '            --sbom=true --provenance=mode=min --build-arg X=1 \\\n',
   ],
-  [
-    'signature retirée',
-    '          cosign sign --yes "docker.io/$REGISTRE_DEPOT@$EMPREINTE"\n',
-    '          echo signer plus tard\n',
-  ],
-  [
-    'lundi avec le droit de signer',
-    "  images-du-lundi:\n    if: github.event_name == 'schedule'\n",
-    "  images-du-lundi:\n    if: github.event_name == 'schedule'\n    permissions:\n      id-token: write\n",
-  ],
+  ['signature retirée', SIGNER, '          echo signer plus tard\n'],
+  ['lundi avec le droit de signer', LUNDI, `${LUNDI}    permissions:\n      id-token: write\n`],
+  ['lundi hors du lundi', LUNDI, '  images-du-lundi:\n    if: always()\n'],
 ]
 for (const [nom, avant, apres] of TEMOINS) {
   test(`témoin : ${nom}`, () => {
@@ -59,13 +77,22 @@ for (const [nom, avant, apres] of TEMOINS) {
   })
 }
 
+test('la condition de publier déplacée sur une étape échoue', () => {
+  let texte = remplacer(CI, SI_PUBLIER, '')
+  texte = remplacer(
+    texte,
+    '      - name: Le registre est configuré\n',
+    `      - name: Le registre est configuré\n  ${SI_PUBLIER}`,
+  )
+  assert.ok(defautsDuFichierDeCi(texte).some((d) => d.includes('niveau du travail')))
+})
+
 test("l'ordre inverse échoue", () => {
-  const signer = '          cosign sign --yes "docker.io/$REGISTRE_DEPOT@$EMPREINTE"\n'
-  let texte = remplacer(CI, signer, '          echo plus tard\n')
+  let texte = remplacer(CI, SIGNER, '          echo plus tard\n')
   texte = remplacer(
     texte,
     '      - name: Garde au registre',
-    `      - name: Signer trop tard\n        run: |\n${signer}\n      - name: Garde au registre`,
+    `      - name: Signer trop tard\n        run: |\n${SIGNER}\n      - name: Garde au registre`,
   )
   assert.ok(defautsDuFichierDeCi(texte).some((d) => d.includes('ordre')))
 })
@@ -74,9 +101,21 @@ test('un commentaire ne compte pas', () => {
   const texte = remplacer(
     CI,
     'permissions:\n  contents: read\n',
-    'permissions:\n  contents: read # --build-arg dans un commentaire\n',
+    'permissions:\n  contents: read # --build-arg et id-token en commentaire\n',
   )
   assert.deepEqual(defautsDuFichierDeCi(texte), [])
+})
+
+test('un autre fichier de workflow échoue', () => {
+  const dossier = mkdtempSync(join(tmpdir(), 'verifier-ci-'))
+  try {
+    writeFileSync(join(dossier, 'ci.yml'), CI)
+    assert.deepEqual(defautsDuDossier(dossier), [])
+    writeFileSync(join(dossier, 'autre.yml'), 'on: push\n')
+    assert.notDeepEqual(defautsDuDossier(dossier), [])
+  } finally {
+    rmSync(dossier, { recursive: true })
+  }
 })
 
 const AUJOURD_HUI = new Date(Date.UTC(2026, 11, 1))

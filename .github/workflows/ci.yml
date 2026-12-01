@@ -259,6 +259,12 @@ jobs:
               echo "$chemin : version de nginx annoncée"; fautes=$((fautes + 1))
             fi
           done
+          # /assets sans barre finale : la redirection reste relative, sans http:// ni le
+          # port du conteneur, que rien ne publie.
+          curl -s -D entetes.txt -o /dev/null http://127.0.0.1:18080/assets
+          if grep -qiE '^location:.*(http://|:8080)' entetes.txt; then
+            echo "/assets : redirection absolue"; fautes=$((fautes + 1))
+          fi
           docker rm -f qc-essai-frontend > /dev/null
           echo "$fautes faute(s)."
           test "$fautes" -eq 0

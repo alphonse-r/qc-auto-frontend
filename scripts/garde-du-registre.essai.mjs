@@ -71,11 +71,20 @@ test("emporte les signatures de l'image retirée et pas les autres", () => {
   )
 })
 
-test('arrêt s il resterait moins de trois images, ou si main manque', () => {
-  assert.throws(
-    () => aRetirer([...serie('frontend', 1, 2), main('frontend', 2)], 'frontend', empreinte(2)),
-    ArretDeLaGarde,
-  )
+for (const nombre of [1, 2, 3]) {
+  test(`rien à retirer avec ${nombre} image(s), sans échec`, () => {
+    assert.deepEqual(
+      aRetirer(
+        [...serie('frontend', 1, nombre), main('frontend', nombre)],
+        'frontend',
+        empreinte(nombre),
+      ),
+      [],
+    )
+  })
+}
+
+test('arrêt si main manque à la liste', () => {
   assert.throws(() => aRetirer(serie('frontend', 1, 5), 'frontend', empreinte(99)), ArretDeLaGarde)
 })
 

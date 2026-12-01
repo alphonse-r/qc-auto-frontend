@@ -14,8 +14,10 @@
 // l'image que désigne `frontend-main`, tous les tags `…-main`, et tout ce qui n'est pas de
 // la famille (les images du backend partagent le dépôt). Retirés avec une image : ses
 // seuls tags de signature et d'attestation (`sha256-<empreinte>`, avec ou sans `.sig`,
-// `.att`, `.sbom`), retrouvés par son empreinte exacte. Arrêt sans rien retirer si la
-// liste ne se lit pas en entier, ou s'il resterait moins de 3 images.
+// `.att`, `.sbom`), retrouvés par son empreinte exacte. Arrêt en échec, sans rien retirer,
+// si la liste ne se lit pas en entier ou si l'image de `frontend-main` n'y est pas ; avec
+// 3 images ou moins (les premières publications), rien à retirer, et c'est un succès. Les
+// requêtes ne suivent aucune redirection : elles portent le jeton du registre.
 //
 // Hypothèses à vérifier chez le propriétaire seulement : les adresses de l'API de Docker
 // Hub, le droit de suppression du jeton, le sort d'une image sans tag.
@@ -49,9 +51,12 @@ export function aRetirer(tags, famille, empreinteMain) {
   images.sort((a, b) =>
     a.pousse === b.pousse ? (a.nom < b.nom ? 1 : -1) : a.pousse < b.pousse ? 1 : -1,
   )
-  if (images.length < A_GARDER || !images.some((i) => i.empreinte === empreinteMain)) {
-    throw new ArretDeLaGarde('moins de 3 images, ou main absente de la liste')
+  if (!images.some((i) => i.empreinte === empreinteMain)) {
+    throw new ArretDeLaGarde('main absente de la liste')
   }
+  // 3 images ou moins : l'état normal des premières publications. Rien à retirer, et ce
+  // n'est pas un échec (revue de L1, point 4).
+  if (images.length <= A_GARDER) return []
   const gardees = [
     ...images.slice(0, A_GARDER),
     ...images.slice(A_GARDER).filter((i) => i.empreinte === empreinteMain),
