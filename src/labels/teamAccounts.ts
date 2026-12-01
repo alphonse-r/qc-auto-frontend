@@ -25,6 +25,13 @@ export const ACCOUNT_TEXTS = {
   deactivateNoLonger: "La désactivation n'est plus proposée pour ce compte.",
   alreadyReactivated: 'Ce compte a été réactivé entre-temps.',
   conflictOther: "Le geste n'a pas été fait : la liste est à jour.",
+  activeAgain: 'Ce compte est de nouveau actif : il ne peut pas être supprimé.',
+  delete: 'Supprimer…',
+  confirmDelete: 'Supprimer définitivement',
+  deleted: 'Compte supprimé',
+  deleteNoReturn:
+    "La suppression est sans retour. Le compte disparaît aussi de « Personnes connectées », avec l'historique de ses blocages.",
+  deleteTrace: 'Une trace de la suppression, avec son nom et son e-mail, est gardée un an.',
   notDone: "Le geste n'a pas été fait.",
   gone: "Ce compte n'existe plus.",
   unknownName: 'Nom inconnu',

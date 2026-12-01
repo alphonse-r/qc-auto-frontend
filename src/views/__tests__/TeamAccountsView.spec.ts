@@ -99,10 +99,10 @@ describe('E12 : les onglets et la liste', () => {
     expect(row(wrapper, 3).find('code').text()).toBe('compte-3')
     expect(row(wrapper, 3).find('td.actions').text()).toBe('Votre compte')
     expect(buttons(wrapper, 4)).toEqual(['Désactiver…'])
-    // Désactivé, can_delete vrai : « Réactiver » seulement, jamais « Supprimer… ».
+    // Désactivé : « Réactiver » et « Supprimer… » (contrat 0.123).
     expect(row(wrapper, 7).find('td.state').text()).toBe('Désactivé')
-    expect(buttons(wrapper, 7)).toEqual(['Réactiver'])
-    expect(wrapper.find('main').text()).not.toContain('Supprimer')
+    expect(buttons(wrapper, 7)).toEqual(['Réactiver', 'Supprimer…'])
+    expect(buttons(wrapper, 4)).toEqual(['Désactiver…'])
     // Bloqué, sans nom ni e-mail.
     expect(row(wrapper, 9).find('.account-name').text()).toBe('Nom inconnu')
     expect(row(wrapper, 9).find('.account-name').classes()).toContain('italic')
@@ -380,6 +380,123 @@ describe('E12 : réactiver', () => {
       .trigger('click')
     await flushPromises()
     expect(calls).toBe(2)
+  })
+})
+
+describe('E12 : supprimer un compte désactivé', () => {
+  const inactive = { active: false, can_deactivate: false, can_reactivate: true, can_delete: true }
+
+  it.each<[string, unknown]>([
+    ['absent', undefined],
+    ['"true"', 'true'],
+    ['1', 1],
+    ['null', null],
+    ['faux', false],
+  ])('can_delete %s : pas de « Supprimer… »', async (_label, value) => {
+    const body = account({ ...inactive, can_delete: value })
+    if (value === undefined) delete (body as Record<string, unknown>).can_delete
+    const { wrapper } = await open('/utilisateurs/comptes', { 'GET /accounts': list(body) })
+    expect(buttons(wrapper, 4)).toEqual(['Réactiver'])
+  })
+
+  it('la carte au bord rouge, le texte figé avec l’identité, « Supprimer définitivement »', async () => {
+    const { wrapper } = await open()
+    await click(wrapper, 'main tr[data-account="7"] button.delete')
+    const card = wrapper.find('main .confirm-card')
+    expect(card.classes()).toContain('border-red-200')
+    expect(card.find('h2').text()).toBe('Supprimer le compte « Admin Ancien » ?')
+    expect(document.activeElement).toBe(card.find('h2').element)
+    expect(card.findAll('p').map((p) => p.text())).toEqual([
+      "La suppression est sans retour. Le compte disparaît aussi de « Personnes connectées », avec l'historique de ses blocages.",
+      'Son identité (compte-7) reste écrite là où il a agi, sans son nom.',
+      'Une trace de la suppression, avec son nom et son e-mail, est gardée un an.',
+    ])
+    expect(card.findAll('button').map((b) => b.text())).toEqual([
+      'Supprimer définitivement',
+      'Annuler',
+    ])
+  })
+
+  it('204 : la liste relue sans la ligne, la bulle sans e-mail, le focus sur le titre', async () => {
+    const { wrapper } = await open()
+    await click(wrapper, 'main tr[data-account="7"] button.delete')
+    await click(wrapper, 'main .confirm-card button.confirm-delete')
+    expect(row(wrapper, 7).exists()).toBe(false)
+    expect(wrapper.find('main .confirm-card').exists()).toBe(false)
+    const note = wrapper.find('.notification').text()
+    expect(note).toContain('Compte supprimé : Admin Ancien.')
+    expect(note).not.toContain('@')
+    expect(document.activeElement).toBe(wrapper.find('main h1').element)
+  })
+
+  it('avec le faux serveur : désactiver puis supprimer « Admin Second », qui quitte aussi « Personnes connectées »', async () => {
+    const { wrapper, router } = await open()
+    await click(wrapper, 'main tr[data-account="4"] button.deactivate')
+    await click(wrapper, 'main .confirm-card button.confirm-deactivate')
+    await click(wrapper, 'main tr[data-account="4"] button.delete')
+    await click(wrapper, 'main .confirm-card button.confirm-delete')
+    expect(row(wrapper, 4).exists()).toBe(false)
+    await router.push('/utilisateurs')
+    await flushPromises()
+    expect(wrapper.find('main').text()).not.toContain('Admin Second')
+  })
+
+  it('sans nom : « Supprimer ce compte ? » et « Compte supprimé. »', async () => {
+    const { wrapper } = await open('/utilisateurs/comptes', {
+      'GET /accounts': list(account({ ...inactive, name: null })),
+      'DELETE /accounts/4': { status: 204 },
+    })
+    await click(wrapper, 'main tr[data-account="4"] button.delete')
+    expect(wrapper.find('main .confirm-card h2').text()).toBe('Supprimer ce compte ?')
+    await click(wrapper, 'main .confirm-card button.confirm-delete')
+    expect(wrapper.find('.notification').text()).toContain('Compte supprimé.')
+  })
+
+  it.each<[string, Record<string, unknown> | null, string]>([
+    [
+      'relu de nouveau actif',
+      { active: true, can_deactivate: true, can_reactivate: false, can_delete: false },
+      'Ce compte est de nouveau actif : il ne peut pas être supprimé.',
+    ],
+    [
+      'relu toujours désactivé',
+      { ...inactive, can_delete: false },
+      "Le geste n'a pas été fait : la liste est à jour.",
+    ],
+    ['disparu à la relecture', null, "Ce compte n'existe plus."],
+  ])('409, %s : la phrase, « Fermer »', async (_label, after, text) => {
+    let reads = 0
+    const { wrapper } = await open('/utilisateurs/comptes', {
+      'GET /accounts': () => {
+        reads += 1
+        if (reads === 1) return list(account(inactive))
+        return after === null ? list() : list(account(after))
+      },
+      'DELETE /accounts/4': { status: 409, body: { detail: 'Compte encore actif' } },
+    })
+    await click(wrapper, 'main tr[data-account="4"] button.delete')
+    await click(wrapper, 'main .confirm-card button.confirm-delete')
+    const refusal = wrapper.find('main .confirm-card .refusal')
+    expect(refusal.text()).toBe(text)
+    expect(document.activeElement).toBe(refusal.element)
+    expect(wrapper.findAll('main .confirm-card button').map((b) => b.text())).toEqual(['Fermer'])
+    expect(wrapper.find('main').text()).not.toContain('Compte encore actif')
+  })
+
+  it('double clic sur « Supprimer définitivement » : une seule demande', async () => {
+    let calls = 0
+    const { wrapper } = await open('/utilisateurs/comptes', {
+      'DELETE /accounts/7': () => {
+        calls += 1
+        return { status: 204 }
+      },
+    })
+    await click(wrapper, 'main tr[data-account="7"] button.delete')
+    const button = wrapper.find('main .confirm-card button.confirm-delete')
+    void button.trigger('click')
+    void button.trigger('click')
+    await flushPromises()
+    expect(calls).toBe(1)
   })
 })
 

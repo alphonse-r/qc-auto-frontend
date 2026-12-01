@@ -21,8 +21,7 @@ import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 /**
  * E12 Comptes de l'équipe, pour l'admin seulement (ADR 0010, contrat 0.122, maquette e12) :
  * les comptes qui se connectent avec un e-mail et un mot de passe ; désactiver et
- * réactiver. La suppression attend le propriétaire : pas de bouton, même si `can_delete`
- * vaut vrai.
+ * réactiver, supprimer un compte désactivé.
  *
  * - Chaque geste seulement si son champ vaut strictement `true` ; l'écran ne recalcule rien.
  * - Un seul geste à la fois sur toute la liste ; la réponse retrouve sa ligne par
@@ -30,8 +29,11 @@ import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
  * - Après un geste réussi, toute la liste est relue : ce que l'appelant peut faire des
  *   autres comptes en dépend (condition 1). Après un refus aussi, avant la phrase.
  * - Noms et e-mails : du texte ; jamais d'e-mail dans une bulle ; rien dans le navigateur.
+ * - Supprimer (contrat 0.123) : un compte déjà désactivé, sous `can_delete` strict, après
+ *   une confirmation au texte figé ; le focus va ensuite au titre de la page, la ligne
+ *   n'existant plus.
  */
-type Gesture = 'deactivate' | 'reactivate'
+type Gesture = 'deactivate' | 'reactivate' | 'delete'
 
 const api = useApi()
 const notifications = useNotificationsStore()
@@ -47,8 +49,9 @@ function byId(id: number): TeamAccount | undefined {
 }
 
 // Le geste en cours ou ouvert : un seul sur toute la liste.
-/** La carte de confirmation de « Désactiver… », pour ce compte. */
+/** La carte de confirmation de « Désactiver… » ou de « Supprimer… », pour ce compte. */
 const confirmFor = ref<number | null>(null)
+const confirmGesture = ref<'deactivate' | 'delete'>('deactivate')
 /** Le compte dont un geste est en route. */
 const pendingFor = ref<number | null>(null)
 /** Le refus d'un geste : sa phrase, son compte, et s'il venait de la carte. */
@@ -56,6 +59,7 @@ const refusal = ref<{ id: number; gesture: Gesture; text: string } | null>(null)
 /** Une panne pendant un geste (503, réseau) : « Réessayer ». */
 const failure = ref<{ id: number; gesture: Gesture; error: ApiError } | null>(null)
 const confirmTitle = useTemplateRef<HTMLElement>('confirmTitle')
+const pageTitle = useTemplateRef<HTMLElement>('pageTitle')
 const refusalBox = useTemplateRef<HTMLElement>('refusalBox')
 /** Posé dès le clic, avant toute attente : deux clics n'envoient qu'une demande. */
 let submitting = false
@@ -65,13 +69,17 @@ onBeforeUnmount(() => (alive = false))
 const busy = computed(() => pendingFor.value !== null || confirmFor.value !== null)
 /** Le geste de la carte est-il encore proposé ? Après une relecture, il peut ne plus l'être. */
 function stillOffered(id: number): boolean {
-  return byId(id)?.can_deactivate === true
+  const account = byId(id)
+  return confirmGesture.value === 'delete'
+    ? account?.can_delete === true
+    : account?.can_deactivate === true
 }
 
-/** Le titre de la carte : le nom du compte, ou « ce compte ». */
+/** Le titre de la carte : le geste, et le nom du compte ou « ce compte ». */
 function confirmHeading(id: number): string {
   const name = accountName(byId(id) ?? { name: null })
-  return name ? `Désactiver le compte « ${name} » ?` : 'Désactiver ce compte ?'
+  const verb = confirmGesture.value === 'delete' ? 'Supprimer' : 'Désactiver'
+  return name ? `${verb} le compte « ${name} » ?` : `${verb} ce compte ?`
 }
 
 function clearOutcome(): void {
@@ -79,8 +87,9 @@ function clearOutcome(): void {
   failure.value = null
 }
 
-async function openDeactivate(id: number): Promise<void> {
+async function openConfirm(id: number, gesture: 'deactivate' | 'delete'): Promise<void> {
   clearOutcome()
+  confirmGesture.value = gesture
   confirmFor.value = id
   await nextTick()
   confirmTitle.value?.focus()
@@ -114,6 +123,9 @@ function conflictText(gesture: Gesture, account: TeamAccount | undefined): strin
   if (gesture === 'deactivate') {
     return account.active ? ACCOUNT_TEXTS.deactivateNoLonger : ACCOUNT_TEXTS.alreadyDeactivated
   }
+  if (gesture === 'delete') {
+    return account.active ? ACCOUNT_TEXTS.activeAgain : ACCOUNT_TEXTS.conflictOther
+  }
   return account.active ? ACCOUNT_TEXTS.alreadyReactivated : ACCOUNT_TEXTS.conflictOther
 }
 
@@ -122,22 +134,35 @@ async function run(id: number, gesture: Gesture): Promise<void> {
   submitting = true
   clearOutcome()
   pendingFor.value = id
+  // Le nom, lu avant le geste : un 204 n'a pas de corps.
+  const before = byId(id)
   try {
-    const done =
-      gesture === 'deactivate' ? await api.deactivateAccount(id) : await api.reactivateAccount(id)
+    let name: string | null
+    if (gesture === 'delete') {
+      await api.deleteAccount(id)
+      name = accountName(before ?? { name: null })
+    } else {
+      const done =
+        gesture === 'deactivate' ? await api.deactivateAccount(id) : await api.reactivateAccount(id)
+      name = accountName(done)
+    }
     if (!alive) return
     await reread()
     if (!alive) return
     confirmFor.value = null
-    const name = accountName(done)
-    notifications.notify({
-      message: bubble(
-        gesture === 'deactivate' ? ACCOUNT_TEXTS.deactivated : ACCOUNT_TEXTS.reactivated,
-        name,
-      ),
-      tone: 'success',
-    })
-    await focusRow(id)
+    const done = {
+      deactivate: ACCOUNT_TEXTS.deactivated,
+      reactivate: ACCOUNT_TEXTS.reactivated,
+      delete: ACCOUNT_TEXTS.deleted,
+    }[gesture]
+    notifications.notify({ message: bubble(done, name), tone: 'success' })
+    if (gesture === 'delete') {
+      // La ligne n'existe plus : le focus va au titre de la page.
+      await nextTick()
+      pageTitle.value?.focus()
+    } else {
+      await focusRow(id)
+    }
   } catch (caught) {
     if (!alive) return
     const error = toApiError(caught)
@@ -172,7 +197,7 @@ markPageOutcome(
   <UsersTabs />
   <div class="page-header">
     <div class="max-w-3xl">
-      <h1 tabindex="-1" class="page-title">{{ ACCOUNT_TEXTS.title }}</h1>
+      <h1 ref="pageTitle" tabindex="-1" class="page-title">{{ ACCOUNT_TEXTS.title }}</h1>
       <p class="subtitle">{{ ACCOUNT_TEXTS.subtitle }}</p>
     </div>
   </div>
@@ -188,13 +213,24 @@ markPageOutcome(
     <section
       v-if="confirmFor !== null"
       class="confirm-card card max-w-3xl space-y-4 p-5 sm:p-6"
+      :class="{ 'border border-red-200': confirmGesture === 'delete' }"
       aria-labelledby="confirm-title"
     >
       <h2 id="confirm-title" ref="confirmTitle" tabindex="-1" class="section-title api-text">
         {{ confirmHeading(confirmFor) }}
       </h2>
-      <p class="text-sm text-slate-700">{{ ACCOUNT_TEXTS.deactivateWhat }}</p>
-      <p class="text-sm text-slate-700">{{ ACCOUNT_TEXTS.deactivateBack }}</p>
+      <template v-if="confirmGesture === 'delete'">
+        <p class="text-sm text-slate-700">{{ ACCOUNT_TEXTS.deleteNoReturn }}</p>
+        <p class="identity-line text-sm text-slate-700">
+          Son identité (<code class="code-chip">{{ byId(confirmFor)?.identity }}</code
+          >) reste écrite là où il a agi, sans son nom.
+        </p>
+        <p class="text-sm text-slate-700">{{ ACCOUNT_TEXTS.deleteTrace }}</p>
+      </template>
+      <template v-else>
+        <p class="text-sm text-slate-700">{{ ACCOUNT_TEXTS.deactivateWhat }}</p>
+        <p class="text-sm text-slate-700">{{ ACCOUNT_TEXTS.deactivateBack }}</p>
+      </template>
       <div v-if="refusal || failure" ref="refusalBox" class="refusal" tabindex="-1" role="alert">
         <p v-if="refusal" class="field-error">{{ refusal.text }}</p>
         <ErrorState
@@ -206,7 +242,7 @@ markPageOutcome(
       </div>
       <div class="flex flex-wrap gap-2">
         <BaseButton
-          v-if="stillOffered(confirmFor)"
+          v-if="stillOffered(confirmFor) && confirmGesture === 'deactivate'"
           variant="primary"
           size="sm"
           class="confirm-deactivate"
@@ -214,6 +250,16 @@ markPageOutcome(
           @click="run(confirmFor, 'deactivate')"
           >{{ ACCOUNT_TEXTS.confirmDeactivate }}</BaseButton
         >
+        <button
+          v-if="stillOffered(confirmFor) && confirmGesture === 'delete'"
+          type="button"
+          class="confirm-delete btn btn-sm bg-red-700 text-white hover:bg-red-800"
+          :aria-busy="pendingFor !== null ? 'true' : undefined"
+          :aria-disabled="pendingFor !== null ? 'true' : undefined"
+          @click="run(confirmFor, 'delete')"
+        >
+          {{ ACCOUNT_TEXTS.confirmDelete }}
+        </button>
         <BaseButton
           variant="ghost"
           size="sm"
@@ -319,7 +365,7 @@ markPageOutcome(
                     size="sm"
                     class="deactivate"
                     :disabled="busy"
-                    @click="openDeactivate(account.id)"
+                    @click="openConfirm(account.id, 'deactivate')"
                     >{{ ACCOUNT_TEXTS.deactivate }}</BaseButton
                   >
                   <BaseButton
@@ -331,8 +377,20 @@ markPageOutcome(
                     @click="run(account.id, 'reactivate')"
                     >{{ ACCOUNT_TEXTS.reactivate }}</BaseButton
                   >
+                  <BaseButton
+                    v-if="account.can_delete === true"
+                    size="sm"
+                    class="delete text-red-700"
+                    :disabled="busy"
+                    @click="openConfirm(account.id, 'delete')"
+                    >{{ ACCOUNT_TEXTS.delete }}</BaseButton
+                  >
                   <span
-                    v-if="account.can_deactivate !== true && account.can_reactivate !== true"
+                    v-if="
+                      account.can_deactivate !== true &&
+                      account.can_reactivate !== true &&
+                      account.can_delete !== true
+                    "
                     class="none text-sm text-slate-500"
                     >{{ account.is_caller ? ACCOUNT_TEXTS.yours : ACCOUNT_TEXTS.notOffered }}</span
                   >

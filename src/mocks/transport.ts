@@ -1933,6 +1933,27 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   ],
 
   [
+    'DELETE',
+    '/accounts/:accountId',
+    // Contrat 0.123 : 404, puis 409 pour soi-même ou un compte encore actif ; sinon 204, le
+    // compte retiré, et sa ligne de « Personnes connectées » aussi (même identité).
+    (request) => {
+      const index = accountIndexOf(request)
+      if (isReply(index)) return index
+      const account = request.accounts[index]!
+      if (account.identity === CALLER_IDENTITY) {
+        return detail(409, 'Un admin ne supprime pas son propre compte')
+      }
+      if (account.active) return detail(409, 'Compte encore actif')
+      request.accounts.splice(index, 1)
+      const user = request.users.findIndex((u) => u.identity === account.identity)
+      if (user !== -1) request.users.splice(user, 1)
+      return { status: 204 }
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
     'POST',
     '/accounts/:accountId/reactivate',
     (request) => {

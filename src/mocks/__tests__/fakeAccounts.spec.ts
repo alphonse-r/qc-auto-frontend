@@ -75,6 +75,24 @@ describe('Le faux serveur : les comptes de l’équipe', () => {
     expect(await raw('GET', '/accounts', token)).toBe(status)
     expect(await raw('POST', '/accounts/4/deactivate', token)).toBe(status)
     expect(await raw('POST', '/accounts/7/reactivate', token)).toBe(status)
+    expect(await raw('DELETE', '/accounts/7', token)).toBe(status)
+  })
+
+  it('supprimer : 204 pour un compte désactivé, sa ligne d’Utilisateurs effacée ; 409 et 404', async () => {
+    const { api } = createTestApi('admin')
+    await expect(api.deleteAccount(4)).rejects.toMatchObject({ kind: 'conflict' }) // actif
+    await expect(api.deleteAccount(3)).rejects.toMatchObject({ kind: 'conflict' }) // soi-même
+    await expect(api.deleteAccount(99)).rejects.toMatchObject({ kind: 'notFound' })
+    await api.deactivateAccount(4)
+    const before = (await api.listUsers({ limit: 50, offset: 0 })).users.map((u) => u.identity)
+    expect(before).toContain('compte-4')
+    await expect(api.deleteAccount(4)).resolves.toBeUndefined()
+    expect((await api.listAccounts()).accounts.map((a) => a.id)).toEqual([3, 7, 9])
+    const after = (await api.listUsers({ limit: 50, offset: 0 })).users.map((u) => u.identity)
+    expect(after).not.toContain('compte-4')
+    await expect(api.deleteAccount(4)).rejects.toMatchObject({ kind: 'notFound' })
+    // Un compte sans ligne dans « Utilisateurs » se supprime aussi.
+    await expect(api.deleteAccount(7)).resolves.toBeUndefined()
   })
 
   it('identifiant qui n’est pas un entier : 422', async () => {

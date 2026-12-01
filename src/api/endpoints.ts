@@ -236,6 +236,13 @@ export function createApi(client: ApiClient) {
     deactivateAccount: (accountId: number) =>
       client.request<TeamAccount>('POST', apiPath`/accounts/${accountId}/deactivate`),
 
+    /**
+     * Supprimer un compte déjà désactivé (contrat 0.123) : sans corps, 204, sans retour. Sa
+     * ligne de « Personnes connectées » part avec lui ; une trace est gardée un an.
+     */
+    deleteAccount: (accountId: number) =>
+      client.request<void>('DELETE', apiPath`/accounts/${accountId}`),
+
     /** Réactiver un compte : sans corps, 200 et le compte. */
     reactivateAccount: (accountId: number) =>
       client.request<TeamAccount>('POST', apiPath`/accounts/${accountId}/reactivate`),
