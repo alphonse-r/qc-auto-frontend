@@ -158,6 +158,32 @@ export interface TrialResult extends Omit<RunResult, 'run_id' | 'comparison' | '
   items_limit: number
 }
 
+/** Une alerte du contrôle de ses vidéos : celle d'un essai, sans `annotator` (contrat 0.114). */
+export type AssignedViolation = Omit<TrialViolation, 'annotator'>
+
+/** Une vidéo dans la réponse de POST /runs/assigned. */
+export interface AssignedEntry {
+  entry_id: string
+  media: string | null
+  /** false : pas contrôlée dans le temps de la demande ; `run_id` nul, `items` vide. */
+  controlled: boolean
+  run_id: number | null
+  violations: number
+  warnings: string[]
+  items: AssignedViolation[]
+  items_truncated: boolean
+}
+
+/**
+ * POST /runs/assigned (contrat 0.115) : le compte rendu vidéo par vidéo du contrôle des
+ * vidéos assignées dans un lot. `items_limit` : le plafond par règle et par vidéo.
+ */
+export interface AssignedResult {
+  dataset: string
+  entries: AssignedEntry[]
+  items_limit: number
+}
+
 /** GET /runs/{run_id} (section 3). */
 export interface Run extends WithLaunchedBy {
   run_id: number

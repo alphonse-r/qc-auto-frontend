@@ -74,7 +74,7 @@ describe('le garde de navigation', () => {
   })
 
   it.each<[AccessType, string]>([
-    ['operator', 'my-violations'],
+    ['operator', 'my-videos'],
     ['admin', 'lots'],
   ])("%s arrive sur son écran d'arrivée", async (access, expected) => {
     expect((await routerAs(access, '/')).name).toBe(expected)

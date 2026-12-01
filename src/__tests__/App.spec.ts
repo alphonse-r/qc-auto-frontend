@@ -17,6 +17,8 @@ const SCREENS: { path: string; open: readonly AccessType[] }[] = [
   { path: '/controles/42', open: ['projectManager', 'admin'] },
   { path: '/controles/42/alertes', open: ['projectManager', 'admin'] },
   { path: '/mes-alertes', open: ['operator'] },
+  // Ses lots en cours et le contrôle de ses vidéos (contrat 0.115).
+  { path: '/controler-mes-videos', open: ['operator'] },
   // L'écran de lancement s'ouvre au project manager, en essai seulement (contrat 0.110).
   { path: '/lancer', open: ['projectManager', 'admin'] },
   // Les campagnes, en lecture seule, pour l'admin et le project manager (tâche 11,
@@ -36,7 +38,7 @@ const SCREENS: { path: string; open: readonly AccessType[] }[] = [
 ]
 
 const MENUS: Record<AccessType, string[]> = {
-  operator: ['Mes alertes'],
+  operator: ['Mes alertes', 'Contrôler mes vidéos'],
   projectManager: ['Projets', 'Lots', 'Réglages de contrôle', 'Lancer un essai', 'Statistiques'],
   admin: [
     'Lots',
@@ -137,7 +139,7 @@ describe('la coquille', () => {
     const { wrapper } = await mountAs('operator', App, '/lots')
     expect(wrapper.text()).toContain('Cette page est réservée aux project managers et aux admins.')
     expect(wrapper.text()).toContain('Votre accès : Opérateur.')
-    expect(wrapper.find('main a').text()).toBe('Voir mes alertes')
+    expect(wrapper.find('main a').text()).toBe('Contrôler mes vidéos')
   })
 
   it('marque la rubrique courante dans le menu', async () => {

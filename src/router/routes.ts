@@ -14,6 +14,7 @@ import LaunchRunView from '@/views/LaunchRunView.vue'
 import LoginView from '@/views/LoginView.vue'
 import LotHistoryView from '@/views/LotHistoryView.vue'
 import LotsView from '@/views/LotsView.vue'
+import MyVideosView from '@/views/MyVideosView.vue'
 import MyViolationsView from '@/views/MyViolationsView.vue'
 import ProjectsView from '@/views/ProjectsView.vue'
 import ProjectView from '@/views/ProjectView.vue'
@@ -80,6 +81,14 @@ export const routes: RouteRecordRaw[] = [
     name: 'my-violations',
     component: MyViolationsView,
     meta: { title: 'Mes alertes', access: ['operator'], section: 'my-violations' },
+  },
+  {
+    // Ses lots en cours et le contrôle des vidéos qui lui sont assignées (contrat 0.115) :
+    // l'opérateur seul à l'écran ; le serveur refuse l'admin et le gestionnaire du lot.
+    path: '/controler-mes-videos',
+    name: 'my-videos',
+    component: MyVideosView,
+    meta: { title: 'Contrôler mes vidéos', access: ['operator'], section: 'my-videos' },
   },
   {
     path: '/lancer',

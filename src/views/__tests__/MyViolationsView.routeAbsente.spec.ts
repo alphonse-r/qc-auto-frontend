@@ -54,8 +54,8 @@ describe('« Mes alertes » quand sa route manque au serveur', () => {
     expect(wrapper.find('main').text()).not.toContain(PHRASE)
   })
 
-  it('à l’arrivée après la connexion, le titre « Mes alertes » a le focus', async () => {
-    const { wrapper } = await mountAs(null, App, '/connexion', {
+  it('à l’arrivée après la connexion (retour vers « Mes alertes »), son titre a le focus', async () => {
+    const { wrapper } = await mountAs(null, App, '/connexion?retour=/mes-alertes', {
       fake: { overrides: { 'GET /me/violations': { status: 404, body: { detail: 'Not Found' } } } },
     })
     await flushPromises()

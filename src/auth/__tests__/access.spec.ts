@@ -65,11 +65,11 @@ describe('textes', () => {
   })
 
   it("donne l'écran d'arrivée de chaque accès, et le texte de son lien", () => {
-    expect(landingRoute('operator')).toEqual({ name: 'my-violations' })
+    expect(landingRoute('operator')).toEqual({ name: 'my-videos' })
     // Le project manager arrive sur ses projets depuis la ligne U (plan frontend-projets.md).
     expect(landingRoute('projectManager')).toEqual({ name: 'projects' })
     expect(landingRoute('admin')).toEqual({ name: 'lots' })
-    expect(landingLabel('operator')).toBe('Voir mes alertes')
+    expect(landingLabel('operator')).toBe('Contrôler mes vidéos')
     expect(landingLabel('projectManager')).toBe('Voir les projets')
     expect(landingLabel('admin')).toBe('Voir les lots')
   })

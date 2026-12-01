@@ -191,8 +191,12 @@ describe('E6 Mes alertes', () => {
     const { wrapper } = await openMine('/mes-alertes', {
       fake: { overrides: { 'GET /me/violations': FORBIDDEN_REPLY } },
     })
-    // Pas de lien : l'écran d'arrivée de l'opérateur est celui-ci.
-    expectServerRefusal(wrapper, { title: 'Mes alertes', access: 'Opérateur', landing: null })
+    // Le lien vers son écran d'arrivée, « Contrôler mes vidéos ».
+    expectServerRefusal(wrapper, {
+      title: 'Mes alertes',
+      access: 'Opérateur',
+      landing: { href: '/controler-mes-videos', label: 'Contrôler mes vidéos' },
+    })
     expect(wrapper.find('fieldset').exists()).toBe(false)
     expect(wrapper.find('.subtitle').exists()).toBe(false)
     // Aucun texte ne comble le vide : la déconnexion reste atteignable dans l'en-tête.

@@ -38,12 +38,12 @@ describe("Accès refusé par le serveur, sous le titre d'un écran", () => {
   })
 
   it("sans lien quand l'écran d'arrivée est l'écran affiché, avec lien sinon", async () => {
-    const here = await mountAs('operator', AccessDeniedView, '/mes-alertes')
+    const here = await mountAs('operator', AccessDeniedView, '/controler-mes-videos')
     expect(here.wrapper.text()).toContain('Votre accès : Opérateur.')
     expect(here.wrapper.find('a').exists()).toBe(false)
     const elsewhere = await mountAs('operator', AccessDeniedView, '/acces-refuse')
-    expect(elsewhere.wrapper.find('a').attributes('href')).toBe('/mes-alertes')
-    expect(elsewhere.wrapper.find('a').text()).toBe('Voir mes alertes')
+    expect(elsewhere.wrapper.find('a').attributes('href')).toBe('/controler-mes-videos')
+    expect(elsewhere.wrapper.find('a').text()).toBe('Contrôler mes vidéos')
   })
 })
 
