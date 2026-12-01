@@ -173,7 +173,8 @@ async function submit(): Promise<void> {
       dataset_pattern: pattern.value,
       platform_project_id: isAdmin.value && withoutProject.value ? null : projectId.value,
     })
-    await router.push({ name: 'campaign', params: { campaignId: created.id } })
+    // Une étape terminée ne se rejoue pas : « Retour » ne rouvre pas le formulaire.
+    await router.replace({ name: 'campaign', params: { campaignId: created.id } })
   } catch (caught) {
     const error = toApiError(caught)
     if (error.kind === 'invalid') {

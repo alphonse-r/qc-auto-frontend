@@ -394,7 +394,8 @@ async function submit(): Promise<void> {
   sending.value = true
   try {
     await api.updateCampaign(campaignId.value, body)
-    await router.push({ name: 'campaign', params: { campaignId: campaignId.value } })
+    // Enregistrer termine l'étape : « Retour » mène à la page d'avant Modifier, pas au formulaire.
+    await router.replace({ name: 'campaign', params: { campaignId: campaignId.value } })
   } catch (caught) {
     const error = toApiError(caught)
     if (error.kind === 'invalid') {

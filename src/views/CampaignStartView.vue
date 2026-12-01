@@ -116,7 +116,8 @@ async function submit(): Promise<void> {
   sending.value = true
   try {
     await api.startCampaign(campaignId.value, reason.value === '' ? undefined : reason.value)
-    await router.push({ name: 'campaign', params: { campaignId: campaignId.value } })
+    // Une étape terminée ne se rejoue pas : « Retour » ne rouvre pas l'activation.
+    await router.replace({ name: 'campaign', params: { campaignId: campaignId.value } })
   } catch (caught) {
     const error = toApiError(caught)
     if (error.kind === 'invalid') {

@@ -47,6 +47,20 @@ describe('« Retour » : un pas en arrière vers une page valable', () => {
     expect(router.currentRoute.value.fullPath).toBe('/lots/LOT_DEMO_01')
   })
 
+  it('nouveaux réglages créés : Retour revient avant le formulaire', async () => {
+    const { wrapper, router } = await open('admin', '/campagnes?page=1')
+    await go(router, '/campagnes/nouvelle')
+    const inputs = wrapper.findAll('main form input[type="text"]')
+    await inputs[0]!.setValue('Réglages exemple Z')
+    await inputs[1]!.setValue('LOT\\_EXEMPLE\\_Z\\_%')
+    await wrapper.find('main input[type="checkbox"]').setValue(true) // sans projet (admin)
+    await wrapper.find('main form').trigger('submit')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('campaign')
+    await stepBack(wrapper)
+    expect(router.currentRoute.value.fullPath).toBe('/campagnes?page=1')
+  })
+
   it('les pages d’une même liste : Retour revient d’abord à la page précédente de l’écran', async () => {
     const entries = Array.from({ length: 50 }, (_, i) => ({
       entry_id: `demo_${i}`,
