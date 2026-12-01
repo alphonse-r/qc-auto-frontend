@@ -37,6 +37,7 @@ import {
   type CampaignRecord,
 } from '@/mocks/fixtures/campaigns'
 import { USERS, type UserRecord } from '@/mocks/fixtures/users'
+import { ACCOUNTS, type AccountRecord } from '@/mocks/fixtures/accounts'
 import {
   ASSIGNED_ITEMS_LIMIT,
   ASSIGNED_TALKATIVE_COUNT,
@@ -127,6 +128,8 @@ export interface FakeRequest {
   history: Map<number, CampaignChangeRecord[]>
   /** Les personnes connues de cette instance (contrat 0.104), remplacées, jamais modifiées. */
   users: UserRecord[]
+  /** Les comptes de l'équipe de cette instance (contrat 0.122), remplacés, jamais modifiés. */
+  accounts: AccountRecord[]
   /**
    * Une session d'IDAH dont IDAH est en panne : seules les routes qui vérifient leurs
    * paramètres avant d'interroger IDAH (les statistiques d'une campagne) le reçoivent.
@@ -1005,28 +1008,51 @@ function assignedResult(datasetId: string): AssignedResult {
 /** L'admin fictif qui appelle les routes des utilisateurs (l'appelant des tests). */
 const CALLER_IDENTITY = CREATED_BY.admin.identity
 
-/** Un compte admin de QC-auto actif et non bloqué. */
-function activeAdmin(user: UserRecord): boolean {
-  return user.profile === 'admin' && user.issuer === 'qc-auto' && !user.blocked
+/** Un compte de l'équipe actif et non bloqué : il peut agir. */
+function accountUsable(account: AccountRecord): boolean {
+  return account.active && !account.blocked
 }
 
 /**
- * Ce que le serveur rend d'une personne : `can_block` faux pour l'appelant lui-même, pour le
- * dernier compte admin actif et non bloqué, et pour une personne déjà bloquée.
+ * Ce que le serveur rend d'un compte (contrat 0.122) : `is_caller`, et les gestes que
+ * l'appelant peut faire maintenant : jamais se désactiver soi-même, jamais désactiver le
+ * dernier compte actif et non bloqué.
  */
-export function userView(user: UserRecord, users: readonly UserRecord[]) {
-  const lastAdmin = activeAdmin(user) && users.filter(activeAdmin).length === 1
-  const { history: _history, ...fields } = user
-  void _history
+export function accountView(account: AccountRecord, accounts: readonly AccountRecord[]) {
+  const isCaller = account.identity === CALLER_IDENTITY
+  const lastUsable = accountUsable(account) && accounts.filter(accountUsable).length === 1
   return {
-    ...fields,
-    can_block: !user.blocked && user.identity !== CALLER_IDENTITY && !lastAdmin,
+    ...account,
+    is_caller: isCaller,
+    can_deactivate: account.active && !isCaller && !lastUsable,
+    can_reactivate: !account.active,
+    can_delete: !account.active && !isCaller,
   }
 }
 
-function userDetailView(user: UserRecord, users: readonly UserRecord[]) {
+/** Le compte d'un identifiant d'adresse : 422 hors de la forme, 404 inconnu. */
+function accountIndexOf(request: FakeRequest): number | FakeReply {
+  const raw = request.params.accountId!
+  if (!/^\d+$/.test(raw)) return validationError('account_id')
+  const index = request.accounts.findIndex((account) => account.id === Number(raw))
+  return index === -1 ? detail(404, `Compte ${raw} inconnu`) : index
+}
+
+/**
+ * Ce que le serveur rend d'une personne : `can_block` faux pour une personne déjà bloquée,
+ * et pour un compte de l'équipe (`issuer` à `qc-auto`), qui se désactive et ne se bloque
+ * plus (contrat 0.123). Tout admin est un compte de l'équipe : l'appelant et le dernier
+ * admin y sont compris.
+ */
+export function userView(user: UserRecord) {
+  const { history: _history, ...fields } = user
+  void _history
+  return { ...fields, can_block: !user.blocked && user.issuer !== 'qc-auto' }
+}
+
+function userDetailView(user: UserRecord) {
   return {
-    ...userView(user, users),
+    ...userView(user),
     history: user.history.map((entry) => ({ ...entry, by_caller: entry.by === CALLER_IDENTITY })),
   }
 }
@@ -1899,6 +1925,77 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
 
   [
     'GET',
+    '/accounts',
+    // Contrat 0.122 : tous les comptes, par identifiant, sans pagination ; l'admin seulement.
+    ({ accounts }) =>
+      json(200, {
+        accounts: [...accounts]
+          .sort((a, b) => a.id - b.id)
+          .map((account) => accountView(account, accounts)),
+      }),
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'POST',
+    '/accounts/:accountId/deactivate',
+    // 404, puis 409 : soi-même, déjà désactivé, ou le dernier compte actif et non bloqué.
+    (request) => {
+      const index = accountIndexOf(request)
+      if (isReply(index)) return index
+      const account = request.accounts[index]!
+      if (account.identity === CALLER_IDENTITY) {
+        return detail(409, 'Un admin ne se désactive pas lui-même')
+      }
+      if (!account.active) return detail(409, 'Compte déjà désactivé')
+      if (accountUsable(account) && request.accounts.filter(accountUsable).length === 1) {
+        return detail(409, 'Dernier compte actif')
+      }
+      const next = { ...account, active: false, updated_at: new Date().toISOString() }
+      request.accounts[index] = next
+      return json(200, accountView(next, request.accounts))
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'DELETE',
+    '/accounts/:accountId',
+    // Contrat 0.123 : 404, puis 409 pour soi-même ou un compte encore actif ; sinon 204, le
+    // compte retiré, et sa ligne de « Personnes connectées » aussi (même identité).
+    (request) => {
+      const index = accountIndexOf(request)
+      if (isReply(index)) return index
+      const account = request.accounts[index]!
+      if (account.identity === CALLER_IDENTITY) {
+        return detail(409, 'Un admin ne supprime pas son propre compte')
+      }
+      if (account.active) return detail(409, 'Compte encore actif')
+      request.accounts.splice(index, 1)
+      const user = request.users.findIndex((u) => u.identity === account.identity)
+      if (user !== -1) request.users.splice(user, 1)
+      return { status: 204 }
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'POST',
+    '/accounts/:accountId/reactivate',
+    (request) => {
+      const index = accountIndexOf(request)
+      if (isReply(index)) return index
+      const account = request.accounts[index]!
+      if (account.active) return detail(409, 'Compte déjà actif')
+      const next = { ...account, active: true, updated_at: new Date().toISOString() }
+      request.accounts[index] = next
+      return json(200, accountView(next, request.accounts))
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'GET',
     '/users',
     // Contrat 0.104 : les personnes connues, la connexion la plus récente d'abord ; l'admin
     // seulement. `blocked` facultatif, `true` ou `false`, sinon 422.
@@ -1916,7 +2013,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         total: kept.length,
         limit: page.limit,
         offset: page.offset,
-        users: kept.slice(page.offset, page.offset + page.limit).map((u) => userView(u, users)),
+        users: kept.slice(page.offset, page.offset + page.limit).map((u) => userView(u)),
       })
     },
     { allowed: ['admin'] },
@@ -1927,9 +2024,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     '/users/:userId',
     (request) => {
       const index = userIndexOf(request)
-      return isReply(index)
-        ? index
-        : json(200, userDetailView(request.users[index]!, request.users))
+      return isReply(index) ? index : json(200, userDetailView(request.users[index]!))
     },
     { allowed: ['admin'] },
   ],
@@ -1937,19 +2032,18 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
   [
     'POST',
     '/users/:userId/block',
-    // Le motif est obligatoire ; 422, puis 404, puis les trois 409 du contrat.
+    // Le motif est obligatoire ; 422, puis 404, puis 409 : un compte de l'équipe (soi-même et
+    // le dernier admin compris, contrat 0.123), ou une personne déjà bloquée.
     (request) => {
       const reason = userReasonOf(request.json, true)
       if (isReply(reason)) return reason
       const index = userIndexOf(request)
       if (isReply(index)) return index
       const user = request.users[index]!
-      if (user.identity === CALLER_IDENTITY)
-        return detail(409, 'Un admin ne se bloque pas lui-même')
-      if (user.blocked) return detail(409, 'Utilisateur déjà bloqué')
-      if (activeAdmin(user) && request.users.filter(activeAdmin).length === 1) {
-        return detail(409, 'Dernier compte admin')
+      if (user.issuer === 'qc-auto') {
+        return detail(409, "Un compte de l'équipe ne se bloque pas")
       }
+      if (user.blocked) return detail(409, 'Utilisateur déjà bloqué')
       const at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
       const next: UserRecord = {
         ...user,
@@ -1958,7 +2052,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         history: [{ action: 'block', at, by: CALLER_IDENTITY, reason }, ...user.history],
       }
       request.users[index] = next
-      return json(200, userDetailView(next, request.users))
+      return json(200, userDetailView(next))
     },
     { allowed: ['admin'] },
   ],
@@ -1982,7 +2076,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         history: [{ action: 'unblock', at, by: CALLER_IDENTITY, reason }, ...user.history],
       }
       request.users[index] = next
-      return json(200, userDetailView(next, request.users))
+      return json(200, userDetailView(next))
     },
     { allowed: ['admin'] },
   ],
@@ -2085,6 +2179,7 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
     Object.entries(CAMPAIGN_HISTORY).map(([id, changes]) => [Number(id), [...changes]]),
   )
   const users: UserRecord[] = [...USERS]
+  const accounts: AccountRecord[] = [...ACCOUNTS]
   // Un essai à la fois par personne (contrat 0.110) : le jeton de chaque essai en cours.
   const trialsInFlight = new Set<string>()
   const handle: Transport = async (url, init) => {
@@ -2110,6 +2205,7 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
       campaigns,
       history,
       users,
+      accounts,
     }
 
     const override = options.overrides?.[`${method} ${path}`]

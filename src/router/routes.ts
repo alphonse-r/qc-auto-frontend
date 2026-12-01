@@ -20,6 +20,7 @@ import ProjectsView from '@/views/ProjectsView.vue'
 import ProjectView from '@/views/ProjectView.vue'
 import RunDetailView from '@/views/RunDetailView.vue'
 import RunViolationsView from '@/views/RunViolationsView.vue'
+import TeamAccountsView from '@/views/TeamAccountsView.vue'
 import UsersView from '@/views/UsersView.vue'
 import UserView from '@/views/UserView.vue'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
@@ -195,6 +196,18 @@ export const routes: RouteRecordRaw[] = [
     name: 'users',
     component: UsersView,
     meta: { title: 'Utilisateurs', access: PERMISSIONS['users.manage'], section: 'users' },
+  },
+  {
+    // Les comptes de l'équipe (contrat 0.122, ADR 0010) : un onglet de « Utilisateurs »,
+    // pour l'admin seulement ; le titre de l'onglet ne porte ni nom ni e-mail.
+    path: '/utilisateurs/comptes',
+    name: 'team-accounts',
+    component: TeamAccountsView,
+    meta: {
+      title: "Comptes de l'équipe",
+      access: PERMISSIONS['users.manage'],
+      section: 'users',
+    },
   },
   {
     // Le titre de l'onglet ne porte ni nom ni e-mail (maquette e10, données personnelles).

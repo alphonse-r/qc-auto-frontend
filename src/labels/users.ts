@@ -73,6 +73,8 @@ export const USER_MESSAGES = {
   blockConflict:
     "Le blocage n'a pas été fait : ce compte est déjà bloqué, c'est le vôtre, ou c'est le dernier compte admin actif.",
   unblockConflict: "Le déblocage n'a pas été fait : ce compte n'est plus bloqué.",
+  teamNotBlockable: "Un compte de l'équipe ne se bloque pas : il se désactive depuis",
+  teamLink: "Comptes de l'équipe",
   blockNotOffered:
     "Le blocage n'est pas proposé pour ce compte (votre propre compte, ou le dernier compte admin actif).",
   blockWarning:

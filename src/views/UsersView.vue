@@ -10,6 +10,7 @@ import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
+import UsersTabs from '@/components/users/UsersTabs.vue'
 import { markPageOutcome } from '@/composables/usePageOutcome'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
@@ -89,6 +90,7 @@ markPageOutcome(
 </script>
 
 <template>
+  <UsersTabs />
   <div class="page-header">
     <div class="max-w-3xl">
       <h1 tabindex="-1" class="page-title">Utilisateurs</h1>

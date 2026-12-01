@@ -21,15 +21,17 @@ describe('Le faux serveur : les utilisateurs', () => {
   it("les liste à l'admin, la connexion la plus récente d'abord, avec can_block", async () => {
     const { api } = createTestApi('admin')
     const list = await api.listUsers({ limit: 50, offset: 0 })
-    expect(list.users.map((u) => u.id)).toEqual([12, 3, 15, 4, 21])
+    expect(list.users.map((u) => u.id)).toEqual([12, 3, 15, 4, 21, 30])
     const canBlock = Object.fromEntries(list.users.map((u) => [u.identity, u.can_block]))
-    // L'appelant lui-même : faux ; une personne bloquée : faux ; les autres : vrai.
+    // Une personne d'IDAH non bloquée : vrai. Un compte de l'équipe (l'appelant, un autre
+    // admin, contrat 0.123) ou une personne bloquée : faux.
     expect(canBlock).toEqual({
       'idah-42': true,
       'compte-3': false,
       'idah-7': true,
-      'compte-4': true,
+      'compte-4': false,
       'idah-99': false,
+      'compte-9': false,
     })
   })
 
@@ -37,7 +39,7 @@ describe('Le faux serveur : les utilisateurs', () => {
     const { api } = createTestApi('admin')
     expect(
       (await api.listUsers({ limit: 50, offset: 0, blocked: true })).users.map((u) => u.id),
-    ).toEqual([21])
+    ).toEqual([21, 30])
     expect((await api.listUsers({ limit: 50, offset: 0, blocked: false })).total).toBe(4)
     await expect(api.listUsers({ limit: 0, offset: 0 })).rejects.toMatchObject({ kind: 'invalid' })
     const response = await raw('/users?blocked=oui', { token: 'jeton-fictif-admin' })
@@ -97,21 +99,27 @@ describe('Le faux serveur : les utilisateurs', () => {
     expect(user.history[0]).toMatchObject({ action: 'unblock', reason: null })
   })
 
-  it('le dernier compte admin actif : can_block faux, et le bloquer répond 409', async () => {
-    const admin = (identity: string, blocked = false): UserRecord => ({
+  it('un compte de l’équipe ne se bloque pas (contrat 0.123) : can_block faux et 409, le dernier admin compris', async () => {
+    const record = (issuer: string, blocked = false): UserRecord => ({
       ...USERS[0]!,
-      identity,
+      issuer,
       blocked,
     })
-    const alone = [admin('compte-8'), admin('compte-9', true)]
-    expect(userView(alone[0]!, alone).can_block).toBe(false)
-    const two = [admin('compte-8'), admin('compte-9')]
-    expect(userView(two[0]!, two).can_block).toBe(true)
+    expect(userView(record('qc-auto')).can_block).toBe(false)
+    expect(userView(record('idah')).can_block).toBe(true)
+    expect(userView(record('idah', true)).can_block).toBe(false)
 
     const { api } = createTestApi('admin')
-    await api.blockUser(4, 'Second admin bloqué')
-    // Reste l'admin fictif, l'appelant : sa ligne répond 409 (soi-même, et dernier admin).
+    // Un autre admin, que l'appelant n'est pas : 409 ; l'appelant aussi.
+    await expect(api.blockUser(4, 'Motif')).rejects.toMatchObject({ kind: 'conflict' })
     await expect(api.blockUser(3, 'Motif')).rejects.toMatchObject({ kind: 'conflict' })
+  })
+
+  it('un compte de l’équipe déjà bloqué se débloque, et ne redevient pas bloquable', async () => {
+    const { api } = createTestApi('admin')
+    const user = await api.unblockUser(30, 'Compte rendu à son titulaire')
+    expect(user).toMatchObject({ blocked: false, can_block: false })
+    await expect(api.blockUser(30, 'Motif')).rejects.toMatchObject({ kind: 'conflict' })
   })
 
   it('une personne bloquée reçoit 403 « bloqué » sur toute route, et à la connexion IDAH', async () => {
