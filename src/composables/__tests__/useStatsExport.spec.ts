@@ -71,7 +71,11 @@ describe('useStatsExport', () => {
     exporter.start('datasets', held.request, null)
     await flushPromises()
     expect(held.calls).toHaveLength(0)
-    expect(exporter.error.value).toEqual({ table: 'datasets', message: MESSAGES.unexpected })
+    expect(exporter.error.value).toEqual({
+      table: 'datasets',
+      message: MESSAGES.unexpected,
+      status: null,
+    })
     expect(exporter.running.value).toBeNull()
   })
 
@@ -82,7 +86,11 @@ describe('useStatsExport', () => {
     await flushPromises()
     held.reject(new ApiError('unavailable', 'Indisponible (fictif)', 503, null))
     await flushPromises()
-    expect(exporter.error.value).toEqual({ table: 'annotators', message: 'Indisponible (fictif)' })
+    expect(exporter.error.value).toEqual({
+      table: 'annotators',
+      message: 'Indisponible (fictif)',
+      status: 503,
+    })
     exporter.start('annotators', held.request, NAME)
     expect(exporter.error.value).toBeNull()
   })

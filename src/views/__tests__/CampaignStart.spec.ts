@@ -49,18 +49,18 @@ const GEO = 'GEO_OUT_OF_BOUNDS'
 
 const SANS_RETOUR = "L'activation est sans retour."
 const CONTROLE_SUIVANT =
-  'La campagne règle les lots dès le contrôle suivant. Les contrôles déjà enregistrés ' +
-  'gardent la leur.'
-const STATISTIQUES = 'Elle entre dans les statistiques.'
-const AUCUNE_AUTRE = 'Aucune autre campagne aux réglages actifs dans ce projet.'
-const DEJA = 'Les réglages de cette campagne sont déjà actifs.'
+  "Ces réglages s'appliquent aux lots dès le contrôle suivant. Les contrôles déjà " +
+  'enregistrés gardent les leurs.'
+const STATISTIQUES = 'Ils entrent dans les statistiques.'
+const AUCUNE_AUTRE = 'Aucun autre réglage actif dans ce projet.'
+const DEJA = 'Ces réglages sont déjà actifs.'
 // Après un 409 de l'activation : la phrase de l'écran (contrat 0.96).
 const DEJA_409 = 'Réglages déjà activés.'
 const REFUS_422 = "Les réglages n'ont pas été activés : le serveur refuse une valeur."
 const PERDUE =
   "La réponse du serveur n'est pas arrivée : les réglages ont peut-être été activés. Regardez " +
   'son état avant de renvoyer.'
-const INTROUVABLE = 'Cette campagne est introuvable, ou ne vous est pas ouverte.'
+const INTROUVABLE = 'Ces réglages sont introuvables, ou ne vous sont pas ouverts.'
 const EFFACER = 'Effacer la valeur illisible'
 const RIEN = 'Rien à enregistrer.'
 
@@ -244,7 +244,7 @@ describe('Démarrer une campagne : ce que la page fait relire', () => {
 
   it('les campagnes démarrées du même projet, avec leur motif', async () => {
     const { wrapper } = await ouvrir(DEMARRER)
-    const section = zone(wrapper, 'Campagnes aux réglages actifs du même projet')
+    const section = zone(wrapper, 'Réglages actifs du même projet')
     expect(section.text()).toContain('Campagne démo')
     expect(section.text()).toContain('LOT\\_DEMO\\_%')
     expect(section.text()).not.toContain('Campagne démo B')
@@ -274,7 +274,7 @@ describe('Démarrer une campagne : ce que la page fait relire', () => {
         return { status: 200, body: page }
       },
     })
-    const section = zone(wrapper, 'Campagnes aux réglages actifs du même projet')
+    const section = zone(wrapper, 'Réglages actifs du même projet')
     expect(section.text()).toContain('Campagne démo')
     expect(section.text()).not.toContain('Campagne préparée QA')
   })
@@ -313,7 +313,7 @@ describe('Démarrer une campagne : ce que la page fait relire', () => {
         detail.platform_project_id = null
       },
     })
-    const section = zone(wrapper, 'Campagnes aux réglages actifs')
+    const section = zone(wrapper, 'Réglages actifs')
     expect(section.text()).toContain('Campagne essai')
     expect(section.text()).not.toContain('LOT\\_DEMO\\_%')
     // Une campagne du projet d'un lot passe toujours avant une campagne sans projet.
@@ -577,7 +577,7 @@ describe('Régler une campagne démarrée : le 409 d’un nom', () => {
     await champ(wrapper, 'Nom').setValue('Campagne démo B')
     await envoyer(wrapper)
     expect(de(demandes, `PATCH /campaigns/${DEMARREE}`)).toHaveLength(1)
-    expect(texte(wrapper)).toContain('Une campagne de ce nom existe déjà dans ce projet.')
+    expect(texte(wrapper)).toContain('Des réglages de ce nom existent déjà dans ce projet.')
     expect(texte(wrapper)).not.toContain('Les réglages ont été activés entre-temps')
   })
 })

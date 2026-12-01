@@ -29,8 +29,10 @@ describe("Statistiques de l'ensemble : compléments", () => {
       },
     })
     const main = wrapper.find('main')
-    expect(main.text()).toContain('Aucune campagne.')
-    expect(main.find('[aria-label="Tableau des alertes par campagne"]').exists()).toBe(false)
+    expect(main.text()).toContain('Aucun réglage de contrôle enregistré.')
+    expect(main.find('[aria-label="Tableau des alertes par réglages de contrôle"]').exists()).toBe(
+      false,
+    )
     expect(main.find('nav[aria-label="Pagination"]').exists()).toBe(false)
   })
 
@@ -50,7 +52,7 @@ describe("Statistiques de l'ensemble : compléments", () => {
     })
     const sectionOf = (title: string) =>
       wrapper.findAll('main section').find((section) => section.find('h2').text() === title)!
-    const campaigns = sectionOf('Alertes par campagne')
+    const campaigns = sectionOf('Alertes par réglages de contrôle')
     await campaigns
       .findAll('button')
       .find((button) => button.text() === 'Télécharger en CSV')!

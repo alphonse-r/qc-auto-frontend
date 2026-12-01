@@ -19,11 +19,11 @@ defineProps<{ campaigns: readonly CampaignSummary[] }>()
 </script>
 
 <template>
-  <TableScroll label="Tableau des campagnes">
+  <TableScroll label="Tableau des réglages de contrôle">
     <table class="data-table">
       <thead>
         <tr>
-          <th scope="col">Campagne</th>
+          <th scope="col">Réglages de contrôle</th>
           <th scope="col">État</th>
           <th scope="col">Lots concernés (motif)</th>
           <th scope="col" class="num">Règles désactivées</th>

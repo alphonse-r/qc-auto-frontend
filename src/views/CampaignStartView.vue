@@ -72,7 +72,7 @@ watch(
 
 const detail = computed(() => campaign.data.value)
 const title = computed(() =>
-  detail.value ? campaignName(detail.value) : `Campagne n° ${campaignId.value}`,
+  detail.value ? campaignName(detail.value) : `Réglages n° ${campaignId.value}`,
 )
 
 function projectText(current: CampaignDetail): string {
@@ -155,7 +155,7 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
   <BreadcrumbNav
     v-if="!blocked"
     :items="[
-      { label: 'Campagnes', to: { name: 'campaigns' } },
+      { label: 'Réglages de contrôle', to: { name: 'campaigns' } },
       { label: title, to: { name: 'campaign', params: { campaignId } } },
       { label: 'Activer les réglages' },
     ]"
@@ -172,12 +172,12 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
   <EmptyState v-else-if="missing" icon="search">
     {{
       session.access === 'admin'
-        ? "Cette campagne n'existe pas ou n'existe plus."
-        : 'Cette campagne est introuvable, ou ne vous est pas ouverte.'
+        ? "Ces réglages n'existent pas ou n'existent plus."
+        : 'Ces réglages sont introuvables, ou ne vous sont pas ouverts.'
     }}
     <template #action>
       <RouterLink :to="{ name: 'campaigns' }" class="btn btn-secondary no-underline"
-        ><AppIcon name="arrow-left" class="size-4" />Retour aux campagnes</RouterLink
+        ><AppIcon name="arrow-left" class="size-4" />Retour à la liste</RouterLink
       >
     </template>
   </EmptyState>
@@ -187,15 +187,11 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
     <div class="space-y-2">
       <!-- Après un 409 de l'activation, la phrase de l'écran, jamais le detail du serveur. -->
       <p>
-        {{
-          alreadyStarted
-            ? 'Réglages déjà activés.'
-            : 'Les réglages de cette campagne sont déjà actifs.'
-        }}
+        {{ alreadyStarted ? 'Réglages déjà activés.' : 'Ces réglages sont déjà actifs.' }}
       </p>
       <p>
         <RouterLink :to="{ name: 'campaign', params: { campaignId } }" class="font-semibold"
-          >Retour à la campagne</RouterLink
+          >Retour aux réglages</RouterLink
         >
       </p>
     </div>
@@ -208,7 +204,7 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
     @retry="campaign.reload"
   />
 
-  <LoadingState v-else-if="!detail" label="Chargement de la campagne…" />
+  <LoadingState v-else-if="!detail" label="Chargement des réglages…" />
 
   <AccessDeniedView v-else-if="unknownRight" :heading="false" />
 
@@ -218,15 +214,15 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
         <h2 id="start-what-title" class="section-title">Ce que vous activez</h2>
       </div>
       <ul class="context card-body space-y-2 text-sm text-slate-700">
-        <li class="api-text">Campagne : {{ campaignName(detail) }}</li>
+        <li class="api-text">Réglages : {{ campaignName(detail) }}</li>
         <li class="api-text">Projet : {{ projectText(detail) }}</li>
         <li v-if="detail.dataset_pattern !== null">
           Motif des noms de lots :
           <code class="pattern code-chip break-all">{{ detail.dataset_pattern }}</code>
         </li>
         <li v-else class="callout callout-warning">
-          <AppIcon name="alert" class="callout-icon text-yellow-700" />Cette campagne n'a pas de
-          motif : elle ne s'appliquera à aucun lot.
+          <AppIcon name="alert" class="callout-icon text-yellow-700" />Ces réglages n'ont pas de
+          motif : ils ne s'appliqueront à aucun lot.
         </li>
       </ul>
     </section>
@@ -240,25 +236,22 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
           <AppIcon name="alert" class="callout-icon text-yellow-700" />L'activation est sans retour.
         </p>
         <p>
-          La campagne règle les lots dès le contrôle suivant. Les contrôles déjà enregistrés gardent
-          la leur.
+          Ces réglages s'appliquent aux lots dès le contrôle suivant. Les contrôles déjà enregistrés
+          gardent les leurs.
         </p>
-        <p>Elle entre dans les statistiques.</p>
+        <p>Ils entrent dans les statistiques.</p>
         <!-- La règle de choix, utile mais secondaire : repliée (proposition tranchée le
              2026-11-26). -->
         <details class="choice rounded-xl ring-1 ring-slate-200">
           <summary class="cursor-pointer px-4 py-3 font-medium text-slate-900">
-            Elle peut reprendre des lots à une autre campagne
+            Ils peuvent reprendre des lots à d'autres réglages
           </summary>
           <div class="space-y-2 px-4 pb-4">
-            <p>
-              Quand plusieurs campagnes aux réglages actifs retiennent un même lot, le serveur
-              choisit :
-            </p>
+            <p>Quand plusieurs réglages actifs retiennent un même lot, le serveur choisit :</p>
             <ol class="list-decimal space-y-1 ps-5">
-              <li>une campagne du projet du lot passe avant une campagne sans projet ;</li>
-              <li>puis celle dont le motif est le plus long ;</li>
-              <li>puis celle au plus petit identifiant.</li>
+              <li>les réglages du projet du lot passent avant des réglages sans projet ;</li>
+              <li>puis ceux dont le motif est le plus long ;</li>
+              <li>puis ceux au plus petit identifiant.</li>
             </ol>
           </div>
         </details>
@@ -270,13 +263,13 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
         <h2 id="start-neighbours-title" class="section-title">
           {{
             detail.platform_project_id === null
-              ? 'Campagnes aux réglages actifs sans projet'
-              : 'Campagnes aux réglages actifs du même projet'
+              ? 'Réglages actifs sans projet'
+              : 'Réglages actifs du même projet'
           }}
         </h2>
       </div>
       <div class="card-body">
-        <LoadingState v-if="neighbours.loading.value" label="Chargement des campagnes…" />
+        <LoadingState v-if="neighbours.loading.value" label="Chargement de la liste…" />
         <ErrorState
           v-else-if="neighbours.error.value"
           :message="neighbours.error.value.message"
@@ -287,8 +280,8 @@ const unknownRight = computed(() => detail.value !== null && !canStart(detail.va
           <p v-if="started.length === 0" class="text-sm text-slate-600">
             {{
               detail.platform_project_id === null
-                ? 'Aucune autre campagne aux réglages actifs sans projet.'
-                : 'Aucune autre campagne aux réglages actifs dans ce projet.'
+                ? 'Aucun autre réglage actif sans projet.'
+                : 'Aucun autre réglage actif dans ce projet.'
             }}
           </p>
           <ul v-else class="neighbours divide-y divide-slate-100 text-sm">

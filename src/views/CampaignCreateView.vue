@@ -104,8 +104,8 @@ const MESSAGES = {
     unknown: "Ce projet ne vous est pas ouvert, ou n'existe plus. Choisissez-en un autre.",
   },
   invalid:
-    "La campagne n'a pas été créée : le serveur refuse une valeur. Vérifiez le nom et le motif.",
-  lost: "La réponse du serveur n'est pas arrivée : la campagne a peut-être été créée. Regardez la liste des campagnes avant de renvoyer.",
+    "Les réglages n'ont pas été créés : le serveur refuse une valeur. Vérifiez le nom et le motif.",
+  lost: "La réponse du serveur n'est pas arrivée : les réglages ont peut-être été créés. Regardez la liste avant de renvoyer.",
 } as const
 
 /** Ce que l'écran vérifie avant l'envoi ; vrai si tout passe. */
@@ -233,11 +233,14 @@ const projectDescribedBy = computed(
 <template>
   <BreadcrumbNav
     v-if="!hidden"
-    :items="[{ label: 'Campagnes', to: { name: 'campaigns' } }, { label: 'Nouvelle campagne' }]"
+    :items="[
+      { label: 'Réglages de contrôle', to: { name: 'campaigns' } },
+      { label: 'Nouveaux réglages de contrôle' },
+    ]"
   />
   <div class="page-header">
     <div class="max-w-3xl">
-      <h1 tabindex="-1" class="page-title">Nouvelle campagne</h1>
+      <h1 tabindex="-1" class="page-title">Nouveaux réglages de contrôle</h1>
     </div>
   </div>
 
@@ -257,7 +260,7 @@ const projectDescribedBy = computed(
   />
 
   <EmptyState v-else-if="!isAdmin && projects.data.value?.length === 0" icon="folder">
-    Vous n'êtes responsable d'aucun projet : aucune campagne ne peut être créée.
+    Vous n'êtes responsable d'aucun projet : aucun réglage de contrôle ne peut être créé.
   </EmptyState>
 
   <form
@@ -269,9 +272,7 @@ const projectDescribedBy = computed(
     <div class="card-body space-y-5">
       <ErrorState v-if="formError" :message="formError.message" :retryable="false" />
       <p v-if="formError?.lost" class="text-sm">
-        <RouterLink :to="{ name: 'campaigns' }" class="font-semibold"
-          >Voir les campagnes</RouterLink
-        >
+        <RouterLink :to="{ name: 'campaigns' }" class="font-semibold">Voir la liste</RouterLink>
       </p>
 
       <BaseField ref="nameField" v-model="name" label="Nom" :error="nameError" />
@@ -331,7 +332,7 @@ const projectDescribedBy = computed(
             class="warning mt-1.5 flex items-start gap-1.5 text-[13px] text-slate-800"
           >
             <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0 text-yellow-700" />
-            Aucune campagne ne porte encore ce projet : vérifiez l'identifiant.
+            Aucun réglage de contrôle ne porte encore ce projet : vérifiez l'identifiant.
           </p>
         </template>
         <p v-if="projectError" :id="projectErrorId" class="field-error">
@@ -351,7 +352,7 @@ const projectDescribedBy = computed(
     </div>
 
     <div class="card-footer">
-      <BaseButton type="submit" variant="primary" :busy="sending">Créer la campagne</BaseButton>
+      <BaseButton type="submit" variant="primary" :busy="sending">Créer les réglages</BaseButton>
     </div>
   </form>
 </template>

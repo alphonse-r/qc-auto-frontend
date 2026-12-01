@@ -288,7 +288,7 @@ describe('service injoignable au démarrage', () => {
     expect(session.startupError).toBeNull()
     expect(session.access).toBe('admin')
     expect(mounted.router.currentRoute.value.fullPath).toBe('/campagnes')
-    expect(mounted.wrapper.find('main h1').text()).toBe('Campagnes')
+    expect(mounted.wrapper.find('main h1').text()).toBe('Réglages de contrôle')
   })
 
   it('ne relance jamais GET /auth/me de lui-même : « Réessayer » est le seul geste', async () => {

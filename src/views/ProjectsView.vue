@@ -61,7 +61,7 @@ const refused = computed(() => projects.error.value?.kind === 'forbidden')
 
   <template v-else-if="projects.data.value">
     <EmptyState v-if="projects.data.value.total === 0" icon="folder">
-      Aucun projet n'est lié à une campagne.
+      Aucun projet n'est lié à des réglages de contrôle.
     </EmptyState>
 
     <section v-else class="card overflow-hidden">
@@ -70,7 +70,7 @@ const refused = computed(() => projects.error.value?.kind === 'forbidden')
           <thead>
             <tr>
               <th scope="col">Projet</th>
-              <th scope="col" class="num">Campagnes</th>
+              <th scope="col" class="num">Réglages de contrôle</th>
             </tr>
           </thead>
           <tbody>

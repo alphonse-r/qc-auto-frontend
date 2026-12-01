@@ -9,7 +9,7 @@ import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
 import type { IconName } from '@/components/base/icons'
-import { runCampaignLabel } from '@/labels/campaign'
+import { runCampaignLabel, warningText } from '@/labels/campaign'
 import { formatNumber, plural } from '@/labels/format'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
@@ -303,7 +303,9 @@ const waitingText = computed(() => {
           :key="index"
           class="api-text warning flex gap-2 text-sm text-slate-900"
         >
-          <AppIcon name="alert" class="mt-0.5 size-4 shrink-0 text-yellow-700" />{{ warning }}
+          <AppIcon name="alert" class="mt-0.5 size-4 shrink-0 text-yellow-700" />{{
+            warningText(warning)
+          }}
         </p>
         <p class="links flex flex-wrap items-center gap-4 pt-1">
           <RouterLink :to="{ name: 'run', params: { runId: result.run_id } }" class="action-link"
@@ -378,7 +380,7 @@ const waitingText = computed(() => {
           icon="layers"
           :help="
             source === 'dataset'
-              ? 'Seules les vidéos à l\'étape de relecture (review) sont contrôlées. La campagne est trouvée d\'après le nom du lot.'
+              ? 'Seules les vidéos à l\'étape de relecture (review) sont contrôlées. Les réglages de contrôle sont choisis d\'après le nom du lot.'
               : undefined
           "
           :error="errors.dataset"

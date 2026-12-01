@@ -25,12 +25,12 @@ const NAVIGATION: Record<AccessType, NavLink[]> = {
   projectManager: [
     { label: 'Projets', name: 'projects', section: 'projects', icon: 'folder' },
     { label: 'Lots', name: 'lots', section: 'lots', icon: 'layers' },
-    { label: 'Campagnes', name: 'campaigns', section: 'campaigns', icon: 'target' },
+    { label: 'Réglages de contrôle', name: 'campaigns', section: 'campaigns', icon: 'target' },
     { label: 'Statistiques', name: 'stats', section: 'stats', icon: 'activity' },
   ],
   admin: [
     { label: 'Lots', name: 'lots', section: 'lots', icon: 'layers' },
-    { label: 'Campagnes', name: 'campaigns', section: 'campaigns', icon: 'target' },
+    { label: 'Réglages de contrôle', name: 'campaigns', section: 'campaigns', icon: 'target' },
     { label: 'Projets', name: 'projects', section: 'projects', icon: 'folder' },
     { label: 'Lancer un contrôle', name: 'launch', section: 'launch', icon: 'play' },
     { label: 'Statistiques', name: 'stats', section: 'stats', icon: 'activity' },

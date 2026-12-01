@@ -52,7 +52,7 @@ const CAMPAGNE_9 = '/campagnes/9/statistiques'
 const PERIODE = '?du=2026-10-18&au=2026-11-16'
 const LOTS = 'Alertes par lot'
 const ANNOTATEURS = 'Alertes par annotateur'
-const AUCUN_LOT = 'Aucun lot contrôlé pour cette campagne à cette date.'
+const AUCUN_LOT = 'Aucun lot contrôlé avec ces réglages à cette date.'
 const TROP_DE_CALCULS = 'Trop de calculs de statistiques en cours, réessayez dans un instant'
 const COLONNES = [
   'Lot',
@@ -398,12 +398,14 @@ describe("Statistiques d'une campagne : les trois demandes, l'une après l'autre
     expect(lignes(zone(wrapper, LOTS))).toHaveLength(5)
   })
 
-  it('un 404 des lots : la phrase du serveur, sans « Réessayer » (précision 6)', async () => {
+  it("un 404 des lots : la phrase de l'écran, jamais celle du serveur, sans « Réessayer » (précision 6)", async () => {
     const { wrapper } = await ouvrir(CAMPAGNE_3 + PERIODE, {
       'GET /campaigns/3/stats/datasets': { status: 404, body: { detail: 'Campagne 3 inconnue' } },
     })
     const alerte = zone(wrapper, LOTS).find('[role="alert"]')
-    expect(alerte.text()).toContain('Campagne 3 inconnue')
+    // Contrat 0.96 et condition 3 d'architect : le mot « campagne » du serveur quitte l'écran.
+    expect(alerte.text()).toContain("Ces réglages n'existent pas ou n'existent plus.")
+    expect(alerte.text()).not.toContain('Campagne 3 inconnue')
     expect(alerte.findAll('button').some((b) => b.text() === 'Réessayer')).toBe(false)
   })
 })
@@ -417,9 +419,7 @@ describe("Statistiques d'une campagne : quand il n'y a pas de lot à montrer", (
     const { wrapper, demandes } = await ouvrir(CAMPAGNE_9 + PERIODE)
     expect(routes(demandes)).not.toContain('datasets')
     expect(absente(wrapper, LOTS)).toBe(true)
-    expect(wrapper.find('main').text()).toContain(
-      'Aucun contrôle pour cette campagne à cette date.',
-    )
+    expect(wrapper.find('main').text()).toContain('Aucun contrôle avec ces réglages à cette date.')
     expect(wrapper.find('main').text()).not.toContain(AUCUN_LOT)
   })
 

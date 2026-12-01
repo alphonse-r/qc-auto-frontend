@@ -17,7 +17,7 @@ import { expectServerRefusal, FORBIDDEN_REPLY } from '../../../tests/support/ref
  *
  * Ce que les écrans doivent tenir pour lui (`mountAs('projectManager')`) :
  * - E8 : la liste que le serveur rend (la campagne 3 seulement) ; vide, « Aucune campagne
- *   n'est liée à vos projets. » ; l'admin garde « Aucune campagne enregistrée. » ;
+ *   n'est liée à vos projets. » ; l'admin garde « Aucun réglage de contrôle enregistré. » ;
  * - E9 : sa campagne, et la ligne « Projet lié » (« idah, identifiant 101 », ou « aucun :
  *   aucun project manager ne voit cette campagne » pour l'admin) ; une campagne qui n'est
  *   pas la sienne, ou inconnue : « Cette campagne est introuvable, ou ne vous est pas
@@ -37,11 +37,11 @@ import { expectServerRefusal, FORBIDDEN_REPLY } from '../../../tests/support/ref
 const PM: AccessType = 'projectManager'
 const PROJET_LIE = 'Projet lié'
 const PROJET_101 = 'idah, identifiant 101'
-const SANS_PROJET = 'aucun : aucun project manager ne voit cette campagne'
-const INTROUVABLE_PM = 'Cette campagne est introuvable, ou ne vous est pas ouverte.'
-const INTROUVABLE_ADMIN = "Cette campagne n'existe pas ou n'existe plus."
-const VIDE_PM = "Aucune campagne n'est liée à vos projets."
-const VIDE_ADMIN = 'Aucune campagne enregistrée.'
+const SANS_PROJET = 'aucun : aucun project manager ne voit ces réglages'
+const INTROUVABLE_PM = 'Ces réglages sont introuvables, ou ne vous sont pas ouverts.'
+const INTROUVABLE_ADMIN = "Ces réglages n'existent pas ou n'existent plus."
+const VIDE_PM = "Aucun réglage de contrôle n'est lié à vos projets."
+const VIDE_ADMIN = 'Aucun réglage de contrôle enregistré.'
 const TROP_DE_TENTATIVES = 'Trop de tentatives. Réessayez dans un instant.'
 const IDAH_INJOIGNABLE = 'IDAH ne répond pas pour le moment'
 
@@ -81,7 +81,7 @@ const detailDe = (detail: string, status: number, extra: Partial<FakeReply> = {}
 describe('E8 Campagnes, pour le project manager', () => {
   it('liste les seules campagnes que le serveur lui rend', async () => {
     const { wrapper } = await ouvrir('/campagnes')
-    expect(wrapper.find('main h1').text()).toBe('Campagnes')
+    expect(wrapper.find('main h1').text()).toBe('Réglages de contrôle')
     expect(wrapper.findAll('tbody tr').map((tr) => tr.find('td, th').text())).toEqual([
       'Campagne démo',
       'Campagne démo B',
@@ -127,7 +127,7 @@ describe('E8 Campagnes, pour le project manager', () => {
   it('un 403 (aucun projet) : « accès refusé » sous le titre', async () => {
     const { wrapper } = await ouvrir('/campagnes', PM, { 'GET /campaigns': FORBIDDEN_REPLY })
     expectServerRefusal(wrapper, {
-      title: 'Campagnes',
+      title: 'Réglages de contrôle',
       access: 'Project manager',
       landing: { href: '/projets', label: 'Voir les projets' },
     })
@@ -195,7 +195,7 @@ describe('E9 Campagne, pour le project manager', () => {
     })
   }
 
-  it("témoin : l'admin garde « Cette campagne n'existe pas ou n'existe plus. »", async () => {
+  it("témoin : l'admin garde « Ces réglages n'existent pas ou n'existent plus. »", async () => {
     const { wrapper } = await ouvrir('/campagnes/42', 'admin')
     expect(texte(wrapper)).toContain(INTROUVABLE_ADMIN)
     expect(texte(wrapper)).not.toContain(INTROUVABLE_PM)
@@ -267,7 +267,7 @@ describe('E9 Campagne, pour le project manager', () => {
   it('un 403 : « accès refusé » sous le titre, sans fil d’Ariane', async () => {
     const { wrapper } = await ouvrir('/campagnes/3', PM, { 'GET /campaigns/3': FORBIDDEN_REPLY })
     expectServerRefusal(wrapper, {
-      title: 'Campagne n° 3',
+      title: 'Réglages n° 3',
       access: 'Project manager',
       landing: { href: '/projets', label: 'Voir les projets' },
     })

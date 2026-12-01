@@ -64,7 +64,7 @@ const PHRASE_UTC = 'Les jours sont comptés en temps universel (UTC).'
 const AVERTISSEMENT_2 =
   "⚠ 2 des derniers contrôles ont eu au moins une règle en échec : cette règle n'y a rien signalé, et les chiffres sont incomplets."
 const SANS_ANNOTATEUR = "Sans annotateur (alertes d'un lot entier)"
-const INTROUVABLE = "Cette campagne n'existe pas ou n'existe plus."
+const INTROUVABLE = "Ces réglages n'existent pas ou n'existent plus."
 const TROP_DE_CALCULS = 'Trop de calculs de statistiques en cours, réessayez dans un instant'
 
 const MESSAGES = {
@@ -261,7 +261,7 @@ describe("Statistiques d'une campagne : l'écran et son accès", () => {
     expect(wrapper.find('main h1').text()).toBe('Statistiques · Campagne démo')
     const fil = wrapper.find('nav[aria-label="Fil d\'Ariane"]')
     expect(fil.findAll('li').map((li) => li.text())).toEqual([
-      'Campagnes',
+      'Réglages de contrôle',
       'Campagne démo',
       'Statistiques',
     ])
@@ -271,9 +271,9 @@ describe("Statistiques d'une campagne : l'écran et son accès", () => {
     ])
   })
 
-  it('E9 y mène par « Statistiques de la campagne », pour l’admin', async () => {
+  it('E9 y mène par « Statistiques de ces réglages », pour l’admin', async () => {
     const { wrapper, router } = await ouvrir('/campagnes/3')
-    const lien = wrapper.findAll('main a').find((a) => a.text() === 'Statistiques de la campagne')
+    const lien = wrapper.findAll('main a').find((a) => a.text() === 'Statistiques de ces réglages')
     expect(lien?.attributes('href')).toBe(CAMPAGNE_3)
     await lien!.trigger('click')
     await flushPromises()
@@ -283,7 +283,7 @@ describe("Statistiques d'une campagne : l'écran et son accès", () => {
 
   // Le test « E9, une fois ouvert au project manager, ne lui montre pas le lien
   // (précision 7) » est retiré à la seconde branche de la tâche 11 : le lien s'ouvre à lui
-  // à dessein. Le relais : « E9 lui montre « Statistiques de la campagne » » dans
+  // à dessein. Le relais : « E9 lui montre « Statistiques de ces réglages » » dans
   // CampaignStatsProjectManager.spec.ts ; l'opérateur, lui, n'ouvre pas E9 (App.spec).
 
   // Le project manager en est sorti à la seconde branche de la tâche 11 : l'écran lui
@@ -487,11 +487,9 @@ describe("Statistiques d'une campagne : l'activité, la photo, les répartitions
   // `last_run_at` est vide quand aucun contrôle n'a commencé avant la fin du jour choisi :
   // pour une période passée, la campagne peut en avoir eu depuis. En `it.fails` jusqu'au
   // nouveau texte.
-  it('une campagne sans contrôle : les compteurs à zéro, et « Aucun contrôle pour cette campagne à cette date. »', async () => {
+  it('une campagne sans contrôle : les compteurs à zéro, et « Aucun contrôle avec ces réglages à cette date. »', async () => {
     const { wrapper } = await ouvrir(CAMPAGNE_9 + PERIODE)
-    expect(wrapper.find('main').text()).toContain(
-      'Aucun contrôle pour cette campagne à cette date.',
-    )
+    expect(wrapper.find('main').text()).toContain('Aucun contrôle avec ces réglages à cette date.')
     // Le plan, section 2 : les compteurs restent, à zéro, avec la phrase.
     expect(nombres(zone(wrapper, 'Activité du '))).toContain('0')
     expect(nombres(zone(wrapper, 'Alertes au dernier contrôle'))).toContain('0')

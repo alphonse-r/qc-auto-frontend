@@ -68,7 +68,7 @@ const TABLEAUX_DE_L_ENSEMBLE = [
   ['Alertes par règle', 'by_rule'],
   ['Alertes par gravité', 'by_severity'],
   ['Alertes par destinataire', 'by_recipient'],
-  ['Alertes par campagne', 'campaigns'],
+  ['Alertes par réglages de contrôle', 'campaigns'],
 ] as const
 
 type Reponse = FakeReply | ((request: FakeRequest) => FakeReply | Promise<FakeReply>)
@@ -361,7 +361,7 @@ describe("Téléchargement en CSV : l'écran d'une campagne", () => {
   it('pas de bouton sans contrôle, ni sous un tableau par lot réduit à sa phrase', async () => {
     const sansControle = await ouvrir(CAMPAGNE_9)
     expect(sansControle.wrapper.find('main').text()).toContain(
-      'Aucun contrôle pour cette campagne à cette date.',
+      'Aucun contrôle avec ces réglages à cette date.',
     )
     expect(boutons(sansControle.wrapper)).toEqual([])
     sansControle.wrapper.unmount()
@@ -380,7 +380,7 @@ describe("Téléchargement en CSV : l'écran d'une campagne", () => {
       }),
     })
     const parLot = zone(wrapper, 'Alertes par lot')
-    expect(parLot.text()).toContain('Aucun lot contrôlé pour cette campagne à cette date.')
+    expect(parLot.text()).toContain('Aucun lot contrôlé avec ces réglages à cette date.')
     expect(parLot.findAll('button').filter((b) => b.text().startsWith(TELECHARGER))).toEqual([])
     // Témoin : les autres tableaux affichés ont leur bouton.
     expect(boutonDe(zone(wrapper, 'Alertes par règle')).exists()).toBe(true)
@@ -515,7 +515,7 @@ describe("Téléchargement en CSV : l'écran d'ensemble", () => {
       [EXPORT_ENSEMBLE]: reponse.handler,
     })
     const compte = compterLesDemandes(client)
-    await telecharger(wrapper, 'Alertes par campagne')
+    await telecharger(wrapper, 'Alertes par réglages de contrôle')
     const avant = demandes.length
     await aller(router, ENSEMBLE + AUTRE_PERIODE)
     expect(demandes[avant]).toMatchObject({ route: 'GET /stats' })

@@ -31,7 +31,7 @@ import {
  * - l'entrée « Statistiques » du menu de l'admin, et l'admin seul ;
  * - une seule demande de statistiques, `GET /stats`, avec la période de l'adresse ;
  * - le tableau par campagne : une ligne par campagne, dans l'ordre du serveur, son nom
- *   menant à l'écran de la campagne, la ligne `null` nommée « Sans campagne », « aucune »
+ *   menant à l'écran de la campagne, la ligne `null` nommée « Sans réglages de contrôle », « aucune »
  *   règle principale sans alerte, la colonne « Vidéos au dernier contrôle » ;
  * - aucun chiffre recalculé : l'écran montre ceux du serveur ;
  * - la période refusée avant tout appel, un jour qui reste un texte sous un fuseau décalé ;
@@ -103,7 +103,7 @@ const routes = (demandes: { route: string }[]) => demandes.map((d) => d.route)
 const premiere = (ligne: ReturnType<typeof lignes>[number]) => ligne.find('th, td').text()
 
 function nomDe(ligne: CampaignStatsRow): string {
-  return ligne.campaign ? ligne.campaign.name : 'Sans campagne'
+  return ligne.campaign ? ligne.campaign.name : 'Sans réglages de contrôle'
 }
 
 // --------------------------------------------------------------------------
@@ -212,7 +212,7 @@ describe("Statistiques de l'ensemble : le tableau par campagne", () => {
   it("une ligne par campagne, dans l'ordre du serveur, avec ses chiffres et sa règle principale", async () => {
     const { wrapper } = await ouvrir(ENSEMBLE + PERIODE)
     const attendues = globalStats().campaigns
-    const tableau = zone(wrapper, 'Alertes par campagne')
+    const tableau = zone(wrapper, 'Alertes par réglages de contrôle')
     const rangees = lignes(tableau)
     expect(rangees.map(premiere)).toEqual(attendues.map(nomDe))
     attendues.forEach((attendue, i) => {
@@ -234,7 +234,7 @@ describe("Statistiques de l'ensemble : le tableau par campagne", () => {
 
   it("le nom d'une campagne mène à son écran ; la ligne sans campagne n'a pas de lien", async () => {
     const { wrapper, router } = await ouvrir(ENSEMBLE + PERIODE)
-    const rangees = lignes(zone(wrapper, 'Alertes par campagne'))
+    const rangees = lignes(zone(wrapper, 'Alertes par réglages de contrôle'))
     const attendues = globalStats().campaigns
     // L'adresse de chaque lien, sans sa requête ; null : la ligne n'a pas de lien.
     const liens = rangees.map((rangee) => {
@@ -255,7 +255,7 @@ describe("Statistiques de l'ensemble : le tableau par campagne", () => {
   // période dans l'adresse, il n'en a pas, et les deux écrans prennent le même défaut.
   it("avec une période dans l'adresse, le lien d'une campagne l'emporte, et son écran la demande", async () => {
     const { wrapper, demandes } = await ouvrir(ENSEMBLE + PERIODE)
-    const lien = lignes(zone(wrapper, 'Alertes par campagne'))[0]!.find('th a, td a')
+    const lien = lignes(zone(wrapper, 'Alertes par réglages de contrôle'))[0]!.find('th a, td a')
     expect(lien.attributes('href')).toBe(`/campagnes/3/statistiques${PERIODE}`)
     await lien.trigger('click')
     await flushPromises()
@@ -267,7 +267,7 @@ describe("Statistiques de l'ensemble : le tableau par campagne", () => {
 
   it("sans période dans l'adresse, le lien d'une campagne n'en porte pas, et son écran prend le défaut", async () => {
     const { wrapper, demandes } = await ouvrir(ENSEMBLE)
-    const lien = lignes(zone(wrapper, 'Alertes par campagne'))[0]!.find('th a, td a')
+    const lien = lignes(zone(wrapper, 'Alertes par réglages de contrôle'))[0]!.find('th a, td a')
     expect(lien.attributes('href')).toBe('/campagnes/3/statistiques')
     await lien.trigger('click')
     await flushPromises()
@@ -278,7 +278,7 @@ describe("Statistiques de l'ensemble : le tableau par campagne", () => {
   // porte déjà leur nombre (`datasets`).
   it('une colonne « Lots », après « Contrôles », porte le nombre de lots de chaque ligne', async () => {
     const { wrapper } = await ouvrir(ENSEMBLE + PERIODE)
-    const tableau = zone(wrapper, 'Alertes par campagne')
+    const tableau = zone(wrapper, 'Alertes par réglages de contrôle')
     const entetes = tableau.findAll('thead th').map((th) => th.text())
     const rang = entetes.indexOf('Lots')
     expect(rang, entetes.join(' | ')).toBe(entetes.indexOf('Contrôles') + 1)
@@ -319,7 +319,7 @@ describe("Statistiques de l'ensemble : le tableau par campagne", () => {
         })
       },
     })
-    const tableau = zone(wrapper, 'Alertes par campagne')
+    const tableau = zone(wrapper, 'Alertes par réglages de contrôle')
     expect(lignes(tableau)).toHaveLength(50)
     await tableau
       .findAll('button')
@@ -330,7 +330,9 @@ describe("Statistiques de l'ensemble : le tableau par campagne", () => {
       route: STATS,
       query: { from: '2026-10-18', to: '2026-11-16', limit: '50', offset: '50' },
     })
-    expect(premiere(lignes(zone(wrapper, 'Alertes par campagne'))[0]!)).toBe('Campagne fictive 050')
+    expect(premiere(lignes(zone(wrapper, 'Alertes par réglages de contrôle'))[0]!)).toBe(
+      'Campagne fictive 050',
+    )
   })
 
   it('affiche comme du texte un nom de campagne et un code de règle piégés', async () => {
@@ -417,7 +419,7 @@ describe("Statistiques de l'ensemble : la période", () => {
     await aller(router, `${ENSEMBLE}?du=2026-11-17&au=2026-11-16`)
     expect(wrapper.find('main').text()).toContain(ORDRE)
     expect(nombres(wrapper.find('main'))).not.toContain(String(globalStats().open_alerts.total))
-    expect(absente(wrapper, 'Alertes par campagne')).toBe(true)
+    expect(absente(wrapper, 'Alertes par réglages de contrôle')).toBe(true)
     expect(demandes).toHaveLength(1)
   })
 
@@ -476,6 +478,8 @@ describe("Statistiques de l'ensemble : les états", () => {
     await alerte.find('button').trigger('click')
     await flushPromises()
     expect(routes(demandes)).toEqual([STATS, STATS])
-    expect(premiere(lignes(zone(wrapper, 'Alertes par campagne'))[0]!)).toBe('Campagne démo')
+    expect(premiere(lignes(zone(wrapper, 'Alertes par réglages de contrôle'))[0]!)).toBe(
+      'Campagne démo',
+    )
   })
 })

@@ -27,7 +27,7 @@ import { lignes, nombres, zone } from '../../../tests/support/statistiques'
  *   campagne, l'ensemble égal à cette ligne (266 alertes) ; ses quatre fichiers ;
  * - les liens dans les deux sens (précision 3) : de sa ligne vers les statistiques de sa
  *   campagne, et de là vers l'ensemble par le menu, sans jamais « Accès refusé » ;
- * - le tableau vide : « Aucune campagne n'est liée à vos projets. » ; l'admin garde
+ * - le tableau vide : « Aucun réglage de contrôle n'est lié à vos projets. » ; l'admin garde
  *   « Aucune campagne. » ;
  * - les refus et pannes : 401 vers la connexion, 502 et 503 d'IDAH avec la phrase du
  *   serveur et « Réessayer », le 429 avec son message fixe, une seule demande ; 403 sous le
@@ -41,8 +41,8 @@ const PM: AccessType = 'projectManager'
 const ENSEMBLE = '/statistiques'
 const STATS = 'GET /stats'
 const EXPORT = 'GET /stats/export'
-const VIDE_PM = "Aucune campagne n'est liée à vos projets."
-const VIDE_ADMIN = 'Aucune campagne.'
+const VIDE_PM = "Aucun réglage de contrôle n'est lié à vos projets."
+const VIDE_ADMIN = 'Aucun réglage de contrôle enregistré.'
 const TROP_DE_TENTATIVES = 'Trop de tentatives. Réessayez dans un instant.'
 const IDAH_INJOIGNABLE = 'IDAH ne répond pas pour le moment'
 const TELECHARGER = 'Télécharger en CSV'
@@ -58,7 +58,7 @@ const TABLEAUX = [
   ['Alertes par règle', 'by_rule'],
   ['Alertes par gravité', 'by_severity'],
   ['Alertes par destinataire', 'by_recipient'],
-  ['Alertes par campagne', 'campaigns'],
+  ['Alertes par réglages de contrôle', 'campaigns'],
 ] as const
 
 type Reponse = FakeReply | ((request: FakeRequest) => FakeReply)
@@ -132,7 +132,7 @@ describe("Statistiques de l'ensemble, pour le project manager : l'accès et les 
     expect(menu(wrapper).map((a) => a.text())).toEqual([
       'Projets',
       'Lots',
-      'Campagnes',
+      'Réglages de contrôle',
       'Statistiques',
     ])
     const lien = menu(wrapper).find((a) => a.text() === 'Statistiques')
@@ -146,7 +146,7 @@ describe("Statistiques de l'ensemble, pour le project manager : l'accès et les 
 
   it('de sa ligne vers les statistiques de sa campagne, sans « Accès refusé »', async () => {
     const { wrapper, router } = await ouvrir(ENSEMBLE)
-    const lien = lignes(zone(wrapper, 'Alertes par campagne'))[0]!.find('th a, td a')
+    const lien = lignes(zone(wrapper, 'Alertes par réglages de contrôle'))[0]!.find('th a, td a')
     expect((lien.attributes('href') ?? '').split('?')[0]).toBe('/campagnes/3/statistiques')
     await lien.trigger('click')
     await flushPromises()
@@ -174,9 +174,9 @@ describe("Statistiques de l'ensemble, pour le project manager : l'accès et les 
 describe("Statistiques de l'ensemble, pour le project manager : ses chiffres", () => {
   it('une seule ligne, sa campagne, jamais la ligne sans campagne', async () => {
     const { wrapper } = await ouvrir(ENSEMBLE)
-    const rangees = lignes(zone(wrapper, 'Alertes par campagne'))
+    const rangees = lignes(zone(wrapper, 'Alertes par réglages de contrôle'))
     expect(rangees.map(premiere)).toEqual(['Campagne démo'])
-    expect(texte(wrapper)).not.toContain('Sans campagne')
+    expect(texte(wrapper)).not.toContain('Sans réglages de contrôle')
   })
 
   it('l’ensemble est sa campagne : 266 alertes, et non les chiffres de l’admin', async () => {

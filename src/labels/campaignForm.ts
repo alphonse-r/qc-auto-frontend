@@ -9,7 +9,7 @@ export const CAMPAIGN_FORM_MESSAGES = {
     empty: 'Indiquez un nom.',
     long: 'Le nom compte 120 caractères au plus.',
     blank: 'Le nom ne commence ni ne finit par un blanc.',
-    taken: 'Une campagne de ce nom existe déjà dans ce projet.',
+    taken: 'Des réglages de ce nom existent déjà dans ce projet.',
   },
   pattern: {
     empty: 'Indiquez un motif.',

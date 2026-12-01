@@ -8,6 +8,8 @@ export interface StatsExportError {
   /** Le tableau dont le téléchargement a échoué : l'alerte s'affiche sous son bouton. */
   table: string
   message: string
+  /** Le statut HTTP de l'échec, ou null : l'écran d'une campagne lit le 404. */
+  status: number | null
 }
 
 export interface StatsExport {
@@ -47,7 +49,7 @@ export function useStatsExport(queue: RequestQueue): StatsExport {
       return
     }
     if (fileName === null) {
-      error.value = { table, message: MESSAGES.unexpected }
+      error.value = { table, message: MESSAGES.unexpected, status: null }
       return
     }
     error.value = null
@@ -63,7 +65,8 @@ export function useStatsExport(queue: RequestQueue): StatsExport {
       } catch (caught) {
         // Une demande annulée, ou dépassée, ne laisse aucune alerte.
         if (controller === current) {
-          error.value = { table, message: toApiError(caught).message }
+          const failure = toApiError(caught)
+          error.value = { table, message: failure.message, status: failure.status }
         }
       } finally {
         if (controller === current) {

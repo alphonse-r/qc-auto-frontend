@@ -20,7 +20,7 @@ import { useRequestQueue } from '@/composables/useRequestQueue'
 import { useResource } from '@/composables/useResource'
 import { useStatsExport } from '@/composables/useStatsExport'
 import { useStatsPeriod } from '@/composables/useStatsPeriod'
-import { campaignName } from '@/labels/campaign'
+import { campaignName, NO_CAMPAIGN_LABEL } from '@/labels/campaign'
 import { isProjectId, projectLabel } from '@/labels/project'
 import { useProjectNamesStore } from '@/stores/projectNames'
 import { statsFileName } from '@/utils/saveFile'
@@ -114,10 +114,10 @@ watch([period.queryFrom, period.queryTo, offset, () => route.query.projet], () =
 
 /** La phrase d'un tableau par campagne vide (précision 4 d'architect pour un projet). */
 const emptyCampaigns = computed(() => {
-  if (project.value.id !== null) return "Aucune campagne n'est liée à ce projet."
+  if (project.value.id !== null) return "Aucun réglage de contrôle n'est lié à ce projet."
   return session.access === 'admin'
-    ? 'Aucune campagne.'
-    : "Aucune campagne n'est liée à vos projets."
+    ? 'Aucun réglage de contrôle enregistré.'
+    : "Aucun réglage de contrôle n'est lié à vos projets."
 })
 
 /** Le titre : « Statistiques », ou « Statistiques · {nom ou identifiant} » pour un projet. */
@@ -226,7 +226,7 @@ const exportError = (table: GlobalExportTable) =>
 
     <section aria-labelledby="campaigns-title" class="card mb-8 overflow-hidden">
       <div class="card-header">
-        <h2 id="campaigns-title" class="section-title">Alertes par campagne</h2>
+        <h2 id="campaigns-title" class="section-title">Alertes par réglages de contrôle</h2>
         <StatsExportButton
           v-if="stats.data.value.total > 0"
           label="Télécharger en CSV"
@@ -243,8 +243,8 @@ const exportError = (table: GlobalExportTable) =>
       </p>
       <template v-else>
         <StatsRowsTable
-          label="Tableau des alertes par campagne"
-          heading="Campagne"
+          label="Tableau des alertes par réglages de contrôle"
+          heading="Réglages de contrôle"
           :rows="stats.data.value.campaigns"
           :row-key="(row) => (row.campaign ? row.campaign.id : 'sans-campagne')"
           datasets-column
@@ -260,7 +260,7 @@ const exportError = (table: GlobalExportTable) =>
               class="api-text"
               >{{ campaignName(row.campaign) }}</RouterLink
             >
-            <template v-else>Sans campagne</template>
+            <template v-else>{{ NO_CAMPAIGN_LABEL }}</template>
           </template>
         </StatsRowsTable>
         <div class="card-footer">

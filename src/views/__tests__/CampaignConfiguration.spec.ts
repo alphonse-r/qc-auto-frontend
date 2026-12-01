@@ -48,13 +48,13 @@ const GEO = 'GEO_OUT_OF_BOUNDS'
 const DEV = 'STR_EXPORT_INCOHERENT'
 const SORTI = 'REGLE_SORTIE_QA'
 
-const ECARTER = 'Écarter cette règle pour la campagne'
+const ECARTER = 'Écarter cette règle dans ces réglages'
 const REGLEE_PAR_QC = "Réglée par l'équipe QC-auto."
-const MASQUES = 'Seuils masqués : la règle est écartée pour cette campagne.'
+const MASQUES = 'Seuils masqués : la règle est écartée dans ces réglages.'
 const DEJA_DEMARREE =
   'Cette campagne a démarré : cet écran ne règle que les campagnes en préparation.'
 const MESSAGE_422 = "Les réglages n'ont pas été enregistrés : le serveur refuse une valeur."
-const MESSAGE_409 = 'Une campagne de ce nom existe déjà dans ce projet.'
+const MESSAGE_409 = 'Des réglages de ce nom existent déjà dans ce projet.'
 const PERDUE =
   "La réponse du serveur n'est pas arrivée : les changements ont peut-être été " +
   "enregistrés. Regardez l'historique avant de renvoyer."
@@ -63,7 +63,7 @@ const RIEN = 'Rien à enregistrer.'
 // campagne démarrée se règle, sauf son motif.
 const MOTIF_FIGE = "Le motif ne change plus après l'activation des réglages."
 const ENTRE_TEMPS = 'Les réglages ont été activés entre-temps : le motif ne change plus.'
-const INTROUVABLE = 'Cette campagne est introuvable, ou ne vous est pas ouverte.'
+const INTROUVABLE = 'Ces réglages sont introuvables, ou ne vous sont pas ouverts.'
 
 type Reponse = FakeReply | ((request: FakeRequest) => FakeReply | Promise<FakeReply>)
 interface Demande {
@@ -210,9 +210,9 @@ describe('Configurer une campagne : qui, et par où', () => {
   })
 
   for (const acces of ['projectManager', 'admin'] as const) {
-    it(`${acces} : sur E9, « Configurer la campagne » mène au formulaire`, async () => {
+    it(`${acces} : sur E9, « Modifier les réglages » mène au formulaire`, async () => {
       const { wrapper, router } = await ouvrir(`/campagnes/${EN_PREPARATION}`, {}, acces)
-      const lien = wrapper.findAll('main a').find((a) => a.text() === 'Configurer la campagne')
+      const lien = wrapper.findAll('main a').find((a) => a.text() === 'Modifier les réglages')
       expect(lien?.attributes('href')).toBe(CONFIGURER)
       await lien!.trigger('click')
       await flushPromises()
@@ -224,7 +224,7 @@ describe('Configurer une campagne : qui, et par où', () => {
     // Démarrée, elle se règle désormais (contrat 0.82) : le lien s'y ouvre.
     it(`${acces} : une campagne démarrée a son lien pour la configurer`, async () => {
       const { wrapper } = await ouvrir(`/campagnes/${DEMARREE}`, {}, acces)
-      const lien = wrapper.findAll('main a').find((a) => a.text() === 'Configurer la campagne')
+      const lien = wrapper.findAll('main a').find((a) => a.text() === 'Modifier les réglages')
       expect(lien?.attributes('href')).toBe(`/campagnes/${DEMARREE}/configurer`)
     })
   }

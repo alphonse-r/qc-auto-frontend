@@ -19,10 +19,10 @@ import { journalDesDemandes, lignes, type Reponse } from '../../../tests/support
  * - le project manager arrive sur « Projets » ; l'admin y entre par son menu ;
  * - la liste : « Projet » (le nom, ou « identifiant 102 ») et « Campagnes », dans l'ordre
  *   du serveur, chaque ligne menant à l'écran du projet, paginée par 50 ; vide pour
- *   l'admin, « Aucun projet n'est lié à une campagne. » ; un nom affiché comme du texte ;
+ *   l'admin, « Aucun projet n'est lié à des réglages de contrôle. » ; un nom affiché comme du texte ;
  * - l'écran d'un projet : « Projet · {nom ou identifiant} », ses campagnes
  *   (`GET /campaigns?project=`), chacune menant à E9 ; sans campagne, ou un projet qui n'est
- *   pas le sien, « Aucune campagne n'est liée à ce projet. », sans dire s'il existe ;
+ *   pas le sien, « Aucun réglage de contrôle n'est lié à ce projet. », sans dire s'il existe ;
  * - le nom vient de la liste gardée pendant la navigation ; arrivé par une adresse tapée,
  *   l'écran demande la liste une fois, avec `limit=1000` (précision 3) ;
  * - un identifiant d'adresse hors de la forme du contrat : « Projet introuvable. », sans
@@ -42,8 +42,8 @@ const PM: AccessType = 'projectManager'
 const PROJETS = 'GET /projects'
 const CAMPAGNES = 'GET /campaigns'
 const NOM_101 = 'Projet démo A'
-const SANS_CAMPAGNE = "Aucune campagne n'est liée à ce projet."
-const LISTE_VIDE_ADMIN = "Aucun projet n'est lié à une campagne."
+const SANS_CAMPAGNE = "Aucun réglage de contrôle n'est lié à ce projet."
+const LISTE_VIDE_ADMIN = "Aucun projet n'est lié à des réglages de contrôle."
 const INTROUVABLE = 'Projet introuvable.'
 const TROP_DE_TENTATIVES = 'Trop de tentatives. Réessayez dans un instant.'
 const IDAH_INJOIGNABLE = 'IDAH ne répond pas pour le moment'
@@ -109,7 +109,10 @@ describe('Projets : l’arrivée et l’accès', () => {
 describe('Projets : la liste', () => {
   it('pour lui : le nom, ou « identifiant 102 », et le nombre de campagnes', async () => {
     const { wrapper, demandes } = await ouvrir('/projets')
-    expect(wrapper.findAll('main thead th').map((th) => th.text())).toEqual(['Projet', 'Campagnes'])
+    expect(wrapper.findAll('main thead th').map((th) => th.text())).toEqual([
+      'Projet',
+      'Réglages de contrôle',
+    ])
     const rangees = lignes(wrapper.find('main'))
     expect(rangees.map((tr) => tr.findAll('th, td').map((c) => c.text()))).toEqual([
       [NOM_101, '2'],
@@ -223,8 +226,8 @@ describe('Projets : l’écran d’un projet', () => {
     expect(de(demandes, PROJETS)).toHaveLength(1)
     const zone = wrapper
       .findAll('main section')
-      .find((s) => s.text().includes('Campagnes du projet'))
-    expect(zone, 'la zone « Campagnes du projet »').toBeDefined()
+      .find((s) => s.text().includes('Réglages de contrôle du projet'))
+    expect(zone, 'la zone « Réglages de contrôle du projet »').toBeDefined()
     const lien = zone!.findAll('a').find((a) => a.text() === 'Campagne démo')
     expect(lien?.attributes('href')).toBe('/campagnes/3')
   })

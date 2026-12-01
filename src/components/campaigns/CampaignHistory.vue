@@ -2,6 +2,7 @@
 import { onMounted, watch } from 'vue'
 
 import { useApi } from '@/api'
+import { useSessionStore } from '@/auth/session'
 import type { CampaignChange } from '@/api/types'
 import DateTime from '@/components/common/DateTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -12,6 +13,7 @@ import PaginationBar from '@/components/common/PaginationBar.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
 import { PAGE_SIZE, usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
+import { campaignErrorText } from '@/labels/campaign'
 import { formatThreshold } from '@/labels/campaignForm'
 
 /**
@@ -22,6 +24,7 @@ import { formatThreshold } from '@/labels/campaignForm'
  * (précision 7) ; aucun identifiant de collègue n'est montré au project manager.
  */
 const props = defineProps<{ campaignId: number }>()
+const session = useSessionStore()
 
 const api = useApi()
 const { offset, goTo } = usePageOffset()
@@ -81,7 +84,7 @@ function describe(change: CampaignChange): string {
       <LoadingState v-if="history.loading.value" label="Chargement de l'historique…" />
       <ErrorState
         v-else-if="history.error.value"
-        :message="history.error.value.message"
+        :message="campaignErrorText(history.error.value, session.access)"
         :retryable="history.error.value.retryable"
         @retry="history.reload"
       />

@@ -42,13 +42,15 @@ const PROJETS = 'GET /projects'
 const BS = '\\'
 const NOM_101 = 'Projet démo A'
 const MESSAGE_422 =
-  "La campagne n'a pas été créée : le serveur refuse une valeur. Vérifiez le nom et le motif."
+  "Les réglages n'ont pas été créés : le serveur refuse une valeur. Vérifiez le nom et le motif."
 const MESSAGE_404 = "Ce projet ne vous est pas ouvert, ou n'existe plus. Choisissez-en un autre."
-const MESSAGE_409 = 'Une campagne de ce nom existe déjà dans ce projet.'
-const SANS_PROJET = "Vous n'êtes responsable d'aucun projet : aucune campagne ne peut être créée."
-const EN_PREPARATION = "En préparation : cette campagne ne s'applique encore à aucun lot."
+const MESSAGE_409 = 'Des réglages de ce nom existent déjà dans ce projet.'
+const SANS_PROJET =
+  "Vous n'êtes responsable d'aucun projet : aucun réglage de contrôle ne peut être créé."
+const EN_PREPARATION = "En préparation : ces réglages ne s'appliquent encore à aucun lot."
 const AIDE_PROJET = "L'identifiant du projet ne se modifie plus après la création."
-const PROJET_INCONNU = "Aucune campagne ne porte encore ce projet : vérifiez l'identifiant."
+const PROJET_INCONNU =
+  "Aucun réglage de contrôle ne porte encore ce projet : vérifiez l'identifiant."
 
 type Reponse = FakeReply | ((request: FakeRequest) => FakeReply | Promise<FakeReply>)
 interface Demande {
@@ -137,14 +139,16 @@ describe('Créer une campagne : qui, et par où', () => {
   })
 
   for (const acces of ['projectManager', 'admin'] as const) {
-    it(`${acces} : « Nouvelle campagne » sur la liste mène au formulaire`, async () => {
+    it(`${acces} : « Nouveaux réglages de contrôle » sur la liste mène au formulaire`, async () => {
       const { wrapper, router } = await ouvrir('/campagnes', {}, acces)
-      const lien = wrapper.findAll('main a').find((a) => a.text() === 'Nouvelle campagne')
+      const lien = wrapper
+        .findAll('main a')
+        .find((a) => a.text() === 'Nouveaux réglages de contrôle')
       expect(lien?.attributes('href')).toBe(NOUVELLE)
       await lien!.trigger('click')
       await flushPromises()
       expect(router.currentRoute.value.path).toBe(NOUVELLE)
-      expect(wrapper.find('main h1').text()).toBe('Nouvelle campagne')
+      expect(wrapper.find('main h1').text()).toBe('Nouveaux réglages de contrôle')
       expect(wrapper.find('main form').exists()).toBe(true)
     })
   }
@@ -153,7 +157,7 @@ describe('Créer une campagne : qui, et par où', () => {
     const { wrapper } = await ouvrir('/projets/101')
     const lien = wrapper
       .findAll('main a')
-      .find((a) => a.text() === 'Nouvelle campagne dans ce projet')
+      .find((a) => a.text() === 'Nouveaux réglages dans ce projet')
     expect(lien?.attributes('href')).toBe(`${NOUVELLE}?projet=101`)
   })
 
@@ -320,7 +324,7 @@ describe('Créer une campagne : l’envoi et les refus', () => {
     await envoyer(wrapper)
     const bouton = wrapper
       .findAll('main button')
-      .find((b) => b.text().includes('Créer la campagne'))
+      .find((b) => b.text().includes('Créer les réglages'))
     expect(bouton?.attributes('aria-busy') ?? bouton?.attributes('disabled')).toBeDefined()
     expect(creations(demandes)).toHaveLength(1)
     reponse.liberer(NOTER)
@@ -448,7 +452,7 @@ describe('Créer une campagne : l’envoi et les refus', () => {
     })
     await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
     await envoyer(wrapper)
-    expect(texte(wrapper)).toMatch(/peut-être été créée/)
+    expect(texte(wrapper)).toMatch(/peut-être été créés/)
     expect(wrapper.findAll('main a').map((a) => a.attributes('href'))).toContain('/campagnes')
   })
 

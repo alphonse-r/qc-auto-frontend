@@ -479,7 +479,7 @@ describe('E1 Connexion, avec un compte IDAH', () => {
     expect(wrapper.findAll('header nav a').map((a) => a.text())).toEqual([
       'Projets',
       'Lots',
-      'Campagnes',
+      'Réglages de contrôle',
       'Statistiques',
     ])
     expect(wrapper.find('main h1').text()).toBe('Projets')
