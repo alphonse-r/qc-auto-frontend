@@ -10,7 +10,7 @@
  */
 import type { Transport } from '@/api/client'
 import { CAMPAIGN_EXPORT_TABLES, GLOBAL_EXPORT_TABLES } from '@/api/endpoints'
-import type { Run, RunResult, Violation } from '@/api/types'
+import type { Run, RunResult, TrialResult, TrialViolation, Violation } from '@/api/types'
 import type { AccessType } from '@/auth/access'
 import {
   CAMPAIGN_HISTORY,
@@ -27,6 +27,18 @@ import {
   type CampaignRecord,
 } from '@/mocks/fixtures/campaigns'
 import { USERS, type UserRecord } from '@/mocks/fixtures/users'
+import {
+  BUSY_SERVER_LOT,
+  NO_BUSY_LOT,
+  TALKATIVE_COUNT,
+  TALKATIVE_LOT,
+  TRIAL_BUSY_CALLER,
+  TRIAL_BUSY_SERVER,
+  TRIAL_ITEMS_LIMIT,
+  TRIAL_LOT_PROJECTS,
+  TRIAL_NOT_FOUND,
+  TRIAL_RETRY_AFTER,
+} from '@/mocks/fixtures/trials'
 import {
   ADMIN_STATS_VIEW,
   campaignStatsOf,
@@ -72,6 +84,8 @@ export interface FakeReply {
   /** Corps brut, par exemple une page HTML de nginx. */
   rawBody?: string
   contentType?: string
+  /** En-têtes de plus, par exemple `Retry-After` sur un 503. */
+  headers?: Record<string, string>
 }
 
 /** Ce que voit un gestionnaire de route. */
@@ -156,6 +170,9 @@ export function idahAccountToken(email: string): string | undefined {
  */
 const IDAH_ASKING_ROUTES = [
   'GET /datasets',
+  // Les essais du project manager lisent le lot dans IDAH avec son jeton (contrat 0.110).
+  'POST /trials/dataset',
+  'POST /trials/entry',
   'POST /campaigns',
   'POST /campaigns/:campaignId/start',
   'PATCH /campaigns/:campaignId',
@@ -779,6 +796,107 @@ function launchedRun(dataset: string, entryId: string | null): RunResult {
         '7 signalement(s) au passage précédent : 5 corrigé(s), 2 persistant(s), 2 nouveau(x)',
     },
   }
+}
+
+/**
+ * Le résultat d'un essai (contrat 0.110) : les règles et les alertes du contrôle 42, sans
+ * rien écrire. Les comptes du journal sont ceux des alertes avant le plafond ; `items` en
+ * porte au plus TRIAL_ITEMS_LIMIT par règle. Le project manager ne reçoit ni les règles ni
+ * les alertes destinées au développeur, comptes compris.
+ */
+function trialResult(
+  access: AccessType | null,
+  dataset: string,
+  entryId: string | null,
+  fromFile: boolean,
+): TrialResult {
+  const run = RUNS[42]!
+  const all: TrialViolation[] = RUN_VIOLATIONS[42]!.map(({ note: _note, ...violation }) => {
+    void _note
+    return violation
+  })
+  if (dataset === TALKATIVE_LOT) {
+    for (let index = 0; index < TALKATIVE_COUNT; index += 1) {
+      all.push({
+        rule: 'TRK_KEYFRAME_SPACING',
+        idah_name: `Voiture-bavarde-${index + 1}`,
+        track_id: `trk-bavard-${index + 1}`,
+        frame: index + 1,
+        media: 'video_demo_bavarde.mp4',
+        category: 'vehicule/voiture',
+        annotator: 'annotateur.demo@exemple.test',
+        message: 'Intervalle trop long entre deux images-clés (consigne : 5)',
+        entry_id: 'demo_bavarde_01',
+      })
+    }
+  }
+  const visible = all.filter((violation) => codeVisibleTo(access, violation.rule))
+  const shown = new Map<string, number>()
+  const items = visible.filter((violation) => {
+    const kept = shown.get(violation.rule) ?? 0
+    shown.set(violation.rule, kept + 1)
+    return kept < TRIAL_ITEMS_LIMIT
+  })
+  const rules = run.rules
+    .filter((rule) => codeVisibleTo(access, rule.code))
+    .map((rule) => {
+      const { description, recommendation } = RULES.find((r) => r.code === rule.code)!
+      const violations =
+        rule.status === 'EXECUTED'
+          ? visible.filter((violation) => violation.rule === rule.code).length
+          : rule.violations
+      return { ...rule, violations, description, recommendation }
+    })
+  return {
+    trial: true,
+    dataset,
+    campaign: 'Campagne démo',
+    entry_id: entryId,
+    capabilities: run.capabilities,
+    tracks: run.tracks,
+    keyframes: run.keyframes,
+    violations: visible.length,
+    rules,
+    // Un fichier est contrôlé en entier, toutes étapes ; une vidéo, seule.
+    scope: fromFile
+      ? { entries_total: 4, entries_controlled: 4, entries_by_stage: { review: 1, annotate: 3 } }
+      : entryId !== null
+        ? { entries_total: 1, entries_controlled: 1, entries_by_stage: { annotate: 1 } }
+        : {
+            entries_total: 22,
+            entries_controlled: 4,
+            entries_by_stage: { review: 4, annotate: 18 },
+          },
+    warnings: [],
+    items,
+    items_truncated: items.length < visible.length,
+    items_limit: TRIAL_ITEMS_LIMIT,
+  }
+}
+
+/** Le 503 d'un essai : `busy` dit pourquoi, `Retry-After` combien attendre. */
+function trialBusy(busy: 'server' | 'caller'): FakeReply {
+  return {
+    status: 503,
+    body: { detail: busy === 'server' ? TRIAL_BUSY_SERVER : TRIAL_BUSY_CALLER, busy },
+    headers: { 'Retry-After': String(TRIAL_RETRY_AFTER) },
+  }
+}
+
+/**
+ * Le lot d'un essai de lot ou de vidéo : 503 pour les lots qui les jouent, puis, pour le
+ * project manager, 404 si le projet du lot (lu « dans IDAH ») n'est pas un des siens, la
+ * même réponse que pour un lot inconnu. L'admin lit tout lot connu.
+ */
+function trialLotRefusal(access: AccessType | null, datasetId: string): FakeReply | null {
+  if (datasetId === BUSY_SERVER_LOT) return trialBusy('server')
+  if (datasetId === NO_BUSY_LOT) return detail(503, 'Base de données indisponible')
+  const project = TRIAL_LOT_PROJECTS.get(datasetId)
+  if (project === undefined && access !== 'admin') return detail(404, TRIAL_NOT_FOUND)
+  if (access === 'projectManager' && !PM_PROJECTS.includes(project!)) {
+    return detail(404, TRIAL_NOT_FOUND)
+  }
+  return null
 }
 
 /** Les routes du faux serveur : « MÉTHODE /chemin », avec des paramètres « :nom ». */
@@ -1545,6 +1663,71 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     { allowed: ['admin'] },
   ],
 
+  // Les essais (contrat 0.110, ADR 0009) : 200, rien n'est écrit dans l'état du faux
+  // serveur. Lot et vidéo : l'admin, et le project manager pour un lot de ses projets (une
+  // session d'IDAH y arrive aussi, par IDAH_ASKING_ROUTES : l'opérateur est refusé ici).
+  // Limite : une panne d'IDAH (502) n'est pas jouée ici, le faux ne connaît de session
+  // « IDAH en panne » qu'avec le profil d'annotateur, refusé avant.
+  [
+    'POST',
+    '/trials/dataset',
+    ({ json: body, access }) => {
+      if (access === 'operator') return FORBIDDEN
+      const datasetId = (body as { dataset_id?: unknown } | null)?.dataset_id
+      if (typeof datasetId !== 'string' || datasetId === '') return validationError('dataset_id')
+      return (
+        lotRefusal(datasetId) ??
+        trialLotRefusal(access, datasetId) ??
+        json(200, trialResult(access, datasetId, null, false))
+      )
+    },
+    { allowed: ['admin', 'projectManager'] },
+  ],
+
+  [
+    'POST',
+    '/trials/entry',
+    ({ json: body, access }) => {
+      if (access === 'operator') return FORBIDDEN
+      const { dataset_id: datasetId, entry_id: entryId } = (body ?? {}) as {
+        dataset_id?: unknown
+        entry_id?: unknown
+      }
+      if (typeof entryId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(entryId)) {
+        return validationError('entry_id')
+      }
+      if (typeof datasetId !== 'string' || datasetId === '') return validationError('dataset_id')
+      return (
+        lotRefusal(datasetId) ??
+        trialLotRefusal(access, datasetId) ??
+        json(200, trialResult(access, datasetId, entryId, false))
+      )
+    },
+    { allowed: ['admin', 'projectManager'] },
+  ],
+
+  [
+    'POST',
+    '/trials/file',
+    ({ json: body, access }) => {
+      const path = (body as { path?: unknown } | null)?.path
+      return path === 'lot_demo_01.upd'
+        ? json(200, trialResult(access, 'LOT_DEMO_01', null, true))
+        : detail(404, 'Lot introuvable dans le dossier des lots')
+    },
+    { allowed: ['admin'] },
+  ],
+
+  [
+    'POST',
+    '/trials/upload',
+    ({ form, access }) =>
+      form?.get('file')
+        ? json(200, trialResult(access, 'LOT_DEMO_01', null, true))
+        : detail(422, "Le fichier envoyé n'est pas un export .upd"),
+    { allowed: ['admin'] },
+  ],
+
   [
     'GET',
     '/users',
@@ -1656,7 +1839,7 @@ function matchPath(pattern: string, path: string): Record<string, string> | null
 }
 
 function toResponse(reply: FakeReply): Response {
-  const headers = new Headers({ [MOCK_MARKER_HEADER]: MOCK_MARKER })
+  const headers = new Headers({ ...reply.headers, [MOCK_MARKER_HEADER]: MOCK_MARKER })
   if (reply.rawBody !== undefined) {
     headers.set('Content-Type', reply.contentType ?? 'text/html')
     return new Response(reply.rawBody, { status: reply.status, headers })
@@ -1733,7 +1916,9 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
     Object.entries(CAMPAIGN_HISTORY).map(([id, changes]) => [Number(id), [...changes]]),
   )
   const users: UserRecord[] = [...USERS]
-  return async (url, init) => {
+  // Un essai à la fois par personne (contrat 0.110) : le jeton de chaque essai en cours.
+  const trialsInFlight = new Set<string>()
+  const handle: Transport = async (url, init) => {
     await wait(options.delayMs ?? 0, init.signal)
     const parsed = new URL(url, 'http://api.invalid')
     const path =
@@ -1815,5 +2000,25 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
       return toResponse(handler({ ...request, params }))
     }
     return toResponse(detail(404, 'Not Found'))
+  }
+  return async (url, init) => {
+    const token = new Headers(init.headers).get('Authorization')?.replace(/^Bearer /, '') ?? null
+    const access = accessFromFakeToken(token)
+    const mayTry =
+      access === 'admin' ||
+      access === 'projectManager' ||
+      idahSessionFromFakeToken(token) === 'project_manager'
+    const trial =
+      mayTry &&
+      (init.method ?? 'GET').toUpperCase() === 'POST' &&
+      /\/trials\/[a-z]+$/.test(new URL(url, 'http://api.invalid').pathname)
+    if (!trial) return handle(url, init)
+    if (trialsInFlight.has(token!)) return toResponse(trialBusy('caller'))
+    trialsInFlight.add(token!)
+    try {
+      return await handle(url, init)
+    } finally {
+      trialsInFlight.delete(token!)
+    }
   }
 }

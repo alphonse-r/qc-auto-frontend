@@ -481,6 +481,7 @@ describe('E1 Connexion, avec un compte IDAH', () => {
       'Projets',
       'Lots',
       'Réglages de contrôle',
+      'Lancer un essai',
       'Statistiques',
     ])
     expect(wrapper.find('main h1').text()).toBe('Projets')

@@ -26,6 +26,8 @@ const NAVIGATION: Record<AccessType, NavLink[]> = {
     { label: 'Projets', name: 'projects', section: 'projects', icon: 'folder' },
     { label: 'Lots', name: 'lots', section: 'lots', icon: 'layers' },
     { label: 'Réglages de contrôle', name: 'campaigns', section: 'campaigns', icon: 'target' },
+    // Il ne lance que des essais (contrat 0.110, ADR 0009).
+    { label: 'Lancer un essai', name: 'launch', section: 'launch', icon: 'play' },
     { label: 'Statistiques', name: 'stats', section: 'stats', icon: 'activity' },
   ],
   admin: [

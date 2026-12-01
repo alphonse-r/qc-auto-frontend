@@ -65,15 +65,51 @@ export class ApiError extends Error {
   readonly detail: string | null
   /** Vrai si « Réessayer » a un sens. */
   readonly retryable: boolean
+  /** Sur un 503 : les secondes de `Retry-After`, ou null s'il est absent ou illisible. */
+  readonly retryAfter: number | null
+  /**
+   * Sur le 503 d'un essai (contrat 0.109) : `server` (plus de place) ou `caller` (un essai
+   * déjà en cours pour cette personne), comparés strictement ; null sinon.
+   */
+  readonly busy: Busy | null
 
-  constructor(kind: ApiErrorKind, message: string, status: number | null, detail: string | null) {
+  constructor(
+    kind: ApiErrorKind,
+    message: string,
+    status: number | null,
+    detail: string | null,
+    extra: { retryAfter?: number | null; busy?: Busy | null } = {},
+  ) {
     super(message)
     this.name = 'ApiError'
     this.kind = kind
     this.status = status
     this.detail = detail
     this.retryable = ['network', 'timeout', 'upstream', 'unavailable', 'server'].includes(kind)
+    this.retryAfter = extra.retryAfter ?? null
+    this.busy = extra.busy ?? null
   }
+}
+
+export type Busy = 'server' | 'caller'
+
+/** Le champ `busy` d'un corps, seulement s'il vaut exactement une des deux valeurs. */
+function busyOf(body: unknown): Busy | null {
+  if (typeof body !== 'object' || body === null) return null
+  const busy = (body as Record<string, unknown>).busy
+  return busy === 'server' || busy === 'caller' ? busy : null
+}
+
+/**
+ * L'en-tête `Retry-After` en secondes : un entier écrit en chiffres, d'une heure au plus.
+ * Sinon (absent, date HTTP, texte, nombre à virgule, trop grand) : null, et l'écran dit
+ * « Réessayez dans un instant ».
+ */
+export function retryAfterOf(header: string | null | undefined): number | null {
+  const text = header?.trim() ?? ''
+  if (!/^\d{1,4}$/.test(text)) return null
+  const seconds = Number(text)
+  return seconds <= 3600 ? seconds : null
 }
 
 /** Le `detail` d'une réponse d'erreur, seulement s'il est une phrase. */
@@ -95,7 +131,11 @@ function withDetail(base: string, detail: string | null): string {
  * `body` peut être n'importe quoi : il n'en est lu que `detail`, et seulement si c'est une
  * phrase. Pour un 429, il n'est pas lu du tout.
  */
-export function errorFromResponse(status: number, body: unknown): ApiError {
+export function errorFromResponse(
+  status: number,
+  body: unknown,
+  retryAfterHeader: string | null = null,
+): ApiError {
   const detail = status === 429 ? null : detailOf(body)
   switch (status) {
     case 401:
@@ -122,7 +162,10 @@ export function errorFromResponse(status: number, body: unknown): ApiError {
         ? new ApiError('upstream', withDetail(MESSAGES.upstream, detail), status, detail)
         : new ApiError('unavailable', MESSAGES.unavailable, status, null)
     case 503:
-      return new ApiError('unavailable', withDetail(MESSAGES.unavailable, detail), status, detail)
+      return new ApiError('unavailable', withDetail(MESSAGES.unavailable, detail), status, detail, {
+        retryAfter: retryAfterOf(retryAfterHeader),
+        busy: busyOf(body),
+      })
     case 504:
       return new ApiError('timeout', MESSAGES.timeout, status, null)
     default:

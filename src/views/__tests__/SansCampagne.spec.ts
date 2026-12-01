@@ -26,6 +26,10 @@ describe('Un contrôle sans campagne', () => {
 
   it("au lancement : le succès dit « Sans réglages de contrôle » et montre la phrase de l'écran", async () => {
     const { wrapper } = await mountAs('admin', App, '/lancer?lot=sans-campagne')
+    // Contrôle enregistré : la case « Contrôle d'essai », cochée à l'arrivée, est décochée.
+    const trialBox = wrapper.get('.trial-choice input[type="checkbox"]')
+    expect((trialBox.element as HTMLInputElement).checked).toBe(true)
+    await trialBox.setValue(false)
     await flushPromises()
     await wrapper.find('main form').trigger('submit')
     await flushPromises()

@@ -1,21 +1,34 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, type RouteLocationRaw } from 'vue-router'
 
 import { useApi } from '@/api'
 import { type ApiError, toApiError } from '@/api/errors'
-import type { RunResult } from '@/api/types'
+import type { RunResult, TrialResult } from '@/api/types'
+import { useSessionStore } from '@/auth/session'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
 import type { IconName } from '@/components/base/icons'
+import TrialResultCard from '@/components/trials/TrialResult.vue'
 import { markPageOutcome } from '@/composables/usePageOutcome'
+import { useResource } from '@/composables/useResource'
 import { runCampaignLabel, warningText } from '@/labels/campaign'
 import { formatNumber, plural } from '@/labels/format'
+import { busyText, TRIAL_TEXTS } from '@/labels/trial'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
- * E7 Lancer un contrôle (maquette e7-lancer-controle.html), admin seulement.
+ * E7 Lancer un contrôle (maquette e7-lancer-controle.html), avec le contrôle d'essai
+ * (maquette e7b, contrat 0.110, ADR 0009) :
+ * - l'admin choisit par la case « Contrôle d'essai », cochée à l'ouverture et recochée après
+ *   chaque contrôle enregistré réussi ; la case est lue une fois, au clic, et décide seule de
+ *   la route (`/trials/…` ou `/runs/…`) et de la carte du résultat ;
+ * - le project manager ne lance que des essais, d'un lot ou d'une vidéo.
+ * Le résultat d'un essai vit dans la mémoire de l'écran, jamais dans le navigateur, et
+ * s'efface quand la source, le lot, la vidéo ou le fichier change, ou au lancement suivant.
+ * Une réponse arrivée après un tel changement est ignorée (condition 1 d'architect).
+ *
  *
  * Les routes de contrôle sont synchrones : la page attend la fin, sans durée estimée. Le
  * bouton est désactivé pendant l'attente (pas de second lancement), aucune nouvelle
@@ -33,10 +46,33 @@ const SLOW_AFTER_MS = 30_000
 
 const api = useApi()
 const route = useRoute()
+const session = useSessionStore()
+
+/**
+ * Le catalogue, lu une fois à l'ouverture : le titre d'une alerte d'essai est celui de la
+ * note de sa règle (revue d'ux). Ce n'est pas une relecture du résultat ; sans catalogue,
+ * l'écran prend la description de la règle rendue par l'essai.
+ */
+const catalogue = useResource((signal) => api.listRules(signal))
+onMounted(() => void catalogue.reload())
+const noteTitles = computed(
+  () =>
+    new Map<string, string>(
+      (catalogue.data.value ?? []).flatMap((rule) =>
+        rule.note_title ? [[rule.code, rule.note_title] as [string, string]] : [],
+      ),
+    ),
+)
+
+/** L'admin enregistre s'il le veut ; le project manager ne lance que des essais. */
+const canRecord = computed(() => session.allows('run.record'))
+/** La case « Contrôle d'essai » : cochée à chaque ouverture de l'écran. */
+const trialChecked = ref(true)
 
 const initialSource = route.query.source
 const source = ref<Source>(
-  initialSource === 'entry' || initialSource === 'file' || initialSource === 'upload'
+  initialSource === 'entry' ||
+    (canRecord.value && (initialSource === 'file' || initialSource === 'upload'))
     ? initialSource
     : 'dataset',
 )
@@ -47,7 +83,17 @@ const file = ref<File | null>(null)
 
 const errors = ref<{ dataset?: string; entry?: string; file?: string; upload?: string }>({})
 const failure = ref<ApiError | null>(null)
+/** L'échec venait-il d'un essai ? Décidé au clic, comme la route. */
+const failureTrial = ref(false)
 const result = ref<RunResult | null>(null)
+/** Le résultat d'un essai, en mémoire seulement, avec la source qui l'a produit. */
+const trialResult = ref<{ data: TrialResult; kind: 'dataset' | 'entry' | 'file' } | null>(null)
+const trialCard = useTemplateRef<InstanceType<typeof TrialResultCard>>('trialCard')
+/**
+ * Change à chaque lancement et à chaque changement de source, de lot, de vidéo ou de
+ * fichier : une réponse dont le numéro n'est plus le bon est ignorée.
+ */
+let generation = 0
 /** Le titre du résultat, qui reçoit le focus après un lancement réussi (revue de F-4). */
 const successTitle = useTemplateRef<HTMLElement>('successTitle')
 /** Le titre de l'écran, qui reçoit le focus quand le formulaire laisse place au refus. */
@@ -69,7 +115,7 @@ const entryField = ref<InstanceType<typeof BaseField> | null>(null)
 const fileField = ref<InstanceType<typeof BaseField> | null>(null)
 const uploadInput = ref<HTMLInputElement | null>(null)
 
-const SOURCES: { value: Source; label: string; hint: string; icon: IconName }[] = [
+const ALL_SOURCES: { value: Source; label: string; hint: string; icon: IconName }[] = [
   {
     value: 'dataset',
     label: 'Un lot IDAH entier',
@@ -96,10 +142,29 @@ const SOURCES: { value: Source; label: string; hint: string; icon: IconName }[] 
   },
 ]
 
+/** Le project manager : un lot ou une vidéo seulement (contrat 0.110). */
+const SOURCES = computed(() =>
+  canRecord.value
+    ? ALL_SOURCES
+    : ALL_SOURCES.filter((choice) => choice.value === 'dataset' || choice.value === 'entry'),
+)
+
 watch(source, () => {
   errors.value = {}
+})
+
+// Un résultat ne reste jamais affiché sous une autre source, un autre lot ou une autre vidéo.
+watch([source, datasetId, entryId, filePath, file], () => {
+  generation += 1
+  result.value = null
+  trialResult.value = null
   failure.value = null
 })
+
+/** Le choix pris au clic : un essai si la case est cochée, ou toujours pour le project manager. */
+const trialChosen = computed(() => !canRecord.value || trialChecked.value)
+/** Le lancement en cours est-il un essai ? Fixé au clic, pour le texte d'attente. */
+const launchingTrial = ref(false)
 
 /** Le lot dont l'historique peut dire si un contrôle trop long a abouti : son nom, s'il est connu. */
 const historyLot = computed(() => (typeof route.query.lot === 'string' ? route.query.lot : null))
@@ -117,7 +182,8 @@ interface FailureLink {
  * Le refus (403), lui, remplace le formulaire.
  */
 function lienUtile(error: ApiError): FailureLink | undefined {
-  if (error.kind === 'timeout') {
+  // Un essai n'a rien laissé dans l'historique : pas de lien vers lui.
+  if (error.kind === 'timeout' && !failureTrial.value) {
     return historyLot.value
       ? {
           label: "Voir l'historique du lot",
@@ -129,6 +195,18 @@ function lienUtile(error: ApiError): FailureLink | undefined {
 }
 
 const failureLink = computed(() => (failure.value ? lienUtile(failure.value) : undefined))
+
+/** Le 503 au lancement : sa phrase, en avertissement, avec « Réessayer ». */
+const busyFailure = computed(() => failure.value?.status === 503)
+
+/** La phrase de l'échec : celle d'un 503 ou d'un essai trop long, sinon celle du client. */
+const failureText = computed(() => {
+  const error = failure.value
+  if (!error) return ''
+  if (error.status === 503) return busyText(error, failureTrial.value)
+  if (error.kind === 'timeout' && failureTrial.value) return TRIAL_TEXTS.timeout
+  return error.message
+})
 
 function onFileChange(event: Event): void {
   file.value = (event.target as HTMLInputElement).files?.[0] ?? null
@@ -163,6 +241,19 @@ async function validate(): Promise<boolean> {
   return Object.keys(found).length === 0
 }
 
+function launchTrial(): Promise<TrialResult> {
+  switch (source.value) {
+    case 'entry':
+      return api.launchEntryTrial(datasetId.value.trim(), entryId.value.trim())
+    case 'file':
+      return api.launchFileTrial(filePath.value.trim())
+    case 'upload':
+      return api.launchUploadTrial(file.value!)
+    default:
+      return api.launchDatasetTrial(datasetId.value.trim())
+  }
+}
+
 function launch(): Promise<RunResult> {
   switch (source.value) {
     case 'entry':
@@ -176,28 +267,65 @@ function launch(): Promise<RunResult> {
   }
 }
 
+/**
+ * Vrai dès le clic, avant même la vérification des champs : deux envois dans le même tour
+ * (double clic, Entrée puis clic) ne lancent qu'un contrôle. `busy`, lui, ne passe à vrai
+ * qu'après la vérification, et laissait passer le second.
+ */
+let submitting = false
+
 async function submit(): Promise<void> {
   // Un envoi est déjà en cours : le bouton occupé garde le focus, mais ne relance rien.
-  if (busy.value) {
+  if (submitting) {
     return
   }
+  submitting = true
+  try {
+    await send()
+  } finally {
+    submitting = false
+  }
+}
+
+async function send(): Promise<void> {
+  // La case est lue ici, une fois : elle décide de la route et de la carte (condition 2).
+  const trial = trialChosen.value
   failure.value = null
   result.value = null
+  trialResult.value = null
   if (!(await validate())) {
     return
   }
+  generation += 1
+  const mine = generation
+  launchingTrial.value = trial
   busy.value = true
   slow.value = false
   slowTimer = setTimeout(() => (slow.value = true), SLOW_AFTER_MS)
   elapsed.value = 0
   elapsedTimer = setInterval(() => (elapsed.value += 1), 1000)
   try {
-    result.value = await launch()
-    // Le résultat est lu, et la tabulation suivante atteint « Voir le contrôle ».
-    await nextTick()
-    successTitle.value?.focus()
+    if (trial) {
+      const data = await launchTrial()
+      if (mine !== generation) return
+      const kind = source.value === 'upload' ? 'file' : source.value
+      trialResult.value = { data, kind }
+      await nextTick()
+      trialCard.value?.focus()
+    } else {
+      const data = await launch()
+      if (mine !== generation) return
+      result.value = data
+      // Un contrôle officiel est chaque fois un geste voulu : la case se recoche.
+      trialChecked.value = true
+      // Le résultat est lu, et la tabulation suivante atteint « Voir le contrôle ».
+      await nextTick()
+      successTitle.value?.focus()
+    }
   } catch (caught) {
+    if (mine !== generation) return
     failure.value = toApiError(caught)
+    failureTrial.value = trial
     if (failure.value.kind === 'forbidden') {
       // Le bouton qui avait le focus disparaît avec le formulaire : le focus va au titre.
       await nextTick()
@@ -217,6 +345,7 @@ async function submit(): Promise<void> {
 
 function reset(): void {
   result.value = null
+  trialResult.value = null
   failure.value = null
   entryId.value = ''
   filePath.value = ''
@@ -237,6 +366,9 @@ const waitingText = computed(() => {
   if (slow.value) {
     return 'Toujours en cours. Un gros lot peut prendre plusieurs minutes.'
   }
+  if (launchingTrial.value) {
+    return source.value === 'upload' ? 'Envoi du fichier et essai en cours…' : TRIAL_TEXTS.waiting
+  }
   return source.value === 'upload'
     ? 'Envoi du fichier et contrôle en cours…'
     : 'Contrôle en cours… Lecture du lot et exécution des règles.'
@@ -252,18 +384,22 @@ markPageOutcome(
 <template>
   <div class="page-header">
     <div class="max-w-3xl">
-      <h1 ref="heading" tabindex="-1" class="page-title">Lancer un contrôle</h1>
-      <p class="subtitle">
+      <h1 ref="heading" tabindex="-1" class="page-title">
+        {{ canRecord ? 'Lancer un contrôle' : 'Lancer un essai' }}
+      </h1>
+      <p v-if="canRecord" class="subtitle">
         Pour tester. En production, les contrôles se lancent depuis IDAH quand un annotateur soumet
         une vidéo.
       </p>
     </div>
   </div>
 
-  <div class="max-w-3xl space-y-5">
+  <!-- Le formulaire et ses messages tiennent dans une colonne de 3xl ; le résultat d'un
+       essai prend toute la largeur : ses deux tableaux n'y tiendraient pas (revue d'ux). -->
+  <div class="space-y-5">
     <div
       v-if="result"
-      class="success card overflow-hidden motion-safe:animate-fade-in"
+      class="success card max-w-3xl overflow-hidden motion-safe:animate-fade-in"
       role="status"
     >
       <div class="flex items-start gap-4 border-b border-emerald-100 bg-emerald-50/70 px-6 py-5">
@@ -325,10 +461,42 @@ markPageOutcome(
       </div>
     </div>
 
-    <div v-if="failure && !refused" class="failure callout callout-danger items-start" role="alert">
+    <div v-if="!canRecord" class="pm-info callout callout-info max-w-3xl">
+      <AppIcon name="info" class="callout-icon text-sky-600" />
+      <p>{{ TRIAL_TEXTS.pmInfo }}</p>
+    </div>
+
+    <TrialResultCard
+      v-if="trialResult"
+      ref="trialCard"
+      :result="trialResult.data"
+      :kind="trialResult.kind"
+      :note-titles="noteTitles"
+      @another="reset"
+    />
+
+    <div
+      v-if="failure && !refused && busyFailure"
+      class="failure busy-failure callout callout-warning max-w-3xl items-start"
+      role="alert"
+    >
+      <AppIcon name="alert" class="callout-icon text-yellow-700" />
+      <div class="space-y-2">
+        <p>{{ failureText }}</p>
+        <p>
+          <BaseButton size="sm" icon="refresh" class="retry" @click="submit">Réessayer</BaseButton>
+        </p>
+      </div>
+    </div>
+
+    <div
+      v-if="failure && !refused && !busyFailure"
+      class="failure callout callout-danger max-w-3xl items-start"
+      role="alert"
+    >
       <AppIcon name="x-circle" class="callout-icon text-red-600" />
       <div class="space-y-2">
-        <p class="api-text">{{ failure.message }}</p>
+        <p class="api-text">{{ failureText }}</p>
         <p v-if="failureLink">
           <RouterLink :to="failureLink.to" class="font-semibold">{{
             failureLink.label
@@ -338,13 +506,13 @@ markPageOutcome(
     </div>
 
     <!-- Le refus suit un envoi : annoncé comme le bloc d'échec qu'il remplace. -->
-    <div v-if="refused" role="alert">
+    <div v-if="refused" class="max-w-3xl" role="alert">
       <AccessDeniedView :heading="false" />
     </div>
 
     <form
       v-if="!refused"
-      class="card space-y-6 p-5 sm:p-7"
+      class="card max-w-3xl space-y-6 p-5 sm:p-7"
       novalidate
       :aria-busy="busy ? 'true' : undefined"
       @submit.prevent="submit"
@@ -386,9 +554,11 @@ markPageOutcome(
           label="Identifiant du lot dans IDAH"
           icon="layers"
           :help="
-            source === 'dataset'
-              ? 'Seules les vidéos à l\'étape de relecture (review) sont contrôlées. Les réglages de contrôle sont choisis d\'après le nom du lot.'
-              : undefined
+            !canRecord
+              ? TRIAL_TEXTS.pmDatasetHelp
+              : source === 'dataset'
+                ? 'Seules les vidéos à l\'étape de relecture (review) sont contrôlées. Les réglages de contrôle sont choisis d\'après le nom du lot.'
+                : undefined
           "
           :error="errors.dataset"
         />
@@ -468,7 +638,8 @@ markPageOutcome(
           durer plusieurs minutes pour un gros lot. La page attend la fin ; la fermer n'arrête pas
           le contrôle côté serveur.
         </li>
-        <li class="help flex gap-2">
+        <!-- Le project manager le lit déjà dans l'encadré du haut. -->
+        <li v-if="canRecord" class="help flex gap-2">
           <AppIcon name="shield-check" class="mt-0.5 size-4 shrink-0 text-slate-400" />Aucune note
           n'est déposée dans IDAH depuis cet écran.
         </li>
@@ -491,14 +662,33 @@ markPageOutcome(
         </div>
       </div>
 
+      <!-- La case juste au-dessus du bouton : c'est là qu'on regarde au moment de cliquer. -->
+      <div v-if="canRecord" class="space-y-3">
+        <label class="trial-choice radio-card group">
+          <input v-model="trialChecked" type="checkbox" class="size-4 accent-brand-600" />
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-semibold text-slate-900">{{
+              TRIAL_TEXTS.checkbox
+            }}</span>
+            <span class="mt-0.5 block text-[13px] text-slate-500">{{
+              TRIAL_TEXTS.checkboxHelp
+            }}</span>
+          </span>
+        </label>
+        <div v-if="!trialChecked" class="record-warning callout callout-warning">
+          <AppIcon name="alert" class="callout-icon text-yellow-700" />
+          <p>{{ TRIAL_TEXTS.recordWarning }}</p>
+        </div>
+      </div>
+
       <div class="flex justify-end border-t border-slate-100 pt-5">
         <BaseButton
           type="submit"
           variant="primary"
+          class="launch w-full sm:w-auto"
           :busy="busy"
           :icon="busy ? undefined : 'play'"
-          class="w-full sm:w-auto"
-          >Lancer le contrôle</BaseButton
+          >{{ trialChosen ? TRIAL_TEXTS.launchTrial : TRIAL_TEXTS.launchRecorded }}</BaseButton
         >
       </div>
     </form>

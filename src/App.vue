@@ -56,7 +56,9 @@ const STATE_TITLES = {
 watch(
   [contentState, () => route.fullPath],
   ([state]) => {
-    document.title = tabTitle(state === 'page' ? route.meta.title : STATE_TITLES[state])
+    const pageTitle =
+      (session.access ? route.meta.titleFor?.[session.access] : undefined) ?? route.meta.title
+    document.title = tabTitle(state === 'page' ? pageTitle : STATE_TITLES[state])
   },
   { immediate: true, flush: 'post' },
 )

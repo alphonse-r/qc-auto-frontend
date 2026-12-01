@@ -26,8 +26,22 @@ import type {
   UserList,
   RunResult,
   RunViolations,
+  TrialResult,
   StatsDay,
 } from '@/api/types'
+
+/**
+ * Une réponse de `/trials/…` dont `trial` n'est pas strictement `true` n'est pas un essai :
+ * l'écran ne l'affiche pas comme tel (condition 2 d'architect). Sans liste `items`, elle est
+ * mal formée (suggestion d'architect). Dans les deux cas : réponse inattendue.
+ */
+function checkedTrial(result: TrialResult): TrialResult {
+  const shape = result as { trial?: unknown; items?: unknown } | null
+  if (shape?.trial !== true || !Array.isArray(shape.items)) {
+    throw new ApiError('unexpected', MESSAGES.unexpected, 200, null)
+  }
+  return result
+}
 
 /** Pagination : `limit` est toujours passé explicitement (contrat, section 1). */
 export interface PageRequest {
@@ -300,6 +314,43 @@ export function createApi(client: ApiClient) {
       const form = new FormData()
       form.append('file', file)
       return client.request<RunResult>('POST', '/runs/upload', { form, control: true })
+    },
+
+    /**
+     * Les essais (contrat 0.110, ADR 0009) : mêmes corps et même délai que leurs miroirs
+     * `/runs/…`, rien n'est enregistré. Appeler `/trials/…` est un essai : aucun champ ne
+     * fait passer de l'un à l'autre. Une réponse qui ne se dit pas essai est refusée.
+     */
+    launchDatasetTrial: async (datasetId: string) =>
+      checkedTrial(
+        await client.request<TrialResult>('POST', '/trials/dataset', {
+          json: { dataset_id: datasetId },
+          control: true,
+        }),
+      ),
+
+    launchEntryTrial: async (datasetId: string, entryId: string) =>
+      checkedTrial(
+        await client.request<TrialResult>('POST', '/trials/entry', {
+          json: { dataset_id: datasetId, entry_id: entryId },
+          control: true,
+        }),
+      ),
+
+    launchFileTrial: async (path: string) =>
+      checkedTrial(
+        await client.request<TrialResult>('POST', '/trials/file', {
+          json: { path },
+          control: true,
+        }),
+      ),
+
+    launchUploadTrial: async (file: File) => {
+      const form = new FormData()
+      form.append('file', file)
+      return checkedTrial(
+        await client.request<TrialResult>('POST', '/trials/upload', { form, control: true }),
+      )
     },
   }
 }
