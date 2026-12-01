@@ -400,6 +400,13 @@ export interface CampaignSummary {
   /** Contrat 0.78 : l'état, et la date du démarrage, null en préparation. */
   state: CampaignState
   started_at: IsoDate | null
+  /**
+   * Contrat 0.118 : vrai si l'appelant peut supprimer cette campagne maintenant (en
+   * préparation, et admin ou gestionnaire auteur), décidé par le serveur. L'écran ne montre
+   * « Supprimer » que s'il vaut strictement `true` ; absent (un serveur d'avant), le bouton
+   * est caché.
+   */
+  can_delete?: boolean
 }
 
 /**
@@ -488,6 +495,13 @@ export interface CampaignDetail {
   started_at: IsoDate | null
   /** Qui l'a créée, rendu à l'admin seulement ; null sinon, et pour une campagne d'avant. */
   created_by: LaunchedBy | null
+  /**
+   * Contrat 0.118 : vrai si l'appelant peut supprimer cette campagne maintenant (en
+   * préparation, et admin ou gestionnaire auteur), décidé par le serveur. L'écran ne montre
+   * « Supprimer » que s'il vaut strictement `true` ; absent (un serveur d'avant), le bouton
+   * est caché.
+   */
+  can_delete?: boolean
 }
 
 /*

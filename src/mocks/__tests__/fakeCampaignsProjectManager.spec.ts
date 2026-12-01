@@ -27,6 +27,8 @@ const CONTRACT_CAMPAIGN = {
   state: 'started',
   started_at: '2026-11-01T08:00:00Z',
   created_by: null,
+  // Contrat 0.118 : le droit de supprimer, faux pour une campagne démarrée.
+  can_delete: false,
 }
 
 const PAGE = { limit: 50, offset: 0 }

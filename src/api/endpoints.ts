@@ -198,6 +198,13 @@ export function createApi(client: ApiClient) {
         ...(reason === undefined ? {} : { json: { reason } }),
       }),
 
+    /**
+     * Supprimer une campagne en préparation (contrat 0.118) : pas de corps, 204 sans corps.
+     * Le serveur décide (admin, ou gestionnaire auteur) ; l'écran ne compare aucune identité.
+     */
+    deleteCampaign: (campaignId: number) =>
+      client.request<void>('DELETE', apiPath`/campaigns/${campaignId}`),
+
     listCampaignHistory: (campaignId: number, page: PageRequest, signal?: AbortSignal) =>
       client.request<CampaignHistory>('GET', apiPath`/campaigns/${campaignId}/history`, {
         query: { ...page },

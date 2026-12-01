@@ -25,6 +25,7 @@ import {
   CAMPAIGN_HISTORY,
   CAMPAIGNS,
   campaignFor,
+  authorOrAdmin,
   campaignSummary,
   inProject,
   isStarted,
@@ -199,6 +200,8 @@ const IDAH_ASKING_ROUTES = [
   'POST /campaigns/:campaignId/start',
   'PATCH /campaigns/:campaignId',
   'GET /campaigns/:campaignId/history',
+  // Supprimer une campagne en préparation (contrat 0.118) : la session du gestionnaire auteur.
+  'DELETE /campaigns/:campaignId',
   'GET /runs',
   'GET /runs/:runId',
   'GET /runs/:runId/entries',
@@ -1354,7 +1357,7 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
           (campaign) => campaignFor(access, campaign) !== null && inProject(campaign, project),
         )
         .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
-        .map(campaignSummary)
+        .map((campaign) => campaignSummary(campaign, access))
       return json(200, {
         total: campaigns.length,
         ...page,
@@ -1513,6 +1516,36 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       // Une campagne qui n'est pas de ses projets répond comme une campagne inconnue.
       const campaign = record ? campaignFor(access, record) : null
       return campaign ? json(200, campaign) : detail(404, `Campagne ${params.campaignId} inconnue`)
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'DELETE',
+    '/campaigns/:campaignId',
+    // Contrat 0.118 (ordre des refus 0.119 : 404, 403, 409) : 404 inconnue ou hors de ses
+    // projets, 403 au project manager qui n'est pas l'auteur, 409 démarrée ou citée par des
+    // contrôles ; sinon 204, la campagne et son historique effacés de cette instance.
+    (request) => {
+      const { params, access } = request
+      if (!/^-?\d+$/.test(params.campaignId!)) return validationError('campaign_id')
+      const refused = statsGate(request)
+      if (refused) return refused
+      const index = request.campaigns.findIndex((c) => c.id === Number(params.campaignId))
+      const record = request.campaigns[index]
+      if (!record || !campaignFor(access, record)) {
+        return detail(404, `Campagne ${params.campaignId} inconnue`)
+      }
+      if (!authorOrAdmin(access, record)) {
+        return detail(403, 'Seul l’auteur de la campagne ou un admin peut la supprimer.')
+      }
+      if (record.state !== 'preparation') return detail(409, 'Campagne déjà démarrée')
+      if (Object.values(RUNS).some((run) => run.campaign === record.name)) {
+        return detail(409, 'Des contrôles citent cette campagne')
+      }
+      request.campaigns.splice(index, 1)
+      request.history.delete(record.id)
+      return { status: 204 }
     },
     { allowed: ['projectManager', 'admin'] },
   ],
