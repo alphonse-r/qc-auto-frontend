@@ -33,9 +33,9 @@ async function signIn(path: string, account: Account, email: string) {
 }
 
 describe('Après la connexion : le retour selon le type d’accès', () => {
-  it('opérateur renvoyé vers /lots : il arrive sur ses alertes, jamais sur « Accès refusé »', async () => {
+  it('opérateur renvoyé vers /lots : il arrive sur « Contrôler mes vidéos », jamais sur « Accès refusé »', async () => {
     const { wrapper, router } = await signIn('/connexion?retour=/lots', 'idah', FAKE_IDAH_EMAIL)
-    expect(router.currentRoute.value.name).toBe('my-violations')
+    expect(router.currentRoute.value.name).toBe('my-videos')
     expect(wrapper.text()).not.toContain('Cette page est réservée')
   })
 
@@ -78,6 +78,6 @@ describe('Après la connexion : le retour selon le type d’accès', () => {
     first.wrapper.unmount()
 
     const { router } = await signIn('/', 'idah', FAKE_IDAH_EMAIL)
-    expect(router.currentRoute.value.name).toBe('my-violations')
+    expect(router.currentRoute.value.name).toBe('my-videos')
   })
 })

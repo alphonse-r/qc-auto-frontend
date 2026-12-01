@@ -451,20 +451,22 @@ describe('E1 Connexion, avec un compte IDAH', () => {
     return mounted
   }
 
-  it("l'annotateur arrive sur « Mes alertes », encore refusé, sans nom ni lien, avec « Se déconnecter »", async () => {
+  it("l'annotateur arrive sur « Contrôler mes vidéos » ; « Mes alertes » encore refusé, sans nom, avec « Se déconnecter »", async () => {
     const { wrapper, router } = await signInWithIdah(FAKE_IDAH_EMAIL)
-    expect(router.currentRoute.value.name).toBe('my-violations')
+    expect(router.currentRoute.value.name).toBe('my-videos')
     expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBe(FAKE_IDAH_TOKENS.annotateur)
     expect(useSessionStore().access).toBe('operator')
     // Le profil du serveur, sans e-mail ni nom (ligne E du backend).
     expect(useSessionStore().me).toMatchObject({ issuer: 'idah', email: null, name: null })
     expect(wrapper.find('[data-test="display-name"]').text()).toBe('Opérateur')
     // GET /me/violations ne lui est pas encore ouvert : l'état de la tâche 1.
+    await router.push('/mes-alertes')
+    await flushPromises()
     const main = wrapper.find('main')
     expect(main.find('h1').text()).toBe('Mes alertes')
     expect(main.text()).toContain('Cette page ne vous est pas ouverte.')
     expect(main.text()).toContain('Votre accès : Opérateur.')
-    expect(main.findAll('a')).toHaveLength(0)
+    expect(main.findAll('a').map((a) => a.text())).toEqual(['Contrôler mes vidéos'])
     const signOut = wrapper.findAll('header button').find((b) => b.text() === 'Se déconnecter')
     expect(signOut?.isVisible()).toBe(true)
   })

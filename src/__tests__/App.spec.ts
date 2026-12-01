@@ -139,7 +139,7 @@ describe('la coquille', () => {
     const { wrapper } = await mountAs('operator', App, '/lots')
     expect(wrapper.text()).toContain('Cette page est réservée aux project managers et aux admins.')
     expect(wrapper.text()).toContain('Votre accès : Opérateur.')
-    expect(wrapper.find('main a').text()).toBe('Voir mes alertes')
+    expect(wrapper.find('main a').text()).toBe('Contrôler mes vidéos')
   })
 
   it('marque la rubrique courante dans le menu', async () => {
