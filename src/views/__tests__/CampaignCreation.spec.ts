@@ -47,7 +47,7 @@ const MESSAGE_404 = "Ce projet ne vous est pas ouvert, ou n'existe plus. Choisis
 const MESSAGE_409 = 'Des réglages de ce nom existent déjà dans ce projet.'
 const SANS_PROJET =
   "Vous n'êtes responsable d'aucun projet : aucun réglage de contrôle ne peut être créé."
-const EN_PREPARATION = "En préparation : ces réglages ne s'appliquent encore à aucun lot."
+const EN_PREPARATION = "En préparation. Ces réglages ne s'appliquent encore à aucun lot."
 const AIDE_PROJET = "L'identifiant du projet ne se modifie plus après la création."
 const PROJET_INCONNU =
   "Aucun réglage de contrôle ne porte encore ce projet : vérifiez l'identifiant."
@@ -558,21 +558,21 @@ describe('L’état d’une campagne', () => {
     expect(cellule(wrapper, 'Campagne démo B', 'État')).toBe('En préparation')
   })
 
-  it('E9 en préparation : la phrase, et « Créée par » pour l’admin seulement', async () => {
+  it('E9 en préparation : la phrase, et « Créés par » pour l’admin seulement', async () => {
     const admin = await ouvrir('/campagnes/11', {}, 'admin')
     expect(texte(admin.wrapper)).toContain(EN_PREPARATION)
-    expect(texte(admin.wrapper)).toContain('Créée par')
+    expect(texte(admin.wrapper)).toContain('Créés par')
     admin.wrapper.unmount()
     const pm = await ouvrir('/campagnes/11')
     expect(texte(pm.wrapper)).toContain(EN_PREPARATION)
-    expect(texte(pm.wrapper)).not.toContain('Créée par')
+    expect(texte(pm.wrapper)).not.toContain('Créés par')
   })
 
-  it('E9 démarrée : « Démarrée le », et pas de « Créée par » sans auteur', async () => {
+  it('E9 démarrée : « Démarrée le », et pas de « Créés par » sans auteur', async () => {
     const { wrapper } = await ouvrir('/campagnes/3', {}, 'admin')
     expect(texte(wrapper)).toMatch(/Réglages actifs depuis le/)
     expect(texte(wrapper)).not.toContain(EN_PREPARATION)
-    expect(texte(wrapper)).not.toContain('Créée par')
+    expect(texte(wrapper)).not.toContain('Créés par')
   })
 })
 

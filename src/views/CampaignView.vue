@@ -221,12 +221,12 @@ markPageOutcome(
             sont jamais choisis d'après un nom de lot
           </li>
           <li class="chip">
-            <AppIcon name="calendar" class="size-3.5 text-slate-500" />créée le
+            <AppIcon name="calendar" class="size-3.5 text-slate-500" />créés le
             <DateTime :value="campaign.data.value.created_at" />
           </li>
           <!-- Le serveur ne rend l'auteur qu'à l'admin, et rien pour une campagne d'avant. -->
           <li v-if="campaign.data.value.created_by" class="chip">
-            <AppIcon name="user" class="size-3.5 text-slate-500" />Créée par
+            <AppIcon name="user" class="size-3.5 text-slate-500" />Créés par
             <LaunchedBy :value="campaign.data.value.created_by" />
           </li>
           <li class="chip api-text">
@@ -288,6 +288,7 @@ markPageOutcome(
     </h2>
     <p class="text-sm text-slate-700">{{ DELETE_TEXTS.noReturn }}</p>
     <p class="text-sm text-slate-700">{{ DELETE_TEXTS.reassure }}</p>
+    <p class="trace text-sm text-slate-700">{{ DELETE_TEXTS.trace }}</p>
     <div
       v-if="deleteError || deleteNotFound || deleteFailure"
       ref="deleteRefusal"

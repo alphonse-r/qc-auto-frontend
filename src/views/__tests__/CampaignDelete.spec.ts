@@ -102,6 +102,17 @@ describe('« Supprimer » : la confirmation en place', () => {
     expect(card(wrapper).text()).toContain(
       "Ils sont en préparation et ne se sont appliqués à aucun contrôle : aucun résultat n'est touché.",
     )
+    // Contrat 0.120 : la troisième phrase, après « … aucun résultat n'est touché. ».
+    expect(
+      card(wrapper)
+        .findAll('p')
+        .map((p) => p.text())
+        .slice(0, 3),
+    ).toEqual([
+      'La suppression est sans retour : ces réglages et leur historique sont effacés.',
+      "Ils sont en préparation et ne se sont appliqués à aucun contrôle : aucun résultat n'est touché.",
+      'Une trace de cette suppression est gardée un an.',
+    ])
     expect(
       card(wrapper)
         .findAll('button')

@@ -7,6 +7,8 @@ export const DELETE_TEXTS = {
   noReturn: 'La suppression est sans retour : ces réglages et leur historique sont effacés.',
   reassure:
     "Ils sont en préparation et ne se sont appliqués à aucun contrôle : aucun résultat n'est touché.",
+  /** Décision du propriétaire (contrat 0.120) : la suppression laisse une trace en base. */
+  trace: 'Une trace de cette suppression est gardée un an.',
   confirm: 'Supprimer définitivement',
   deleted: 'Réglages de contrôle supprimés',
   activated: "Ces réglages viennent d'être activés : ils ne peuvent plus être supprimés.",
