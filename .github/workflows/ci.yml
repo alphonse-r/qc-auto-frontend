@@ -5,7 +5,14 @@
 name: Controles
 
 # Jamais pull_request_target : il exécuterait le code d'une pull request avec les droits
-# du dépôt. Ce workflow n'utilise aucun secret.
+# du dépôt. Aucun travail qui tourne sur une pull request n'utilise de secret : seuls
+# « publier » (sur main) et « images-du-lundi » lisent le jeton du registre, rangé dans
+# l'environnement GitHub « registre », réservé à main.
+#
+# L'image du frontend (ADR 0011 du dossier de l'équipe) : construite, ouverte et analysée
+# à chaque PR, sans rien pousser (travail « image ») ; sur main seulement, construite de
+# nouveau, poussée, ouverte, signée, puis désignée par `frontend-main` (travail
+# « publier »). scripts/verifier-ci.mjs contrôle ces règles dans ce fichier.
 on:
   pull_request:
   push:
@@ -155,26 +162,337 @@ jobs:
       - name: Signatures du registre et attestations de provenance
         run: npm audit signatures
 
+  # L'image du frontend, construite comme la CI la publierait, sans rien pousser : elle
+  # se construit, n'emporte rien d'interdit (scripts/verifier-image.mjs, avec son
+  # témoin), pose chaque en-tête de sécurité une fois et une seule, et ne porte aucune
+  # faille haute ou critique qui a un correctif (Trivy).
+  image:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Installer Node, à la version exacte de .nvmrc
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Essais du contrôle du fichier de CI
+        run: node --test scripts/verifier-ci.essai.mjs
+
+      - name: Ce fichier de CI et les exceptions de Trivy
+        run: node scripts/verifier-ci.mjs
+
+      - name: Essais du contrôle de l'image
+        run: node --test scripts/verifier-image.essai.mjs
+
+      - name: Essais de la garde au registre
+        run: node --test scripts/garde-du-registre.essai.mjs
+
+      # Le dépôt tout juste récupéré ne contient que ce que Git versionne : un fichier
+      # non versionné ne peut pas entrer dans l'image (ADR 0011, D14).
+      - name: Construire l'image, sans la pousser
+        env:
+          PLATEFORME: linux/amd64 # le processeur du serveur (question 7 de l'ADR)
+        run: |
+          docker buildx build --load --platform "$PLATEFORME" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "fr.qc-auto.passage=$GITHUB_RUN_NUMBER" \
+            -t qc-auto-frontend:essai .
+          docker image inspect qc-auto-frontend:essai --format 'Taille : {{.Size}} octets' \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Sur plusieurs lignes à dessein : scripts/etapes-ci.mjs ne compare que les étapes
+      # d'une ligne à celles de npm run check, et celle-ci demande Docker, qu'un poste
+      # n'a pas forcément.
+      - name: Ouvrir l'image (rien d'interdit, utilisateur sans privilèges)
+        run: |
+          node scripts/verifier-image.mjs qc-auto-frontend:essai
+
+      # Le témoin : la même image, avec un node_modules/ puis un .env plantés, doit
+      # faire échouer le contrôle (code 1). Sinon le contrôle ne prouve rien.
+      - name: Témoin du contrôle de l'image
+        run: |
+          for plante in usr/share/nginx/html/node_modules/x.js usr/share/nginx/html/.env; do
+            printf 'FROM qc-auto-frontend:essai\nUSER 0\nRUN mkdir -p /%s && touch /%s\nUSER 101\n' \
+              "${plante%/*}" "$plante" | docker build -q -t qc-auto-frontend:temoin - > /dev/null
+            code=0
+            node scripts/verifier-image.mjs qc-auto-frontend:temoin > temoin.txt || code=$?
+            if [ "$code" -ne 1 ]; then
+              echo "Le témoin $plante n'a pas fait échouer le contrôle (code $code)."
+              exit 1
+            fi
+            echo "Témoin $plante : refusé, comme il faut."
+            docker image rm qc-auto-frontend:temoin > /dev/null
+          done
+
+      # Le conteneur durci, comme au serveur : il répond, sert le repli de l'interface,
+      # et pose chaque en-tête de sécurité une fois, sans HSTS (laissé au nginx du serveur).
+      - name: Le conteneur répond, avec chaque en-tête une seule fois
+        run: |
+          docker run -d --name qc-essai-frontend --read-only --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --tmpfs /tmp --tmpfs /var/cache/nginx \
+            -p 127.0.0.1:18080:8080 qc-auto-frontend:essai > /dev/null
+          for _ in $(seq 1 20); do
+            curl -s -o /dev/null http://127.0.0.1:18080/ && break
+            sleep 1
+          done
+          fautes=0
+          for chemin in / /campagnes/12 /index.html; do
+            curl -s -D entetes.txt -o page.html "http://127.0.0.1:18080$chemin"
+            grep -q '^HTTP/1.1 200' entetes.txt || { echo "$chemin : pas 200"; fautes=$((fautes + 1)); }
+            grep -q '/assets/' page.html || { echo "$chemin : pas la page de l'interface"; fautes=$((fautes + 1)); }
+            for nom in Content-Security-Policy Referrer-Policy X-Content-Type-Options \
+                       Cross-Origin-Opener-Policy Permissions-Policy Cache-Control; do
+              n=$(grep -ci "^$nom:" entetes.txt || true)
+              [ "$n" -eq 1 ] || { echo "$chemin : $nom présent $n fois"; fautes=$((fautes + 1)); }
+            done
+            if grep -qi '^strict-transport-security:' entetes.txt; then
+              echo "$chemin : HSTS posé par l'image"; fautes=$((fautes + 1))
+            fi
+            if grep -qi '^server: nginx/' entetes.txt; then
+              echo "$chemin : version de nginx annoncée"; fautes=$((fautes + 1))
+            fi
+          done
+          docker rm -f qc-essai-frontend > /dev/null
+          echo "$fautes faute(s)."
+          test "$fautes" -eq 0
+
+      - name: Installer Trivy (version et empreinte vérifiées)
+        run: |
+          curl -sSfL -o trivy.tar.gz \
+            https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz
+          echo "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf  trivy.tar.gz" | sha256sum -c -
+          tar -xzf trivy.tar.gz trivy
+          sudo mv trivy /usr/local/bin/
+          rm trivy.tar.gz
+
+      # Bloquant : une faille haute ou critique qui a un correctif. Les exceptions,
+      # datées, 30 jours au plus, sont dans .trivyignore.yaml.
+      - name: Failles de l'image (Trivy, bloquant)
+        run: |
+          set -- --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
+          if [ -f .trivyignore.yaml ]; then set -- "$@" --ignorefile .trivyignore.yaml; fi
+          trivy image "$@" qc-auto-frontend:essai
+
+      - name: Les autres failles, listées sans bloquer
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo '### Failles basses et moyennes (sans blocage)'
+            echo '```'
+            trivy image --severity LOW,MEDIUM --exit-code 0 --no-progress --quiet \
+              --format table qc-auto-frontend:essai
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # La coche exigée par la protection de main s'appelle « controles » : c'est ce
-  # travail. Il ne réussit que si les trois autres ont réussi, et échoue s'ils ont
+  # travail. Il ne réussit que si les quatre autres ont réussi, et échoue s'ils ont
   # échoué, été annulés ou sautés. always() le fait tourner dans tous les cas, exécution
   # annulée comprise : un travail sauté compterait comme réussi pour la coche exigée.
   controles:
     if: ${{ always() && github.event_name != 'schedule' }}
-    needs: [tests, qualite, build-et-audits]
+    needs: [tests, qualite, build-et-audits, image]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - name: Les trois travaux ont réussi
+      - name: Les quatre travaux ont réussi
         env:
           TESTS: ${{ needs.tests.result }}
           QUALITE: ${{ needs.qualite.result }}
           BUILD_ET_AUDITS: ${{ needs['build-et-audits'].result }}
+          IMAGE: ${{ needs.image.result }}
         run: |
-          echo "tests : $TESTS ; qualite : $QUALITE ; build-et-audits : $BUILD_ET_AUDITS"
+          echo "tests : $TESTS ; qualite : $QUALITE ; build-et-audits : $BUILD_ET_AUDITS ; image : $IMAGE"
           test "$TESTS" = success
           test "$QUALITE" = success
           test "$BUILD_ET_AUDITS" = success
+          test "$IMAGE" = success
+
+  # Sur main seulement, une fois les contrôles réussis : la seule étape qui écrit au
+  # registre. L'ordre est imposé (plan, condition 1) : pousser le tag du commit, ouvrir
+  # l'image POUSSÉE par son empreinte, la signer, et seulement alors déplacer
+  # `frontend-main`. Le serveur ne voit ainsi jamais un `frontend-main` non signé.
+  # Ses étapes s'écrivent sur plusieurs lignes : elles ne font pas partie de
+  # npm run check (scripts/etapes-ci.mjs ne compare que les étapes d'une ligne).
+  publier:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [controles]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    environment: registre
+    permissions:
+      contents: read
+      id-token: write # la signature sans clé : l'identité de ce travail, sur main
+    env:
+      PLATEFORME: linux/amd64 # le processeur du serveur (question 7 de l'ADR)
+      REGISTRE_COMPTE: ${{ vars.REGISTRE_COMPTE }}
+      REGISTRE_DEPOT: ${{ vars.REGISTRE_DEPOT }}
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Installer Node, à la version exacte de .nvmrc
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Le registre est configuré
+        env:
+          REGISTRE_JETON: ${{ secrets.REGISTRE_JETON }}
+        run: |
+          if [ -z "$REGISTRE_COMPTE" ] || [ -z "$REGISTRE_DEPOT" ] || [ -z "$REGISTRE_JETON" ]; then
+            echo "Le registre n'est pas configuré (environnement « registre » : REGISTRE_COMPTE, REGISTRE_DEPOT, REGISTRE_JETON). Rien n'est publié."
+            exit 1
+          fi
+
+      - name: Installer Trivy et cosign (versions et empreintes vérifiées)
+        run: |
+          curl -sSfL -o trivy.tar.gz \
+            https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz
+          echo "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf  trivy.tar.gz" | sha256sum -c -
+          tar -xzf trivy.tar.gz trivy
+          sudo mv trivy /usr/local/bin/
+          rm trivy.tar.gz
+          curl -sSfL -o cosign \
+            https://github.com/sigstore/cosign/releases/download/v3.1.4/cosign-linux-amd64
+          echo "424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa  cosign" | sha256sum -c -
+          sudo install -m 755 cosign /usr/local/bin/cosign
+          rm cosign
+
+      - name: Se connecter au registre
+        env:
+          REGISTRE_JETON: ${{ secrets.REGISTRE_JETON }}
+        run: |
+          printf '%s' "$REGISTRE_JETON" | docker login --username "$REGISTRE_COMPTE" --password-stdin docker.io
+
+      # Le pilote par défaut de Docker ne sait pas attacher l'inventaire (SBOM) ni la
+      # provenance : un constructeur BuildKit, épinglé par empreinte.
+      - name: Préparer le constructeur
+        run: |
+          docker buildx create --use --name qc-auto \
+            --driver docker-container \
+            --driver-opt image=moby/buildkit:v0.35.0@sha256:aa632b921ef07411d2cb77292cd34213d4f7b384001d6fceef1e1f25bf9752bb
+
+      - name: 1. Construire et pousser le tag du commit
+        id: pousser
+        run: |
+          docker buildx build --push --platform "$PLATEFORME" \
+            --sbom=true --provenance=mode=min \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "fr.qc-auto.passage=$GITHUB_RUN_NUMBER" \
+            --metadata-file meta.json \
+            -t "docker.io/$REGISTRE_DEPOT:frontend-sha-$GITHUB_SHA" .
+          empreinte=$(node -p 'JSON.parse(require("node:fs").readFileSync("meta.json", "utf8"))["containerimage.digest"]')
+          if ! printf '%s' "$empreinte" | grep -Eqx 'sha256:[0-9a-f]{64}'; then
+            echo "Empreinte illisible dans la sortie du build."
+            exit 1
+          fi
+          echo "empreinte=$empreinte" >> "$GITHUB_OUTPUT"
+
+      - name: 2. Ouvrir l'image poussée, par son empreinte
+        env:
+          EMPREINTE: ${{ steps.pousser.outputs.empreinte }}
+        run: |
+          image="docker.io/$REGISTRE_DEPOT@$EMPREINTE"
+          docker pull --platform "$PLATEFORME" "$image"
+          node scripts/verifier-image.mjs "$image"
+          set -- --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
+          if [ -f .trivyignore.yaml ]; then set -- "$@" --ignorefile .trivyignore.yaml; fi
+          trivy image "$@" "$image"
+
+      - name: 3. Signer l'empreinte, sans clé
+        env:
+          EMPREINTE: ${{ steps.pousser.outputs.empreinte }}
+        run: |
+          cosign sign --yes "docker.io/$REGISTRE_DEPOT@$EMPREINTE"
+
+      - name: 4. Désigner l'image par frontend-main
+        env:
+          EMPREINTE: ${{ steps.pousser.outputs.empreinte }}
+        run: |
+          docker buildx imagetools create \
+            -t "docker.io/$REGISTRE_DEPOT:frontend-main" "docker.io/$REGISTRE_DEPOT@$EMPREINTE"
+          {
+            echo "### Image publiée"
+            echo "- empreinte : \`$EMPREINTE\`"
+            echo "- commit : \`$GITHUB_SHA\`"
+            echo "- numéro de passage : $GITHUB_RUN_NUMBER"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Les 3 dernières images du frontend ; ne touche qu'aux images `frontend-…` (le
+      # backend garde les siennes). À blanc tant que la variable REGISTRE_GARDE de
+      # l'environnement ne vaut pas « active ».
+      - name: Garde au registre (les 3 dernières images du frontend)
+        env:
+          REGISTRE_JETON: ${{ secrets.REGISTRE_JETON }}
+          REGISTRE_GARDE: ${{ vars.REGISTRE_GARDE }}
+          REGISTRE_EMPREINTE_MAIN: ${{ steps.pousser.outputs.empreinte }}
+        run: |
+          node scripts/garde-du-registre.mjs frontend
+
+  # Le lundi : l'image désignée par frontend-main, de nouveau analysée, et les images de
+  # base comparées à ce que leur tag désigne aujourd'hui. Changer une empreinte de base
+  # reste une PR.
+  images-du-lundi:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    environment: registre
+    env:
+      REGISTRE_COMPTE: ${{ vars.REGISTRE_COMPTE }}
+      REGISTRE_DEPOT: ${{ vars.REGISTRE_DEPOT }}
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Installer Trivy (version et empreinte vérifiées)
+        run: |
+          curl -sSfL -o trivy.tar.gz \
+            https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz
+          echo "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf  trivy.tar.gz" | sha256sum -c -
+          tar -xzf trivy.tar.gz trivy
+          sudo mv trivy /usr/local/bin/
+          rm trivy.tar.gz
+
+      - name: Les images de base sont-elles encore les plus récentes ?
+        run: |
+          perimees=0
+          grep -oE '^FROM [^ ]+@sha256:[0-9a-f]{64}' Dockerfile | cut -d' ' -f2 > bases.txt
+          while read -r ligne; do
+            tag=${ligne%@*}
+            epinglee=${ligne#*@}
+            actuelle=$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}')
+            if [ "$actuelle" != "$epinglee" ]; then
+              echo "Plus récente : $tag (épinglée $epinglee, aujourd'hui $actuelle)" | tee -a "$GITHUB_STEP_SUMMARY"
+              perimees=$((perimees + 1))
+            fi
+          done < bases.txt
+          echo "$perimees image(s) de base à mettre à jour."
+          test "$perimees" -eq 0
+
+      - name: Se connecter au registre
+        if: ${{ !cancelled() }}
+        env:
+          REGISTRE_JETON: ${{ secrets.REGISTRE_JETON }}
+        run: |
+          printf '%s' "$REGISTRE_JETON" | docker login --username "$REGISTRE_COMPTE" --password-stdin docker.io
+
+      - name: Failles de l'image en service (Trivy, bloquant)
+        if: ${{ !cancelled() }}
+        run: |
+          set -- --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
+          if [ -f .trivyignore.yaml ]; then set -- "$@" --ignorefile .trivyignore.yaml; fi
+          trivy image "$@" "docker.io/$REGISTRE_DEPOT:frontend-main"
 
   # Chaque lundi : les audits seuls, sur main. Chaque étape tourne même si la précédente
   # a échoué, pour tout voir d'un coup.

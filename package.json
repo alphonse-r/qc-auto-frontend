@@ -17,7 +17,7 @@
     "test": "vitest run",
     "test:api": "vitest run --config vitest.api.config.ts",
     "test:watch": "vitest",
-    "check": "npm run lint && npm run type-check && npm run test -- --coverage && npm run build && node --test scripts/verifier-dist.essai.mjs && node scripts/verifier-dist.mjs && node --test scripts/audit-npm.essai.mjs && node scripts/audit-npm.mjs && npm audit signatures && node --test scripts/etapes-ci.essai.mjs && node scripts/etapes-ci.mjs"
+    "check": "npm run lint && npm run type-check && npm run test -- --coverage && npm run build && node --test scripts/verifier-dist.essai.mjs && node scripts/verifier-dist.mjs && node --test scripts/audit-npm.essai.mjs && node scripts/audit-npm.mjs && npm audit signatures && node --test scripts/etapes-ci.essai.mjs && node scripts/etapes-ci.mjs && node --test scripts/verifier-ci.essai.mjs && node scripts/verifier-ci.mjs && node --test scripts/verifier-image.essai.mjs && node --test scripts/garde-du-registre.essai.mjs"
   },
   "dependencies": {
     "@fontsource/montserrat": "5.3.0",
