@@ -21,8 +21,10 @@ export const MY_VIDEOS_TEXTS = {
   kept: "Ce résultat reste affiché jusqu'à ce que vous quittiez ou rechargiez la page.",
   noEntry: "Aucune vidéo de ce lot ne vous est assignée : rien n'a été contrôlé.",
   noAlert: 'Aucune alerte sur cette vidéo.',
+  // La cause peut être le temps, le nombre de vidéos par lancement, une vidéo qu'IDAH ne
+  // rend plus ou une erreur : l'écran ne sait pas laquelle (contrat 0.116).
   notControlled:
-    "Cette vidéo n'a pas pu être contrôlée dans le temps imparti. Relancez le contrôle du lot pour la contrôler.",
+    "Cette vidéo n'a pas été contrôlée cette fois. Relancez le contrôle du lot : les vidéos non contrôlées passent en premier.",
   timeout:
     'Le serveur met trop de temps à répondre. Une partie des vidéos a peut-être été contrôlée.',
 } as const

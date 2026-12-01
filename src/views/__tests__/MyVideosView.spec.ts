@@ -283,7 +283,7 @@ describe('« Contrôler mes vidéos » : le lancement', () => {
     expect(titles[2]).toBe('video_demo_003.mp4')
     expect(entries[1]!.find('.no-alert').text()).toBe('Aucune alerte sur cette vidéo.')
     expect(entries[2]!.find('.not-controlled').text()).toBe(
-      "Cette vidéo n'a pas pu être contrôlée dans le temps imparti. Relancez le contrôle du lot pour la contrôler.",
+      "Cette vidéo n'a pas été contrôlée cette fois. Relancez le contrôle du lot : les vidéos non contrôlées passent en premier.",
     )
     const alerts = entries[0]!.findAll('article.alert')
     expect(alerts.length).toBeGreaterThan(0)
