@@ -5,6 +5,7 @@ import type { ApiError } from '@/api/errors'
 import type { Me } from '@/api/types'
 import { ACCESS_LABELS, accessType, type AccessType } from '@/auth/access'
 import { can, type Action } from '@/auth/permissions'
+import { forgetRecentLots } from '@/stores/recentLots'
 
 /** setTimeout n'accepte pas plus de 2^31 - 1 millisecondes (environ 24 jours). */
 const MAX_TIMER_MS = 2_147_483_647
@@ -69,9 +70,14 @@ export const useSessionStore = defineStore('session', () => {
     expiryTimer = setTimeout(onExpire, Math.min(Math.max(remaining, 0), MAX_TIMER_MS))
   }
 
-  /** Ferme la session. `wasExpired` : l'écran de connexion dira que la session a expiré. */
+  /**
+   * Ferme la session. `wasExpired` : l'écran de connexion dira que la session a expiré.
+   * Toutes les fins de session passent ici (blocage compris) : les lots récents de l'onglet
+   * sont oubliés avec elle.
+   */
   function endSession(wasExpired = false): void {
     cancelExpiry()
+    forgetRecentLots()
     me.value = null
     expired.value = wasExpired
     blockedMessage.value = null
