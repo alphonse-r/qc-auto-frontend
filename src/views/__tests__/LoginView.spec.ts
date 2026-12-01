@@ -175,6 +175,7 @@ describe("E1 Connexion, avec le compte de l'équipe QC-auto", () => {
       login: () => Promise.reject(new TypeError('imprévu')),
       restore: async () => null,
       expire: async () => {},
+      block: async () => {},
       signOut: async () => {},
     }
     // L'écran seul, avec la pile de bulles : l'échec reste dans le formulaire (ADR 0007).

@@ -18,6 +18,11 @@ export interface ApiClientOptions {
   getToken: () => string | null
   /** Appelé sur un 401, sauf à la connexion : la session a expiré ou le jeton est refusé. */
   onUnauthenticated?: () => void
+  /**
+   * Appelé quand le serveur dit la personne bloquée (403 avec `blocked`, contrat 0.104),
+   * sauf à la connexion, qui affiche elle-même la phrase.
+   */
+  onBlocked?: (message: string) => void
   /** Délai d'une lecture, en millisecondes. */
   readTimeoutMs?: number
   /** Délai d'une route de contrôle, synchrone (contrat 0.2 : 600 secondes). */
@@ -88,8 +93,8 @@ async function readJson(response: Response): Promise<unknown> {
 }
 
 export class ApiClient {
-  private readonly options: Required<Omit<ApiClientOptions, 'onUnauthenticated'>> &
-    Pick<ApiClientOptions, 'onUnauthenticated'>
+  private readonly options: Required<Omit<ApiClientOptions, 'onUnauthenticated' | 'onBlocked'>> &
+    Pick<ApiClientOptions, 'onUnauthenticated' | 'onBlocked'>
 
   constructor(options: ApiClientOptions) {
     this.options = {
@@ -106,6 +111,11 @@ export class ApiClient {
    */
   setOnUnauthenticated(handler: (() => void) | undefined): void {
     this.options.onUnauthenticated = handler
+  }
+
+  /** Branche après coup ce qui se passe quand le serveur dit la personne bloquée. */
+  setOnBlocked(handler: ((message: string) => void) | undefined): void {
+    this.options.onBlocked = handler
   }
 
   /** Vrai si l'adresse est celle de l'API : le jeton n'est jamais envoyé ailleurs. */
@@ -209,6 +219,9 @@ export class ApiClient {
       const error = errorFromResponse(response.status, await readJson(response))
       if (error.kind === 'unauthenticated' && !options.login) {
         this.options.onUnauthenticated?.()
+      }
+      if (error.kind === 'blocked' && !options.login) {
+        this.options.onBlocked?.(error.message)
       }
       // Le délai du mandataire (504) dépassé sur un contrôle : le contrôle a peut-être
       // abouti, comme quand c'est l'écran qui abandonne. Personne ne doit le relancer.

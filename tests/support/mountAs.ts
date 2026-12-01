@@ -58,6 +58,7 @@ export async function mountAs(
     useSessionStore().startSession(fakeMe(access), () => void flow.expire())
   }
   client.setOnUnauthenticated(() => void flow.expire())
+  client.setOnBlocked((message) => void flow.block(message))
   await router.push(path)
   await router.isReady()
   const wrapper = mount(component, {

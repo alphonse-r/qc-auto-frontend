@@ -17,6 +17,11 @@ export const useSessionStore = defineStore('session', () => {
   const me = ref<Me | null>(null)
   /** Vrai après une session expirée : l'écran de connexion le dit. */
   const expired = ref(false)
+  /**
+   * La phrase du serveur quand la personne vient d'être bloquée (contrat 0.104) : la
+   * connexion l'affiche, sans « Réessayer ». En mémoire seulement, jamais dans le navigateur.
+   */
+  const blockedMessage = ref<string | null>(null)
   /** Une erreur au démarrage (service injoignable), qui empêche de savoir qui est connecté. */
   const startupError = ref<ApiError | null>(null)
   let expiryTimer: ReturnType<typeof setTimeout> | undefined
@@ -55,6 +60,7 @@ export const useSessionStore = defineStore('session', () => {
     cancelExpiry()
     me.value = value
     expired.value = false
+    blockedMessage.value = null
     startupError.value = null
     const remaining = Date.parse(value.expires_at) - Date.now()
     if (Number.isNaN(remaining)) {
@@ -68,6 +74,13 @@ export const useSessionStore = defineStore('session', () => {
     cancelExpiry()
     me.value = null
     expired.value = wasExpired
+    blockedMessage.value = null
+  }
+
+  /** Ferme la session d'une personne bloquée : la connexion dira la phrase reçue. */
+  function endBlocked(message: string): void {
+    endSession(false)
+    blockedMessage.value = message
   }
 
   function allows(action: Action): boolean {
@@ -77,12 +90,14 @@ export const useSessionStore = defineStore('session', () => {
   return {
     me,
     expired,
+    blockedMessage,
     startupError,
     access,
     displayName,
     setMe,
     startSession,
     endSession,
+    endBlocked,
     allows,
   }
 })
