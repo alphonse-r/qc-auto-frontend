@@ -1,0 +1,31 @@
+# Liste permise (ADR 0011, D4) : tout est écarté, puis seul ce qu'il faut pour construire
+# dist/ est admis. L'image finale ne garde que dist/ et la configuration de nginx ; cette
+# liste borne aussi ce que voit l'étape de construction.
+#
+# Jamais : .git, les fichiers .env, node_modules/ du poste, tests/, docs/, coverage/.
+# scripts/verifier-image.mjs les cherche dans l'image construite.
+#
+# La CI construit depuis le dépôt tout juste récupéré, et le Mac depuis `git archive` :
+# un fichier non versionné n'entre pas, même s'il traîne dans un dossier admis.
+*
+!package.json
+!package-lock.json
+!.npmrc
+!.nvmrc
+!index.html
+!env.d.ts
+!vite.config.ts
+!tsconfig.json
+!tsconfig.app.json
+!tsconfig.node.json
+!src/
+!public/
+!securite/
+!nginx/
+!scripts/en-tetes-nginx.mjs
+!scripts/verifier-dist.mjs
+# Même sous un dossier admis : ni secrets, ni tests, ni données fictives.
+**/.env*
+**/*.pem
+src/**/*.spec.ts
+src/**/__tests__
