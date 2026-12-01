@@ -62,7 +62,7 @@ describe('reprendre la session au rechargement de la page', () => {
     await expect(flow.restore()).resolves.toBeNull()
     expect(session.access).toBe('projectManager')
     expect(session.me).toMatchObject({ issuer: 'idah', email: null, name: null, right: 'lecteur' })
-    expect(session.displayName).toBe('Project manager')
+    expect(session.displayName).toBe('Project Manager')
   })
 
   it("IDAH en panne au calcul du profil : le jeton d'IDAH est gardé, l'erreur rendue pour « Réessayer »", async () => {

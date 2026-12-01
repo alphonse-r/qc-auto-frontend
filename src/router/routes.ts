@@ -19,6 +19,8 @@ import ProjectsView from '@/views/ProjectsView.vue'
 import ProjectView from '@/views/ProjectView.vue'
 import RunDetailView from '@/views/RunDetailView.vue'
 import RunViolationsView from '@/views/RunViolationsView.vue'
+import UsersView from '@/views/UsersView.vue'
+import UserView from '@/views/UserView.vue'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 import NotFoundView from '@/views/states/NotFoundView.vue'
 
@@ -170,6 +172,21 @@ export const routes: RouteRecordRaw[] = [
     name: 'stats',
     component: GlobalStatsView,
     meta: { title: 'Statistiques', access: PM_AND_ADMIN, section: 'stats' },
+  },
+  {
+    // Les personnes qui ont ouvert QC-auto, et le blocage (contrat 0.104, ADR 0008) : pour
+    // l'admin seulement ; le serveur répond 403 à tout autre appelant.
+    path: '/utilisateurs',
+    name: 'users',
+    component: UsersView,
+    meta: { title: 'Utilisateurs', access: PERMISSIONS['users.manage'], section: 'users' },
+  },
+  {
+    // Le titre de l'onglet ne porte ni nom ni e-mail (maquette e10, données personnelles).
+    path: '/utilisateurs/:userId(\\d+)',
+    name: 'user',
+    component: UserView,
+    meta: { title: 'Utilisateur', access: PERMISSIONS['users.manage'], section: 'users' },
   },
   {
     // Repli seulement : un écran refusé affiche « Accès refusé » à sa propre adresse.

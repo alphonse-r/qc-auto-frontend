@@ -34,6 +34,8 @@ const NAVIGATION: Record<AccessType, NavLink[]> = {
     { label: 'Projets', name: 'projects', section: 'projects', icon: 'folder' },
     { label: 'Lancer un contrôle', name: 'launch', section: 'launch', icon: 'play' },
     { label: 'Statistiques', name: 'stats', section: 'stats', icon: 'activity' },
+    // Les personnes et leur blocage, pour l'admin seulement (contrat 0.104).
+    { label: 'Utilisateurs', name: 'users', section: 'users', icon: 'user' },
   ],
 }
 
@@ -114,7 +116,11 @@ async function signOut(): Promise<void> {
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 "
                 @click="navigate"
-                ><AppIcon :name="link.icon" class="size-4" />{{ link.label }}</a
+                ><!-- Icônes cachées de 640 à 1279 px : le menu de l'admin y tient sur la ligne
+                du nom de l'application, comme avant l'entrée « Utilisateurs ». --><AppIcon
+                  :name="link.icon"
+                  class="size-4 sm:max-xl:hidden"
+                />{{ link.label }}</a
               >
             </RouterLink>
           </li>
@@ -128,21 +134,28 @@ async function signOut(): Promise<void> {
           data-test="avatar"
           >{{ initials }}</span
         >
-        <!-- Le nom, puis le type d'accès en étiquette (proposition tranchée le 2026-11-26) : la
-             personne sait ce qu'elle peut faire. Lu « Nom · Type », sans e-mail ; sans type
-             connu (profil que l'application ne prévoit pas), pas d'étiquette vide. -->
+        <!-- Le nom au-dessus, le type d'accès dessous (contrat 0.103) : la personne sait ce
+             qu'elle peut faire. Lu « Nom · Type », sans e-mail ; le type seul quand il n'y a pas
+             de nom ; sans type connu (profil que l'application ne prévoit pas), pas
+             d'étiquette vide. -->
         <span
           data-test="display-name"
-          class="flex items-center gap-2 text-sm leading-tight font-medium text-slate-700"
+          class="flex flex-col items-start gap-0.5 text-sm leading-tight font-medium text-slate-700"
           ><template v-if="personName"
             >{{ personName
             }}<span v-if="accessLabel" class="visually-hidden">{{ ' · ' }}</span></template
           ><span v-if="accessLabel" class="chip py-0.5 text-xs">{{ accessLabel }}</span></span
         >
-        <button type="button" class="btn btn-ghost btn-sm text-slate-600" @click="signOut">
-          <AppIcon name="log-out" class="size-4" /><span class="sr-only sm:not-sr-only"
-            >Se déconnecter</span
-          >
+        <!-- Icône seule : avec le menu de l'admin, le texte repoussait ce bloc sur une
+             deuxième ligne, à toutes les largeurs puisque le contenu plafonne à max-w-7xl
+             (revue d'ux-designer). Le nom reste lu par les lecteurs d'écran, et en info-bulle. -->
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm text-slate-600"
+          title="Se déconnecter"
+          @click="signOut"
+        >
+          <AppIcon name="log-out" class="size-4" /><span class="sr-only">Se déconnecter</span>
         </button>
       </div>
     </div>

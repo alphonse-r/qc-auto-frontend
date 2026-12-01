@@ -378,7 +378,7 @@ describe("Statistiques d'une campagne, pour le project manager : les refus et le
     expect(titre).toMatch(/^Statistiques/)
     expectServerRefusal(wrapper, {
       title: titre,
-      access: 'Project manager',
+      access: 'Project Manager',
       landing: { href: '/projets', label: 'Voir les projets' },
     })
   })

@@ -65,6 +65,8 @@ watch(account, (now, before) => {
 })
 /** Arrivée après une session expirée : affiché jusqu'à la connexion suivante. */
 const expired = computed(() => session.expired)
+/** La personne vient d'être bloquée (contrat 0.104) : la phrase du serveur, sans « Réessayer ». */
+const blocked = computed(() => session.blockedMessage)
 
 async function submit(): Promise<void> {
   // Un envoi est déjà en cours : le bouton occupé garde le focus, mais ne relance rien.
@@ -109,7 +111,9 @@ async function submit(): Promise<void> {
     }
     // Le profil refusé (403) après une connexion réussie : le jeton est déjà effacé, et le
     // mot de passe ne reste pas non plus, pour les deux comptes (revue d'architect).
-    if (error.kind === 'forbidden') {
+    // Une personne bloquée (contrat 0.104), à la connexion IDAH ou au profil : la phrase du
+    // serveur, sans « Réessayer » ; le mot de passe ne reste pas.
+    if (error.kind === 'forbidden' || error.kind === 'blocked') {
       failure.value = { message: error.message, retryable: false }
       password.value = ''
       passwordField.value?.conceal()
@@ -149,6 +153,12 @@ async function submit(): Promise<void> {
           <div v-if="expired" class="notice callout callout-warning mt-6" role="status">
             <AppIcon name="clock" class="callout-icon text-yellow-700" />
             <p>Votre session a expiré. Reconnectez-vous pour revenir à la page demandée.</p>
+          </div>
+
+          <!-- Bloquée par un admin pendant sa session : la phrase reçue, en texte, sans « Réessayer ». -->
+          <div v-if="blocked && !failure" class="blocked callout callout-danger mt-6" role="alert">
+            <AppIcon name="ban" class="callout-icon text-red-600" />
+            <p class="api-text">{{ blocked }}</p>
           </div>
 
           <!-- L'échec reste dans le formulaire, en role="alert" (ADR 0007). -->

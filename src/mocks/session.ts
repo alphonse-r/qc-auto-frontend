@@ -113,6 +113,14 @@ export const FAKE_IDAH_DOWN_EMAIL = 'idah.en.panne@exemple.test'
 export const FAKE_IDAH_PROFILE_DOWN_EMAIL = 'profil.en.panne@exemple.test'
 export const FAKE_IDAH_PROFILE_DOWN_TOKEN = 'jeton-fictif-idah-profil-en-panne'
 
+/**
+ * Une personne bloquée par un admin (contrat 0.104) : son e-mail réservé fait répondre 403
+ * « bloqué » à POST /auth/idah/login ; son jeton, la même réponse sur toute route qui
+ * exige un jeton.
+ */
+export const FAKE_BLOCKED_EMAIL = 'personne.bloquee@exemple.test'
+export const FAKE_BLOCKED_TOKEN = 'jeton-fictif-bloque'
+
 /** Durée d'une session fictive d'IDAH : le jeton d'IDAH dure un jour au plus. */
 const IDAH_SESSION_MS = 86_000 * 1000
 

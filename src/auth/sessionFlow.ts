@@ -25,6 +25,8 @@ export interface SessionFlow {
   login(email: string, password: string, returnPath: unknown, account: AccountKind): Promise<void>
   /** La session a expiré ou le jeton est refusé : retour à la connexion. */
   expire(): Promise<void>
+  /** Le serveur dit la personne bloquée : session fermée, la connexion dira pourquoi. */
+  block(message: string): Promise<void>
   /** « Se déconnecter ». */
   signOut(): Promise<void>
 }
@@ -50,6 +52,19 @@ export function createSessionFlow(api: Api, router: Router): SessionFlow {
     })
   }
 
+  /**
+   * Une seule sortie, même si plusieurs demandes reviennent bloquées en même temps ; la
+   * connexion ne relance rien d'elle-même, et ne garde pas d'adresse de retour.
+   */
+  async function block(message: string): Promise<void> {
+    if (session.me === null && readToken() === null) {
+      return
+    }
+    clearToken()
+    session.endBlocked(message)
+    await router.push({ name: 'login' })
+  }
+
   function open(me: Awaited<ReturnType<Api['getMe']>>): void {
     session.startSession(me, () => void expire())
   }
@@ -66,6 +81,12 @@ export function createSessionFlow(api: Api, router: Router): SessionFlow {
         // Le jeton gardé n'est plus valable : la personne se reconnecte.
         clearToken()
         session.endSession(true)
+        return null
+      }
+      if (isApiError(caught) && caught.kind === 'blocked') {
+        // Bloquée depuis : la connexion dit pourquoi.
+        clearToken()
+        session.endBlocked(caught.message)
         return null
       }
       // Service injoignable : le jeton est gardé, l'écran propose de réessayer.
@@ -121,7 +142,7 @@ export function createSessionFlow(api: Api, router: Router): SessionFlow {
     await router.push({ name: 'login' })
   }
 
-  return { restore, login, expire, signOut }
+  return { restore, login, expire, block, signOut }
 }
 
 /** Le cycle de la session, dans un composant. */

@@ -29,3 +29,16 @@ export function rememberLot(name: string): void {
     // Stockage indisponible : la liste n'est simplement pas gardée.
   }
 }
+
+/**
+ * Oublie les lots retenus. Appelé à toute fin de session (déconnexion, expiration,
+ * blocage) : une autre personne connectée ensuite dans le même onglet ne les voit pas
+ * (décision du propriétaire du 2026-12-01).
+ */
+export function forgetRecentLots(): void {
+  try {
+    sessionStorage.removeItem(RECENT_LOTS_STORAGE_KEY)
+  } catch {
+    // Stockage indisponible : rien n'y a été gardé.
+  }
+}

@@ -5,6 +5,7 @@ import type { ApiError } from '@/api/errors'
 import type { Me } from '@/api/types'
 import { ACCESS_LABELS, accessType, type AccessType } from '@/auth/access'
 import { can, type Action } from '@/auth/permissions'
+import { forgetRecentLots } from '@/stores/recentLots'
 
 /** setTimeout n'accepte pas plus de 2^31 - 1 millisecondes (environ 24 jours). */
 const MAX_TIMER_MS = 2_147_483_647
@@ -17,6 +18,11 @@ export const useSessionStore = defineStore('session', () => {
   const me = ref<Me | null>(null)
   /** Vrai après une session expirée : l'écran de connexion le dit. */
   const expired = ref(false)
+  /**
+   * La phrase du serveur quand la personne vient d'être bloquée (contrat 0.104) : la
+   * connexion l'affiche, sans « Réessayer ». En mémoire seulement, jamais dans le navigateur.
+   */
+  const blockedMessage = ref<string | null>(null)
   /** Une erreur au démarrage (service injoignable), qui empêche de savoir qui est connecté. */
   const startupError = ref<ApiError | null>(null)
   let expiryTimer: ReturnType<typeof setTimeout> | undefined
@@ -55,6 +61,7 @@ export const useSessionStore = defineStore('session', () => {
     cancelExpiry()
     me.value = value
     expired.value = false
+    blockedMessage.value = null
     startupError.value = null
     const remaining = Date.parse(value.expires_at) - Date.now()
     if (Number.isNaN(remaining)) {
@@ -63,11 +70,23 @@ export const useSessionStore = defineStore('session', () => {
     expiryTimer = setTimeout(onExpire, Math.min(Math.max(remaining, 0), MAX_TIMER_MS))
   }
 
-  /** Ferme la session. `wasExpired` : l'écran de connexion dira que la session a expiré. */
+  /**
+   * Ferme la session. `wasExpired` : l'écran de connexion dira que la session a expiré.
+   * Toutes les fins de session passent ici (blocage compris) : les lots récents de l'onglet
+   * sont oubliés avec elle.
+   */
   function endSession(wasExpired = false): void {
     cancelExpiry()
+    forgetRecentLots()
     me.value = null
     expired.value = wasExpired
+    blockedMessage.value = null
+  }
+
+  /** Ferme la session d'une personne bloquée : la connexion dira la phrase reçue. */
+  function endBlocked(message: string): void {
+    endSession(false)
+    blockedMessage.value = message
   }
 
   function allows(action: Action): boolean {
@@ -77,12 +96,14 @@ export const useSessionStore = defineStore('session', () => {
   return {
     me,
     expired,
+    blockedMessage,
     startupError,
     access,
     displayName,
     setMe,
     startSession,
     endSession,
+    endBlocked,
     allows,
   }
 })

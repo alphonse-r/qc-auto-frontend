@@ -175,6 +175,7 @@ describe("E1 Connexion, avec le compte de l'équipe QC-auto", () => {
       login: () => Promise.reject(new TypeError('imprévu')),
       restore: async () => null,
       expire: async () => {},
+      block: async () => {},
       signOut: async () => {},
     }
     // L'écran seul, avec la pile de bulles : l'échec reste dans le formulaire (ADR 0007).
@@ -471,11 +472,11 @@ describe('E1 Connexion, avec un compte IDAH', () => {
   // Écrans « Projets » (tests d'abord de qa) : il arrive sur « Projets », et son menu
   // commence par lui. En `it.fails` jusqu'à l'écran. Ce que le test prouvait de « Lots »
   // (le repli, faute de GET /runs pour lui) reste prouvé par LotsView.spec.
-  it('le project manager arrive sur « Projets », et « Project manager » sans nom', async () => {
+  it('le project manager arrive sur « Projets », et « Project Manager » sans nom', async () => {
     const { wrapper, router } = await signInWithIdah(FAKE_IDAH_PM_EMAIL)
     expect(router.currentRoute.value.path).toBe('/projets')
     expect(useSessionStore().access).toBe('projectManager')
-    expect(wrapper.find('[data-test="display-name"]').text()).toBe('Project manager')
+    expect(wrapper.find('[data-test="display-name"]').text()).toBe('Project Manager')
     expect(wrapper.findAll('header nav a').map((a) => a.text())).toEqual([
       'Projets',
       'Lots',

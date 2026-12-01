@@ -10,7 +10,7 @@ export const ACCESS_TYPES: readonly AccessType[] = ['operator', 'projectManager'
 /** Le libellé affiché, dans l'en-tête et sur l'écran « Accès refusé ». */
 export const ACCESS_LABELS: Record<AccessType, string> = {
   operator: 'Opérateur',
-  projectManager: 'Project manager',
+  projectManager: 'Project Manager',
   admin: 'Admin',
 }
 
@@ -26,7 +26,7 @@ const ACCESS_PLURALS: Record<AccessType, string> = {
 
 /**
  * Le type d'accès, déduit de la réponse de GET /auth/me selon la règle du contrat
- * (section 1) : droit admin = Admin ; sinon profil project_manager = Project manager ;
+ * (section 1) : droit admin = Admin ; sinon profil project_manager = Project Manager ;
  * sinon profil annotateur = Opérateur. Toute autre combinaison (profil « client »,
  * valeur inconnue) n'a pas d'accès prévu : null.
  *

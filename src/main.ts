@@ -51,6 +51,7 @@ async function start(): Promise<void> {
   useSessionStore(pinia).startupError = await flow.restore()
   // Ensuite seulement, un 401 renvoie à la connexion (au démarrage, restore() s'en charge).
   client.setOnUnauthenticated(() => void flow.expire())
+  client.setOnBlocked((message) => void flow.block(message))
 
   app.use(router)
   await router.isReady()

@@ -32,6 +32,7 @@ export type ApiErrorKind =
   | 'unavailable'
   | 'server'
   | 'unexpected'
+  | 'blocked'
 
 export const MESSAGES = {
   network: 'Impossible de joindre QC-auto. Vérifiez votre connexion.',
@@ -52,6 +53,8 @@ export const MESSAGES = {
   unavailable: 'Le service est momentanément indisponible.',
   server: 'Une erreur est survenue côté serveur.',
   unexpected: 'Réponse inattendue du serveur.',
+  /** Si le 403 d'une personne bloquée n'apporte pas de phrase (contrat 0.104). */
+  blocked: 'Votre accès à QC-auto a été bloqué par un administrateur.',
 } as const
 
 export class ApiError extends Error {
@@ -98,7 +101,11 @@ export function errorFromResponse(status: number, body: unknown): ApiError {
     case 401:
       return new ApiError('unauthenticated', MESSAGES.unauthenticated, status, detail)
     case 403:
-      return new ApiError('forbidden', MESSAGES.forbidden, status, detail)
+      // Une personne bloquée (contrat 0.104) : reconnue au champ `blocked` strictement vrai,
+      // jamais au texte ; la phrase est le `detail` reçu s'il en est un, sinon la nôtre.
+      return isBlocked(body)
+        ? new ApiError('blocked', detail ?? MESSAGES.blocked, status, detail)
+        : new ApiError('forbidden', MESSAGES.forbidden, status, detail)
     case 404:
       return new ApiError('notFound', detail ?? MESSAGES.notFound, status, detail)
     case 409:
@@ -123,6 +130,13 @@ export function errorFromResponse(status: number, body: unknown): ApiError {
         ? new ApiError('server', MESSAGES.server, status, null)
         : new ApiError('unexpected', MESSAGES.unexpected, status, null)
   }
+}
+
+/** Le corps d'un 403 porte `"blocked": true`, et seulement `true`. */
+function isBlocked(body: unknown): boolean {
+  return (
+    typeof body === 'object' && body !== null && (body as Record<string, unknown>).blocked === true
+  )
 }
 
 export function isApiError(value: unknown): value is ApiError {

@@ -595,3 +595,42 @@ export interface ProjectSummary {
 export interface ProjectList extends Page {
   projects: ProjectSummary[]
 }
+
+/**
+ * Une personne connue de QC-auto (contrat 0.104, « Les utilisateurs », admin seulement).
+ * `profile` est celui de la dernière connexion, jamais un droit ; `can_block` dit si
+ * l'écran montre « Bloquer ». Noms et e-mails : du texte, jamais gardés dans le navigateur.
+ */
+export interface User {
+  id: number
+  issuer: OpenString<'idah' | 'qc-auto'>
+  identity: string
+  name: string | null
+  email: string | null
+  profile: OpenString<'admin' | 'project_manager' | 'annotateur'>
+  first_seen_at: string
+  last_seen_at: string
+  blocked: boolean
+  blocked_at: string | null
+  can_block: boolean
+}
+
+/** Une ligne de l'historique des blocages, la plus récente d'abord. */
+export interface UserHistoryEntry {
+  action: OpenString<'block' | 'unblock'>
+  at: string
+  /** L'identité de l'admin qui a agi, jamais un e-mail. */
+  by: string
+  by_caller: boolean
+  reason: string | null
+}
+
+/** GET /users/{user_id} et la réponse des gestes : la personne et son historique. */
+export interface UserDetail extends User {
+  history: UserHistoryEntry[]
+}
+
+/** GET /users, paginée. */
+export interface UserList extends Page {
+  users: User[]
+}
