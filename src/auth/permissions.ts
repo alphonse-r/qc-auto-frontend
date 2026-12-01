@@ -49,6 +49,11 @@ export const PERMISSIONS = {
    * campagnes (contrat 0.67, ligne R) ; le serveur filtre ses chiffres.
    */
   'campaign.stats': ['projectManager', 'admin'],
+  /**
+   * E10, E11 : les personnes qui ont ouvert QC-auto, et leur blocage (contrat 0.104,
+   * ADR 0008). Le serveur répond 403 à tout autre appelant, session d'IDAH comprise.
+   */
+  'users.manage': ['admin'],
   /** E5 : proposer l'option « Développeur » du filtre. Le serveur filtre de toute façon. */
   'violations.filterDeveloper': ['admin'],
 } as const satisfies Record<string, readonly AccessType[]>
