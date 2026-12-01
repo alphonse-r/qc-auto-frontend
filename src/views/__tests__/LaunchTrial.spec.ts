@@ -2,6 +2,7 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import App from '@/App.vue'
+import { RULES } from '@/mocks/fixtures/rules'
 import type { FakeReply } from '@/mocks/transport'
 import { mountAs } from '../../../tests/support/mountAs'
 
@@ -221,6 +222,127 @@ describe('Admin : la case « Contrôle d’essai »', () => {
   })
 })
 
+/** Toutes les routes de lancement, comptées ; les essais répondent comme le faux serveur. */
+function watchRoutes() {
+  const calls: string[] = []
+  const overrides: Overrides = {}
+  for (const source of ['dataset', 'entry', 'file', 'upload']) {
+    overrides[`POST /runs/${source}`] = () => {
+      calls.push(`runs/${source}`)
+      return { status: 503, body: { detail: 'x' } }
+    }
+    overrides[`POST /trials/${source}`] = () => {
+      calls.push(`trials/${source}`)
+      return ok(trialBody())
+    }
+  }
+  return { calls, overrides }
+}
+
+async function fillSource(wrapper: VueWrapper, index: number) {
+  await wrapper.findAll('input[name="source"]')[index]!.setValue(true)
+  const fields = wrapper.findAll('main form input[type="text"]')
+  if (index === 0) await fields[0]!.setValue('LOT_DEMO_01')
+  if (index === 1) {
+    await fields[0]!.setValue('LOT_DEMO_01')
+    await fields[1]!.setValue('demo_01')
+  }
+  if (index === 2) await fields[0]!.setValue('lot_demo_01.upd')
+  if (index === 3) {
+    const input = wrapper.find('#upload-file')
+    Object.defineProperty(input.element, 'files', { value: [new File(['x'], 'lot.upd')] })
+    await input.trigger('change')
+  }
+}
+
+describe('Une case cochée au clic n’enregistre jamais', () => {
+  it.each([
+    [0, 'dataset'],
+    [1, 'entry'],
+    [2, 'file'],
+    [3, 'upload'],
+  ])('source %i (%s) : /trials/ seulement', async (index, source) => {
+    const { calls, overrides } = watchRoutes()
+    const { wrapper } = await open('admin', '/lancer', overrides)
+    await fillSource(wrapper, index)
+    expect((box(wrapper).element as HTMLInputElement).checked).toBe(true)
+    await submit(wrapper)
+    expect(calls).toEqual([`trials/${source}`])
+  })
+
+  it('double clic, case cochée : un seul essai, aucun /runs/', async () => {
+    const { calls, overrides } = watchRoutes()
+    const { wrapper } = await open('admin', '/lancer', overrides)
+    await setLot(wrapper, 'LOT_DEMO_01')
+    void wrapper.find('main form').trigger('submit')
+    void wrapper.find('main form').trigger('submit')
+    await flushPromises()
+    expect(calls).toEqual(['trials/dataset'])
+  })
+
+  it('double clic, case décochée : un seul contrôle enregistré, pas deux', async () => {
+    const { calls, overrides } = watchRoutes()
+    const { wrapper } = await open('admin', '/lancer', overrides)
+    await box(wrapper).setValue(false)
+    await setLot(wrapper, 'LOT_DEMO_01')
+    void wrapper.find('main form').trigger('submit')
+    void wrapper.find('main form').trigger('submit')
+    await flushPromises()
+    expect(calls).toEqual(['runs/dataset'])
+  })
+
+  it('« Réessayer » après un essai refusé, case cochée : /trials/ encore', async () => {
+    const calls: string[] = []
+    const { wrapper } = await open('admin', '/lancer', {
+      'POST /runs/dataset': () => {
+        calls.push('runs')
+        return { status: 201, body: {} }
+      },
+      'POST /trials/dataset': () => {
+        calls.push('trials')
+        return { status: 503, body: { busy: 'server' }, headers: { 'Retry-After': '5' } }
+      },
+    })
+    await setLot(wrapper, 'LOT_DEMO_01')
+    await submit(wrapper)
+    await wrapper.find('.busy-failure button.retry').trigger('click')
+    await flushPromises()
+    expect(calls).toEqual(['trials', 'trials'])
+  })
+
+  it('après un contrôle enregistré réussi, le clic suivant est un essai', async () => {
+    const calls: string[] = []
+    const { wrapper } = await open('admin', '/lancer', {
+      'POST /trials/dataset': () => {
+        calls.push('trials')
+        return ok(trialBody())
+      },
+    })
+    await box(wrapper).setValue(false)
+    await setLot(wrapper, 'LOT_DEMO_01')
+    await submit(wrapper)
+    expect(wrapper.find('.success').exists()).toBe(true)
+    await submit(wrapper)
+    expect(calls).toEqual(['trials'])
+    expect(wrapper.find('.trial-result').exists()).toBe(true)
+  })
+
+  it('décochée, puis quitter l’écran et revenir : la case est cochée, le clic est un essai', async () => {
+    const { calls, overrides } = watchRoutes()
+    const { wrapper, router } = await open('admin', '/lancer', overrides)
+    await box(wrapper).setValue(false)
+    await router.push('/lots')
+    await flushPromises()
+    router.back()
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('launch')
+    expect((box(wrapper).element as HTMLInputElement).checked).toBe(true)
+    await setLot(wrapper, 'LOT_DEMO_01')
+    await submit(wrapper)
+    expect(calls).toEqual(['trials/dataset'])
+  })
+})
+
 describe('Le résultat d’un essai s’efface', () => {
   it.each([
     ['la source', async (w: VueWrapper) => w.findAll('input[name="source"]')[2]!.setValue(true)],
@@ -437,6 +559,25 @@ describe('Le journal et les alertes d’un essai', () => {
     expect(wrapper.find('select.rule-filter').exists()).toBe(false)
   })
 
+  it('le titre d’une alerte : celui de la note de la règle, lu au catalogue', async () => {
+    const { wrapper } = await open('admin', '/lancer?lot=LOT_DEMO_01')
+    await submit(wrapper)
+    await wrapper.find('select.rule-filter').setValue('TRK_KEYFRAME_SPACING')
+    const title = wrapper.find('table.trial-alerts .title').text()
+    expect(title.startsWith('Images-clés trop espacées')).toBe(true)
+    expect(wrapper.find('label[for="trial-rule-filter"]').text()).toBe('Règle')
+  })
+
+  it('sans catalogue : la description de la règle rendue par l’essai', async () => {
+    const { wrapper } = await open('admin', '/lancer?lot=LOT_DEMO_01', {
+      'GET /rules': { status: 503, body: { detail: 'x' } },
+    })
+    await submit(wrapper)
+    await wrapper.find('select.rule-filter').setValue('TRK_KEYFRAME_SPACING')
+    const description = RULES.find((rule) => rule.code === 'TRK_KEYFRAME_SPACING')!.description
+    expect(wrapper.find('table.trial-alerts .title').text().startsWith(description)).toBe(true)
+  })
+
   it('les avertissements du serveur, comme du texte', async () => {
     const { wrapper } = await open('admin', '/lancer?lot=LOT_DEMO_01', {
       'POST /trials/dataset': ok(trialBody({ warnings: ['<b>Avertissement</b> exemple'] })),
@@ -589,6 +730,10 @@ describe('Project manager : « Lancer un essai »', () => {
     expect(launchButton(wrapper).text()).toBe("Lancer l'essai")
     expect(main(wrapper).text()).toContain("Un lot d'un de vos projets.")
     expect(main(wrapper).text()).not.toContain('Pour tester. En production')
+    // L'encadré du haut le dit déjà : pas de répétition dans l'aide du formulaire.
+    expect(main(wrapper).text()).not.toContain(
+      "Aucune note n'est déposée dans IDAH depuis cet écran.",
+    )
   })
 
   it('pas de case, et jamais /runs/ : lot ou vidéo partent en essai (contrat 0.110)', async () => {
