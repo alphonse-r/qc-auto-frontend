@@ -195,8 +195,10 @@ markPageOutcome(
                   <span
                     v-if="user.blocked"
                     class="inline-flex items-center gap-1.5 rounded-full bg-slate-800 px-2.5 py-0.5 text-xs font-medium text-white"
-                    ><AppIcon name="ban" class="size-3.5" />Bloqué<template v-if="user.blocked_at">
-                      depuis le <DateTime :value="user.blocked_at" /></template
+                    ><AppIcon name="ban" class="size-3.5" /><!-- Un seul nœud dans le badge flex :
+                    sinon l'écart du flex s'ajoute à l'espace avant la date. --><span
+                      >Bloqué<template v-if="user.blocked_at">
+                        depuis le <DateTime :value="user.blocked_at" /></template></span
                   ></span>
                   <span v-else class="text-slate-600">Non bloqué</span>
                 </td>

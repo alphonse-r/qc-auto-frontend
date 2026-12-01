@@ -327,7 +327,10 @@ describe('E11 Utilisateur : bloquer', () => {
   it('le formulaire en place : la phrase, le motif obligatoire, le compteur, le focus au champ', async () => {
     const { wrapper } = await open('/utilisateurs/12')
     await openForm(wrapper)
+    // Un seul « Bloquer » à l'écran : celui de la carte ; « Annuler » à côté.
+    expect(headerButtons(wrapper)).toEqual([])
     const form = wrapper.find('main form.gesture-form')
+    expect(form.findAll('button').map((b) => b.text())).toEqual(['Bloquer', 'Annuler'])
     expect(form.find('p').text()).toBe(
       'La personne ne pourra plus ouvrir QC-auto. Le contrôle à la soumission dans IDAH, lui, continue pour ses vidéos.',
     )
@@ -411,10 +414,15 @@ describe('E11 Utilisateur : bloquer', () => {
       "Le blocage n'a pas été fait : ce compte est déjà bloqué, c'est le vôtre, ou c'est le dernier compte admin actif.",
     )
     expect(main(wrapper).text()).not.toContain('Utilisateur déjà bloqué')
-    expect(headerButtons(wrapper)).toEqual(['Débloquer'])
-    // Le geste n'est plus proposé : ni champ, ni bouton d'envoi ; « Annuler » referme.
+    // Le geste n'est plus proposé : ni champ, ni bouton d'envoi ; « Fermer », rien à annuler.
     expect(wrapper.find('#motif').exists()).toBe(false)
-    expect(wrapper.findAll('main form button').map((b) => b.text())).toEqual(['Annuler'])
+    expect(wrapper.findAll('main form button').map((b) => b.text())).toEqual(['Fermer'])
+    // La carte ouverte, le bouton de l'en-tête est caché ; à la fermeture, l'état relu.
+    expect(headerButtons(wrapper)).toEqual([])
+    await wrapper.find('main form .cancel').trigger('click')
+    await flushPromises()
+    expect(headerButtons(wrapper)).toEqual(['Débloquer'])
+    expect(document.activeElement).toBe(wrapper.find('main button.gesture').element)
   })
 
   it.each([
@@ -455,6 +463,8 @@ describe('E11 Utilisateur : bloquer', () => {
     await openForm(wrapper)
     await send(wrapper, 'Motif exemple')
     expect(wrapper.find('main .gesture-error').text()).toMatch(/^Le blocage n'a pas été fait/)
+    await wrapper.find('main form .cancel').trigger('click')
+    await flushPromises()
     expect(headerButtons(wrapper)).toEqual(['Débloquer'])
   })
 
@@ -494,6 +504,7 @@ describe('E11 Utilisateur : bloquer', () => {
     )
     expect(error.find('a').attributes('href')).toBe('/utilisateurs')
     expect(wrapper.find('#motif').exists()).toBe(false)
+    expect(wrapper.findAll('main form button').map((b) => b.text())).toEqual(['Fermer'])
     expect(main(wrapper).text()).not.toContain('Utilisateur 12 inconnu')
   })
 

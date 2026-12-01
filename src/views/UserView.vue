@@ -219,13 +219,13 @@ markPageOutcome(
         </ul>
       </div>
     </div>
-    <div v-if="person && (canBlock || canUnblock)" class="self-start">
+    <!-- Caché tant que la carte du motif est ouverte : elle porte son propre bouton. -->
+    <div v-if="person && (canBlock || canUnblock) && !gesture" class="self-start">
       <BaseButton
         ref="headerButton"
         class="gesture"
         variant="secondary"
         :icon="canUnblock ? 'check' : 'ban'"
-        :aria-expanded="gesture !== null ? 'true' : 'false'"
         @click="openForm(canUnblock ? 'unblock' : 'block')"
         >{{ canUnblock ? 'Débloquer' : 'Bloquer' }}</BaseButton
       >
@@ -253,7 +253,7 @@ markPageOutcome(
   <template v-else-if="person">
     <div class="space-y-6">
       <div v-if="person.blocked" class="blocked-since callout callout-warning" role="status">
-        <AppIcon name="ban" class="callout-icon text-amber-600" />
+        <AppIcon name="ban" class="callout-icon text-yellow-700" />
         <p>
           Accès bloqué<template v-if="person.blocked_at">
             depuis le <DateTime :value="person.blocked_at" /></template
@@ -328,9 +328,10 @@ markPageOutcome(
             :busy="sending"
             >{{ gesture === 'block' ? 'Bloquer' : 'Débloquer' }}</BaseButton
           >
-          <BaseButton type="button" variant="ghost" size="sm" class="cancel" @click="cancel"
-            >Annuler</BaseButton
-          >
+          <!-- « Fermer » quand il n'y a plus rien à annuler (geste plus proposé, personne effacée). -->
+          <BaseButton type="button" variant="ghost" size="sm" class="cancel" @click="cancel">{{
+            gestureOffered && !sendNotFound ? 'Annuler' : 'Fermer'
+          }}</BaseButton>
         </div>
       </form>
 

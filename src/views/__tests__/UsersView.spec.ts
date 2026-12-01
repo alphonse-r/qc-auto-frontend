@@ -70,6 +70,10 @@ describe('E10 Utilisateurs : la liste', () => {
       ['QC-auto', 'Admin', 'Non bloqué'],
       ['IDAH', 'Opérateur', expect.stringMatching(/^Bloqué depuis le 21 nov\. 2026/)],
     ])
+    // Le texte du badge est un seul nœud : l'écart du flex ne double pas l'espace avant la date.
+    const badge = wrapper.find('main tbody tr:last-child td.blocking > span')
+    expect(badge.element.children).toHaveLength(2)
+    expect(badge.element.children[1]!.textContent).toMatch(/^Bloqué depuis le 21 nov\. 2026/)
     expect(wrapper.find('main [data-page-count]').text()).toBe('5 personnes')
   })
 
