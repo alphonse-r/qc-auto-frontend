@@ -175,3 +175,18 @@ describe('Le faux serveur : POST /runs/assigned', () => {
     expect(await createTestApi('admin').api.listRuns({ limit: 50, offset: 0 })).toEqual(before)
   })
 })
+
+describe('Une réponse de POST /runs/assigned mal formée', () => {
+  it.each([undefined, null, {}, 'liste'])('entries %j : réponse inattendue', async (entries) => {
+    const { api } = createTestApi('operator', {
+      overrides: {
+        'POST /runs/assigned': () => {
+          const body: Record<string, unknown> = { dataset: 'LOT_DEMO_01', items_limit: 200 }
+          if (entries !== undefined) body.entries = entries
+          return { status: 200, body }
+        },
+      },
+    })
+    await expect(api.launchAssignedRun(MY_LOT_DEMO)).rejects.toMatchObject({ kind: 'unexpected' })
+  })
+})

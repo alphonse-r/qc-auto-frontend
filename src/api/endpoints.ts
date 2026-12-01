@@ -166,11 +166,18 @@ export function createApi(client: ApiClient) {
      * Contrôler les vidéos assignées dans un lot (contrat 0.115) : enregistré, sans note ;
      * le délai d'un contrôle.
      */
-    launchAssignedRun: (datasetId: string) =>
-      client.request<AssignedResult>('POST', '/runs/assigned', {
+    launchAssignedRun: async (datasetId: string) => {
+      const result = await client.request<AssignedResult>('POST', '/runs/assigned', {
         json: { dataset_id: datasetId },
         control: true,
-      }),
+      })
+      // Sans liste `entries`, la réponse est mal formée : réponse inattendue (suggestion
+      // d'architect), plutôt qu'une erreur dans l'écran.
+      if (!Array.isArray((result as { entries?: unknown } | null)?.entries)) {
+        throw new ApiError('unexpected', MESSAGES.unexpected, 200, null)
+      }
+      return result
+    },
 
     listDatasets: (page: PageRequest & ProjectFilter, signal?: AbortSignal) =>
       withProject(page.project, () =>
