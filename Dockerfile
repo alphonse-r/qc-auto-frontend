@@ -32,8 +32,10 @@ RUN npm run build \
     && test "$(wc -l < en-tetes.conf)" -eq "$(($(wc -l < en-tetes-complets.conf) - 1))"
 
 # --- Exécution ---------------------------------------------------------------------
-# L'image officielle de nginx, variante Alpine « slim » (sans njs ni curl), à la
-# version du nginx du serveur (1.30.8). nginxinc/nginx-unprivileged:1.30, d'abord
+# L'image officielle de nginx, variante Alpine « slim » (sans njs ni curl), en 1.30.8,
+# la version de nginx.org prévue pour le serveur. Tant que nginx.org est bloqué depuis
+# le serveur, celui-ci tourne le nginx d'Ubuntu (1.28.3) : sans effet sur cette image,
+# qui vit dans son propre conteneur. nginxinc/nginx-unprivileged:1.30, d'abord
 # retenue, n'est pas reconstruite à temps : elle portait nginx 1.30.6 et des paquets
 # Debian non corrigés, et Trivy bloquait la PR. Mesuré le 2026-12-03 (Trivy 0.76.2),
 # après mise à jour des paquets : alpine-slim, 0 faille, 43 Mo ; nginx-unprivileged
