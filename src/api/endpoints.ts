@@ -2,6 +2,7 @@ import { apiPath, type ApiClient } from '@/api/client'
 import { ApiError, MESSAGES } from '@/api/errors'
 import { isProjectId } from '@/labels/project'
 import type {
+  DatasetEntryList,
   TeamAccount,
   TeamAccountList,
   AssignedResult,
@@ -180,6 +181,17 @@ export function createApi(client: ApiClient) {
       }
       return result
     },
+
+    /**
+     * Les vidéos d'un lot (contrat 0.127), pour choisir une vidéo dans une liste.
+     * `datasetId` est l'identifiant du lot dans IDAH. Le serveur ne rend à un annotateur
+     * que ses vidéos ; l'écran ne filtre rien.
+     */
+    listDatasetEntries: (datasetId: string, page: PageRequest, signal?: AbortSignal) =>
+      client.request<DatasetEntryList>('GET', apiPath`/datasets/${datasetId}/entries`, {
+        query: { ...page },
+        signal,
+      }),
 
     listDatasets: (page: PageRequest & ProjectFilter, signal?: AbortSignal) =>
       withProject(page.project, () =>

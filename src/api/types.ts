@@ -361,6 +361,20 @@ export interface Dataset {
 }
 
 /** GET /datasets : la route lit toute la liste dans IDAH, puis trie et découpe (contrat 0.89). */
+/** Une vidéo d'un lot (contrat 0.127) : ni nom de personne, ni assignation. */
+export interface DatasetEntry {
+  entry_id: string
+  /** Le nom de la vidéo, ou null s'il n'est pas affichable. */
+  name: string | null
+  /** L'étape dans IDAH, lue à la demande, ou null. */
+  step: string | null
+}
+
+/** GET /datasets/{dataset_id}/entries, paginée (200 par défaut, 500 au plus). */
+export interface DatasetEntryList extends Page {
+  entries: DatasetEntry[]
+}
+
 export interface DatasetList extends Page {
   datasets: Dataset[]
 }

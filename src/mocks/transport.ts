@@ -37,6 +37,7 @@ import {
   type CampaignRecord,
 } from '@/mocks/fixtures/campaigns'
 import { USERS, type UserRecord } from '@/mocks/fixtures/users'
+import { ENTRIES, OPERATOR_IDENTITY } from '@/mocks/fixtures/entries'
 import { ACCOUNTS, type AccountRecord } from '@/mocks/fixtures/accounts'
 import {
   ASSIGNED_ITEMS_LIMIT,
@@ -198,6 +199,8 @@ const IDAH_ASKING_ROUTES = [
   'POST /trials/entry',
   // L'opérateur liste ses lots en cours et contrôle ses vidéos (contrat 0.115).
   'GET /me/datasets',
+  // Les vidéos d'un lot (contrat 0.127), lues avec le jeton de la session.
+  'GET /datasets/:datasetId/entries',
   'POST /runs/assigned',
   'POST /campaigns',
   'POST /campaigns/:campaignId/start',
@@ -919,7 +922,11 @@ function trialBusy(busy: 'server' | 'caller'): FakeReply {
 function trialLotRefusal(access: AccessType | null, datasetId: string): FakeReply | null {
   if (datasetId === BUSY_SERVER_LOT) return trialBusy('server')
   if (datasetId === NO_BUSY_LOT) return detail(503, 'Base de données indisponible')
-  const project = TRIAL_LOT_PROJECTS.get(datasetId)
+  // Un lot fictif nommé pour l'essai, ou un lot de GET /datasets désigné par son
+  // identifiant, tel que la liste du choix du lot l'envoie (contrat 0.127).
+  const project =
+    TRIAL_LOT_PROJECTS.get(datasetId) ??
+    DATASETS.find((dataset) => dataset.dataset_id === datasetId)?.project_id
   if (project === undefined && access !== 'admin') return detail(404, TRIAL_NOT_FOUND)
   if (access === 'projectManager' && !PM_PROJECTS.includes(project!)) {
     return detail(404, TRIAL_NOT_FOUND)
@@ -1319,6 +1326,49 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       })
     },
     { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/datasets/:datasetId/entries',
+    // Contrat 0.127 : l'admin, toutes les vidéos ; le project manager, celles d'un lot de
+    // ses projets (revérifié) ; un annotateur, seulement les siennes, d'un de ses lots. Un lot
+    // inconnu ou fermé : le même 404. Triées par nom (les null en dernier), puis entry_id.
+    ({ params, query, access, idahDown }) => {
+      const limit = Number(query.get('limit') ?? 200)
+      const offset = Number(query.get('offset') ?? 0)
+      if (!Number.isInteger(limit) || limit < 1 || limit > 500) return validationError('limit')
+      if (!Number.isInteger(offset) || offset < 0) return validationError('offset')
+      if (idahDown) return IDAH_ERROR
+      const id = params.datasetId!
+      const managed = DATASETS.find((d) => d.dataset_id === id)
+      const mine = MY_DATASETS.find((d) => d.dataset_id === id)
+      const all = ENTRIES.get(id) ?? []
+      let visible: typeof all
+      if (access === 'admin' && (managed || mine)) visible = all
+      else if (access === 'projectManager' && managed && PM_PROJECTS.includes(managed.project_id))
+        visible = all
+      else if (access === 'operator' && mine)
+        visible = all.filter((e) => e.assignee === OPERATOR_IDENTITY)
+      else return detail(404, 'Lot introuvable dans IDAH')
+      const byId = (a: { entry_id: string }, b: { entry_id: string }) =>
+        a.entry_id.localeCompare(b.entry_id)
+      const sorted = [
+        ...visible
+          .filter((e) => e.name !== null)
+          .sort((a, b) => a.name!.localeCompare(b.name!) || byId(a, b)),
+        ...visible.filter((e) => e.name === null).sort(byId),
+      ]
+      return json(200, {
+        total: sorted.length,
+        limit,
+        offset,
+        entries: sorted
+          .slice(offset, offset + limit)
+          .map(({ entry_id, name, step }) => ({ entry_id, name, step })),
+      })
+    },
+    { allowed: ['admin', 'projectManager', 'operator'] },
   ],
 
   [
