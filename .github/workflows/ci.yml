@@ -269,6 +269,9 @@ jobs:
           echo "$fautes faute(s)."
           test "$fautes" -eq 0
 
+      # Trivy 0.76.2 : la 0.77.0 a moins de sept jours (règle de l'équipe). Chaque appel
+      # coupe l'annonce des nouvelles versions et l'envoi de statistiques d'usage : aucun
+      # appel réseau qui ne sert pas à l'analyse.
       - name: Installer Trivy (version et empreinte vérifiées)
         run: |
           curl -sSfL -o trivy.tar.gz \
@@ -284,7 +287,7 @@ jobs:
         run: |
           set -- --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
           if [ -f .trivyignore.yaml ]; then set -- "$@" --ignorefile .trivyignore.yaml; fi
-          trivy image "$@" qc-auto-frontend:essai
+          trivy image --skip-version-check --disable-telemetry "$@" qc-auto-frontend:essai
 
       - name: Les autres failles, listées sans bloquer
         if: ${{ !cancelled() }}
@@ -292,7 +295,7 @@ jobs:
           {
             echo '### Failles basses et moyennes (sans blocage)'
             echo '```'
-            trivy image --severity LOW,MEDIUM --exit-code 0 --no-progress --quiet \
+            trivy image --skip-version-check --disable-telemetry --severity LOW,MEDIUM --exit-code 0 --no-progress --quiet \
               --format table qc-auto-frontend:essai
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -412,7 +415,7 @@ jobs:
           node scripts/verifier-image.mjs "$image"
           set -- --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
           if [ -f .trivyignore.yaml ]; then set -- "$@" --ignorefile .trivyignore.yaml; fi
-          trivy image "$@" "$image"
+          trivy image --skip-version-check --disable-telemetry "$@" "$image"
 
       - name: 3. Signer l'empreinte, sans clé
         env:
@@ -498,7 +501,7 @@ jobs:
         run: |
           set -- --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
           if [ -f .trivyignore.yaml ]; then set -- "$@" --ignorefile .trivyignore.yaml; fi
-          trivy image "$@" "docker.io/$REGISTRE_DEPOT:frontend-main"
+          trivy image --skip-version-check --disable-telemetry "$@" "docker.io/$REGISTRE_DEPOT:frontend-main"
 
   # Chaque lundi : les audits seuls, sur main. Chaque étape tourne même si la précédente
   # a échoué, pour tout voir d'un coup.
