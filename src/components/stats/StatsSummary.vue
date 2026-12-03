@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import type { OpenAlerts, Rule, StatsActivity, StatsDay } from '@/api/types'
 import AppIcon from '@/components/base/AppIcon.vue'
@@ -24,6 +25,11 @@ const props = defineProps<{
   openAlerts: OpenAlerts
   /** Le catalogue des règles, ou null s'il n'a pas pu être lu. */
   catalogue: readonly Rule[] | null
+  /**
+   * Les filtres du détail des alertes de l'écran (demande 5) : chaque règle d'« Alertes
+   * par règle » y mène, filtrée sur elle.
+   */
+  alertsQuery: Record<string, string | undefined>
 }>()
 
 /**
@@ -193,7 +199,11 @@ function failedRunsWarning(count: number): string {
             class="description api-text block text-[13px] text-slate-600"
             >{{ rulesByCode.get(row.code)!.description }}</span
           >
-          <code class="code-chip">{{ row.code }}</code>
+          <RouterLink
+            :to="{ name: 'stats-alerts', query: { ...alertsQuery, regle: row.code } }"
+            class="rule-alerts-link"
+            ><code class="code-chip">{{ row.code }}</code></RouterLink
+          >
           <span v-if="ruleOutOfCatalogue(row.code)" class="remark block text-[13px] text-slate-600">
             règle sortie du catalogue</span
           >

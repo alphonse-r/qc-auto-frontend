@@ -24,6 +24,7 @@ import { useStatsExport } from '@/composables/useStatsExport'
 import { useStatsPeriod } from '@/composables/useStatsPeriod'
 import { campaignName, NO_CAMPAIGN_LABEL } from '@/labels/campaign'
 import { isProjectId, projectLabel } from '@/labels/project'
+import { ALERTS_TEXTS } from '@/labels/statsAlerts'
 import { useProjectNamesStore } from '@/stores/projectNames'
 import { statsFileName } from '@/utils/saveFile'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
@@ -173,6 +174,12 @@ const linkQuery = computed(() =>
     : { du: period.queryFrom.value, au: period.queryTo.value },
 )
 
+/** Les filtres du détail des alertes : le projet et la période de l'adresse. */
+const alertsQuery = computed(() => ({
+  ...linkQuery.value,
+  ...(project.value.id === null ? {} : { projet: project.value.id }),
+}))
+
 /** Les boutons de téléchargement attendent la fin de la demande et d'un autre téléchargement. */
 const exportsInactive = computed(() => stats.loading.value || exporter.running.value !== null)
 
@@ -222,6 +229,13 @@ markPageOutcome(
       /></span>
       <h1 tabindex="-1" class="page-title api-text">{{ title }}</h1>
     </div>
+    <!-- Le détail des alertes, avec le même projet et la même période (demande 5). -->
+    <RouterLink
+      v-if="!refused && !project.invalid"
+      :to="{ name: 'stats-alerts', query: alertsQuery }"
+      class="open-alerts btn btn-secondary self-start no-underline"
+      ><AppIcon name="list-checks" class="size-4" />{{ ALERTS_TEXTS.open }}</RouterLink
+    >
   </div>
 
   <EmptyState v-if="project.invalid" icon="search">Projet introuvable.</EmptyState>
@@ -263,6 +277,7 @@ markPageOutcome(
       :activity="stats.data.value.activity"
       :open-alerts="stats.data.value.open_alerts"
       :catalogue="rules"
+      :alerts-query="alertsQuery"
     >
       <template #export="{ table }">
         <StatsExportButton

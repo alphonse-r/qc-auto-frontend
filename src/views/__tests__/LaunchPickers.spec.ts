@@ -91,6 +91,14 @@ describe('Le choix d’un lot', () => {
     expect(document.activeElement).toBe(wrapper.find('main .lot-search').element)
   })
 
+  it('un lot sans nom choisi : « Lot choisi » dit son identifiant', async () => {
+    const { wrapper } = await open()
+    await chooseLot(wrapper, 'Lot sans nom')
+    expect(wrapper.find('main .lot-chosen').text()).toBe(
+      'Lot choisi : 0190a0b1-0000-7000-8000-0000000000d3',
+    )
+  })
+
   it('la recherche, dans la page : nom, projet, identifiant ; le compte suit', async () => {
     const { wrapper } = await open()
     const total = wrapper.findAll('main .lot-list label').length
@@ -340,6 +348,76 @@ describe('Le choix d’une vidéo', () => {
     await wrapper.find('main button.back-to-list').trigger('click')
     await flushPromises()
     expect(document.activeElement).toBe(wrapper.find('main .entry-search').element)
+  })
+
+  it('sans vidéo choisie : la phrase, et le focus sur la recherche des vidéos', async () => {
+    const { wrapper } = await open()
+    await entrySource(wrapper)
+    await chooseLot(wrapper, 'LOT_DEMO_01')
+    await submit(wrapper)
+    expect(wrapper.find('main .entry-picker .field-error').text()).toBe(
+      "Indiquez l'identifiant de la vidéo.",
+    )
+    expect(document.activeElement).toBe(wrapper.find('main .entry-search').element)
+  })
+
+  it('l’identifiant de la vidéo collé part tel quel', async () => {
+    const bodies: unknown[] = []
+    const { wrapper } = await open('admin', '/lancer', {
+      'POST /trials/entry': ({ json }: { json: unknown }) => {
+        bodies.push(json)
+        return { status: 503, body: {} }
+      },
+    })
+    await entrySource(wrapper)
+    await chooseLot(wrapper, 'LOT_DEMO_01')
+    await wrapper.find('main button.paste-entry').trigger('click')
+    await flushPromises()
+    await wrapper.find('main .entry-picker input[type="text"]').setValue('video-collee-7')
+    await submit(wrapper)
+    expect(bodies).toEqual([{ dataset_id: LOT_101, entry_id: 'video-collee-7' }])
+  })
+
+  it('une erreur arrivée trop tard pour l’ancien lot ne s’affiche pas', async () => {
+    const late = held({ status: 503, body: { detail: 'x' } })
+    const { wrapper } = await open('admin', '/lancer', {
+      [`GET /datasets/${LOT_101}/entries`]: late.handler,
+    })
+    await entrySource(wrapper)
+    await chooseLot(wrapper, 'LOT_DEMO_01')
+    await chooseLot(wrapper, 'LOT_DEMO_02')
+    late.release()
+    await flushPromises()
+    expect(wrapper.find('main .entries-error').exists()).toBe(false)
+    expect(wrapper.find('main .entry-list').text()).toContain('video_demo_04.mp4')
+  })
+
+  it('vidéo collée, laissée vide : la phrase, et le focus sur le champ collé', async () => {
+    const { wrapper } = await open()
+    await entrySource(wrapper)
+    await chooseLot(wrapper, 'LOT_DEMO_01')
+    await wrapper.find('main button.paste-entry').trigger('click')
+    await flushPromises()
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await submit(wrapper)
+    expect(document.activeElement).toBe(
+      wrapper.find('main .entry-picker input[type="text"]').element,
+    )
+  })
+
+  it('un lot sans nom : ses vidéos portent son identifiant pour titre', async () => {
+    const { wrapper } = await open('admin', '/lancer', {
+      'GET /datasets/0190a0b1-0000-7000-8000-0000000000d3/entries': entries({
+        entry_id: 'e1',
+        name: 'v.mp4',
+        step: 'review',
+      }),
+    })
+    await entrySource(wrapper)
+    await chooseLot(wrapper, 'Lot sans nom')
+    expect(wrapper.find('main .entry-picker .field-label').text()).toBe(
+      'Vidéo de 0190a0b1-0000-7000-8000-0000000000d3',
+    )
   })
 
   it('un lot collé : la vidéo se colle aussi', async () => {

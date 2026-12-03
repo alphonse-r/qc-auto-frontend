@@ -27,6 +27,7 @@ import { useStatsExport } from '@/composables/useStatsExport'
 import { useStatsPeriod } from '@/composables/useStatsPeriod'
 import { campaignErrorText, campaignName } from '@/labels/campaign'
 import { formatNumber, plural } from '@/labels/format'
+import { ALERTS_TEXTS } from '@/labels/statsAlerts'
 import { statsFileName } from '@/utils/saveFile'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
@@ -58,6 +59,13 @@ const period = useStatsPeriod()
 const { queryFrom, queryTo, addressValid } = period
 
 const campaignId = computed(() => Number(route.params.campaignId))
+/** Les filtres du détail des alertes : ces réglages, et la période de l'adresse. */
+const alertsQuery = computed(() => ({
+  reglages: String(campaignId.value),
+  ...(period.queryFrom.value === undefined
+    ? {}
+    : { du: period.queryFrom.value, au: period.queryTo.value }),
+}))
 
 /** La période demandée au tableau par lot : celle que les statistiques ont rendue. */
 const datasetsPeriod = ref<StatsPeriodRequest>({})
@@ -270,6 +278,13 @@ markPageOutcome(
       /></span>
       <h1 tabindex="-1" class="page-title">Statistiques · {{ title }}</h1>
     </div>
+    <!-- Le détail des alertes de ces réglages, sur la même période (demande 5). -->
+    <RouterLink
+      v-if="!refused && !missing"
+      :to="{ name: 'stats-alerts', query: alertsQuery }"
+      class="open-alerts btn btn-secondary self-start no-underline"
+      ><AppIcon name="list-checks" class="size-4" />{{ ALERTS_TEXTS.open }}</RouterLink
+    >
   </div>
 
   <StatsPeriodForm
@@ -313,6 +328,7 @@ markPageOutcome(
     :activity="stats.data.value.activity"
     :open-alerts="stats.data.value.open_alerts"
     :catalogue="rules"
+    :alerts-query="alertsQuery"
   >
     <template #last-run>
       <!-- Sans contrôle, les compteurs restent, à zéro, avec la phrase (plan, section 2). -->
