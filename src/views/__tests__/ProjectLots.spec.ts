@@ -26,7 +26,8 @@ import {
  * - après « Derniers contrôles », une page de `GET /datasets?project=…` (50 lots), avec sa
  *   pagination propre, `?page_lots=`, indépendante de `?page=` (précision 3) ;
  * - chaque lot : son nom en texte, ou « nom illisible » sans lien (précision 1) ; son statut,
- *   « En attente », « En cours », « Terminé », ou « – » pour toute autre valeur ; un lien
+ *   « En attente », « En cours », « Terminé », ou « État inconnu » pour toute autre valeur
+ *   (palette des états, demande 1 de décembre) ; un lien
  *   vers son historique par `lotRoute` (`?projet=` pour le project manager, le nom seul pour
  *   l'admin) ;
  * - la phrase sur le statut lu dans IDAH ; vide, « Aucun lot dans ce projet pour l'instant. » ;
@@ -42,7 +43,7 @@ const CAMPAGNES = 'GET /campaigns'
 const RUNS = 'GET /runs'
 const PROJETS = 'GET /projects'
 const TITRE_DE_LA_ZONE = 'Lots du projet'
-const TIRET = '–'
+const INCONNU = 'État inconnu'
 const PHRASE_DU_STATUT = "Statut lu dans IDAH à l'instant : il ne change rien aux contrôles."
 const VIDE = "Aucun lot dans ce projet pour l'instant."
 const NOM_ILLISIBLE = 'nom illisible'
@@ -121,7 +122,7 @@ describe('L’écran d’un projet : « Lots du projet »', () => {
     ])
   })
 
-  it('pour lui : chaque lot, son nom et son statut ; « nom illisible » et « – »', async () => {
+  it('pour lui : chaque lot, son nom et son statut ; « nom illisible » et « État inconnu »', async () => {
     const { wrapper } = await ouvrir('/projets/101')
     const textes = rangees(wrapper).map((r) => r.text())
     expect(textes).toHaveLength(3)
@@ -130,7 +131,7 @@ describe('L’écran d’un projet : « Lots du projet »', () => {
     expect(textes[1]).toContain('LOT_DEMO_02')
     expect(textes[1]).toContain('Terminé')
     expect(textes[2]).toContain(NOM_ILLISIBLE)
-    expect(textes[2]).toContain(TIRET)
+    expect(textes[2]).toContain(INCONNU)
   })
 
   it('pour lui : le lien vers l’historique porte le projet ; un lot sans nom n’en a pas', async () => {
@@ -152,13 +153,13 @@ describe('L’écran d’un projet : « Lots du projet »', () => {
     ])
   })
 
-  it('les trois statuts d’IDAH, et « – » pour toute autre valeur', async () => {
+  it('les trois statuts d’IDAH, et « État inconnu » pour toute autre valeur', async () => {
     const statuts = ['pending', 'in_progress', 'completed', null, 'archived', 'Completed', 3]
     const { wrapper } = await ouvrir('/projets/101', {
       [LOTS]: page(statuts.map((s, i) => lot(i, `LOT_STATUT_${i}`, s))),
     })
     const textes = rangees(wrapper).map((r) => r.text())
-    const attendus = ['En attente', 'En cours', 'Terminé', TIRET, TIRET, TIRET, TIRET]
+    const attendus = ['En attente', 'En cours', 'Terminé', INCONNU, INCONNU, INCONNU, INCONNU]
     expect(textes).toHaveLength(attendus.length)
     textes.forEach((t, i) => expect(t, `LOT_STATUT_${i}`).toContain(attendus[i]))
     for (const t of textes.slice(3)) {
@@ -169,13 +170,13 @@ describe('L’écran d’un projet : « Lots du projet »', () => {
   // Trouvé par architect à la revue de c44d527 : le statut se lisait dans un objet ordinaire,
   // dont les noms hérités rendaient le texte d'une fonction ou « [object Object] ». Test à
   // part, pour que le précédent garde sa preuve ; la marque se retire avec le correctif.
-  it('un statut qui nomme ce qu’un objet hérite : « – », rien d’autre', async () => {
+  it('un statut qui nomme ce qu’un objet hérite : « État inconnu », rien d’autre', async () => {
     const statuts = ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']
     const { wrapper } = await ouvrir('/projets/101', {
       [LOTS]: page(statuts.map((s, i) => lot(i, `LOT_HERITE_${i}`, s))),
     })
     const statutsAffiches = rangees(wrapper).map((r) => r.findAll('td').at(-1)?.text())
-    expect(statutsAffiches).toEqual(statuts.map(() => TIRET))
+    expect(statutsAffiches).toEqual(statuts.map(() => INCONNU))
     expect(lots(wrapper).text()).not.toMatch(/function|native code|\[object|\{\}/)
   })
 
