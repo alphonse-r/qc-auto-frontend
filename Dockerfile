@@ -32,10 +32,23 @@ RUN npm run build \
     && test "$(wc -l < en-tetes.conf)" -eq "$(($(wc -l < en-tetes-complets.conf) - 1))"
 
 # --- Exécution ---------------------------------------------------------------------
-# nginx publié par NGINX, déjà prévu pour tourner sans root, sur le port 8080
-# (utilisateur 101). Choix justifié au plan (§3).
-FROM nginxinc/nginx-unprivileged:1.30@sha256:ec0f7ecb1fbd84959ac114e65fb36074ffc97d4d51db0f18ee925162d889dcef
+# L'image officielle de nginx, variante Alpine « slim » (sans njs ni curl), à la
+# version du nginx du serveur (1.30.8). nginxinc/nginx-unprivileged:1.30, d'abord
+# retenue, n'est pas reconstruite à temps : elle portait nginx 1.30.6 et des paquets
+# Debian non corrigés, et Trivy bloquait la PR. Mesuré le 2026-12-03 (Trivy 0.76.2),
+# après mise à jour des paquets : alpine-slim, 0 faille, 43 Mo ; nginx-unprivileged
+# Alpine, 6 hautes ou critiques sur nginx lui-même ; nginx-unprivileged Debian, aucune
+# corrigeable mais nginx 1.30.6 et 322 Mo.
+FROM nginx:1.30.8-alpine-slim@sha256:e9eaa7298465eab06d618c51556fdcf3fb5061f9ff40bd28ee898fbd7ee7f900
 
+# Les correctifs publiés depuis la base, à chaque construction : une base épinglée par
+# empreinte ne reçoit rien d'elle-même (la tâche du lundi dit quand une base plus
+# récente existe ; Trivy refuse une faille corrigeable restée).
+RUN apk upgrade --no-cache
+
+# Notre nginx.conf remplace celui de l'image : sans root, sans écrire ailleurs que dans
+# /tmp (le système de fichiers est en lecture seule au serveur), sur le port 8080.
+COPY nginx/nginx.conf /etc/nginx/nginx.conf
 COPY nginx/qc-auto.conf /etc/nginx/conf.d/default.conf
 COPY --from=construction /app/en-tetes.conf /etc/nginx/qc-auto-en-tetes.conf
 COPY --from=construction /app/dist /usr/share/nginx/html
@@ -44,5 +57,9 @@ COPY --from=construction /app/dist /usr/share/nginx/html
 # (`docker buildx build --label …`), sans argument de build.
 LABEL org.opencontainers.image.title="qc-auto-frontend"
 
+# L'utilisateur nginx de l'image (101), sans privilèges. nginx est lancé directement :
+# les scripts de démarrage de l'image officielle, qui réécriraient la configuration,
+# ne tournent pas.
 USER 101
 EXPOSE 8080
+ENTRYPOINT ["nginx", "-g", "daemon off;"]

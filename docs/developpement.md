@@ -246,7 +246,9 @@ signatures. Tout doit être vert avant de proposer une branche.
 ## L'image du frontend
 
 Le serveur sert le frontend depuis une **image Docker** : une archive figée qui ne
-contient que `dist/`, un nginx qui tourne sans privilèges (port 8080, utilisateur 101) et
+contient que `dist/`, un nginx qui tourne sans privilèges (image officielle `nginx`,
+variante Alpine _slim_, paquets mis à jour à chaque construction ; port 8080, utilisateur
+101, configuration dans `nginx/`) et
 les en-têtes de sécurité fabriqués au build (`Dockerfile` et `nginx/qc-auto.conf`,
 décision ADR 0011 du dossier de l'équipe). L'adresse de l'API y est `/api`, un chemin de
 la même origine : la même image sert sur n'importe quel serveur.
