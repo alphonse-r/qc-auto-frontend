@@ -269,6 +269,22 @@ jobs:
           echo "$fautes faute(s)."
           test "$fautes" -eq 0
 
+      # La base des failles de Trivy (des données publiques, aucun secret) se garde d'une
+      # exécution à l'autre, sous une clé du jour : Trivy vérifie lui-même qu'elle est à
+      # jour avant de s'en servir, et la retélécharge sinon. Un cache écrit par une pull
+      # request ne sert qu'à elle (portée de GitHub) ; publier et images-du-lundi, qui
+      # analysent l'image signée, n'en lisent aucun.
+      - name: Le jour, pour la clé du cache de Trivy
+        id: jour
+        run: echo "jour=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Garder la base des failles de Trivy
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/trivy/db
+          key: trivy-db-${{ steps.jour.outputs.jour }}
+          restore-keys: trivy-db-
+
       # Trivy 0.76.2 : la 0.77.0 a moins de quatorze jours, l'âge minimal que demande le
       # plan de déploiement pour une version d'outil (elle le sera le 2026-12-15). Chaque
       # appel coupe l'annonce des nouvelles versions et l'envoi de statistiques d'usage :
