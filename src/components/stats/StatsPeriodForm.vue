@@ -59,6 +59,8 @@ const fieldId = useId()
       </p>
     </div>
     <BaseButton type="submit">Afficher</BaseButton>
+    <!-- Un geste à côté d'« Afficher » (« Effacer les filtres » du détail des alertes). -->
+    <slot name="actions" />
     <p class="help basis-full text-sm text-slate-600">
       Les jours sont comptés en temps universel (UTC).
     </p>

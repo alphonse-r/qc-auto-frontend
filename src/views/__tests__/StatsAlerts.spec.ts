@@ -265,6 +265,21 @@ describe('Le détail des alertes : les filtres', () => {
     })
   })
 
+  // Revue d'écran d'ux-designer : un seul « Retour », celui du fil d'Ariane ; « Effacer les
+  // filtres » dans le formulaire, à côté d'« Afficher ».
+  it('un seul « Retour » ; « Effacer les filtres » à côté d’« Afficher », qui garde la période', async () => {
+    const { wrapper, router } = await open(`/statistiques/alertes${PERIOD}&lot=LOT_A&regle=R`)
+    const backs = wrapper.findAll('main button, main a').filter((b) => b.text().includes('Retour'))
+    expect(backs).toHaveLength(1)
+    const form = wrapper.find('main form.period')
+    const clear = form.find('button.clear-filters')
+    expect(clear.text()).toBe('Effacer les filtres')
+    expect(clear.element.previousElementSibling?.textContent?.trim()).toBe('Afficher')
+    await clear.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ du: '2026-11-01', au: '2026-11-30' })
+  })
+
   it('les listes : projets, réglages et règles de l’appelant, « Tous » d’abord', async () => {
     const { wrapper } = await open(`/statistiques/alertes${PERIOD}`)
     const texts = (name: string) =>

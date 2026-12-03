@@ -6,7 +6,6 @@ import { useApi } from '@/api'
 import { type ApiError, toApiError } from '@/api/errors'
 import type { Rule, StatsViolation, StatsViolationList } from '@/api/types'
 import AppIcon from '@/components/base/AppIcon.vue'
-import BackButton from '@/components/common/BackButton.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -176,9 +175,6 @@ markPageOutcome(
   <BreadcrumbNav
     :items="[{ label: 'Statistiques', to: { name: 'stats' } }, { label: ALERTS_TEXTS.title }]"
   />
-  <div class="mb-3">
-    <BackButton :fallback="{ name: 'stats' }" />
-  </div>
   <div class="page-header">
     <div class="flex min-w-0 items-start gap-4">
       <span class="icon-tile mt-0.5 hidden sm:grid"
@@ -256,12 +252,12 @@ markPageOutcome(
           autocomplete="off"
         />
       </div>
+      <template #actions>
+        <button type="button" class="clear-filters link-button pb-2.5 text-sm" @click="clear">
+          {{ ALERTS_TEXTS.clear }}
+        </button>
+      </template>
     </StatsPeriodForm>
-    <p class="-mt-6 mb-6">
-      <button type="button" class="clear-filters link-button text-sm" @click="clear">
-        {{ ALERTS_TEXTS.clear }}
-      </button>
-    </p>
     <p v-if="rejected || filters === null" class="filter-invalid field-error mb-6" role="alert">
       {{ ALERTS_TEXTS.invalid }}
     </p>
