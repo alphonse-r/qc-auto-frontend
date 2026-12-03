@@ -127,7 +127,7 @@ defineExpose({
             autocomplete="off"
           />
         </div>
-        <p class="entry-count text-sm text-slate-500 tabular-nums" aria-live="polite">
+        <p class="entry-count pb-2.5 text-sm text-slate-500 tabular-nums" aria-live="polite">
           <template v-if="total > 0">{{
             countText(filtered.length, total, 'vidéo', 'vidéos')
           }}</template>

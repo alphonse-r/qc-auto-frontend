@@ -101,7 +101,7 @@ defineExpose({
             autocomplete="off"
           />
         </div>
-        <p class="lot-count text-sm text-slate-500 tabular-nums" aria-live="polite">
+        <p class="lot-count pb-2.5 text-sm text-slate-500 tabular-nums" aria-live="polite">
           <template v-if="lots.data.value">{{
             countText(filtered.length, all.length, 'lot', 'lots')
           }}</template>
