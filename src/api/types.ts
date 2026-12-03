@@ -184,6 +184,30 @@ export interface AssignedResult {
   items_limit: number
 }
 
+/**
+ * Une alerte du détail des statistiques (contrat 0.128, GET /stats/violations) : la forme
+ * d'une alerte d'un contrôle, sans note, avec le contrôle, le lot et le réglage. La
+ * sévérité et le destinataire se lisent dans GET /rules. `annotator` est un e-mail.
+ */
+export interface StatsViolation extends Omit<Violation, 'note'> {
+  run_id: number
+  dataset: string
+  campaign: { id: number; name: string } | null
+}
+
+/** GET /stats/violations, paginée (50 par défaut, 200 au plus). */
+export interface StatsViolationList extends Page {
+  violations: StatsViolation[]
+}
+
+/** Les filtres du détail des alertes, tous facultatifs. */
+export interface StatsViolationFilter {
+  campaign_id?: number
+  dataset?: string
+  rule?: string
+  annotator?: string
+}
+
 /** GET /runs/{run_id} (section 3). */
 export interface Run extends WithLaunchedBy {
   run_id: number

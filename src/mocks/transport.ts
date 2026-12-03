@@ -199,6 +199,8 @@ const IDAH_ASKING_ROUTES = [
   'POST /trials/entry',
   // L'opérateur liste ses lots en cours et contrôle ses vidéos (contrat 0.115).
   'GET /me/datasets',
+  // Le détail des alertes (contrat 0.128) : comme GET /stats, les projets de la session.
+  'GET /stats/violations',
   // Les vidéos d'un lot (contrat 0.127), lues avec le jeton de la session.
   'GET /datasets/:datasetId/entries',
   'POST /runs/assigned',
@@ -1010,6 +1012,31 @@ function assignedResult(datasetId: string): AssignedResult {
   }
 }
 
+/**
+ * La clé de tri du détail des alertes (contrat 0.128) : réglage, lot, règle, vidéo, image,
+ * puis l'ordre d'enregistrement. Les nombres sont alignés pour se comparer comme du texte.
+ */
+function statsRowKey(row: {
+  campaign: { name: string } | null
+  dataset: string
+  rule: string
+  media: string | null
+  frame: number | null
+  run_id: number
+  order: number
+}): string {
+  const pad = (n: number) => String(n).padStart(9, '0')
+  return [
+    row.campaign?.name ?? '',
+    row.dataset,
+    row.rule,
+    row.media ?? '',
+    pad(row.frame ?? 0),
+    pad(row.run_id),
+    pad(row.order),
+  ].join('\u0001')
+}
+
 /** Les routes du faux serveur : « MÉTHODE /chemin », avec des paramètres « :nom ». */
 
 /** L'admin fictif qui appelle les routes des utilisateurs (l'appelant des tests). */
@@ -1689,6 +1716,77 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
         total: campaigns.length,
         ...page,
         campaigns: campaigns.slice(page.offset, page.offset + page.limit),
+      })
+    },
+    { allowed: ['projectManager', 'admin'] },
+  ],
+
+  [
+    'GET',
+    '/stats/violations',
+    // Contrat 0.128 : les alertes une par une, dans le périmètre et avec les droits de
+    // GET /stats (projets, période sur le début du contrôle), plus des filtres. Limite du
+    // faux : ses statistiques viennent d'autres données, les comptes ne se recoupent pas.
+    (request) => {
+      const { query, access } = request
+      const period = periodOf(query)
+      if (isReply(period)) return period
+      const limit = Number(query.get('limit') ?? 50)
+      const offset = Number(query.get('offset') ?? 0)
+      if (!Number.isInteger(limit) || limit < 1 || limit > 200) return validationError('limit')
+      if (!Number.isInteger(offset) || offset < 0) return validationError('offset')
+      const project = projectOf(query)
+      if (isReply(project)) return project
+      const campaignParam = query.get('campaign_id')
+      if (campaignParam !== null && !/^\d+$/.test(campaignParam)) {
+        return validationError('campaign_id')
+      }
+      const refused = statsGate(request)
+      if (refused) return refused
+      const filter = {
+        campaign: campaignParam === null ? null : Number(campaignParam),
+        dataset: query.get('dataset'),
+        rule: query.get('rule'),
+        annotator: query.get('annotator'),
+      }
+      const rows = Object.values(RUNS)
+        .filter(
+          (run) =>
+            runVisibleTo(access, run) &&
+            (project === null || run.platform_project_id === project) &&
+            run.started_at.slice(0, 10) >= period.from &&
+            run.started_at.slice(0, 10) <= period.to,
+        )
+        .flatMap((run) => {
+          const record = request.campaigns.find((c) => c.name === run.campaign)
+          const campaign = record ? { id: record.id, name: record.name } : null
+          return visibleViolations(RUN_VIOLATIONS[run.run_id]!, access).map(
+            ({ note: _note, ...violation }, order) => {
+              void _note
+              return { ...violation, run_id: run.run_id, dataset: run.dataset, campaign, order }
+            },
+          )
+        })
+        .filter(
+          (row) =>
+            (filter.campaign === null || row.campaign?.id === filter.campaign) &&
+            (filter.dataset === null || row.dataset === filter.dataset) &&
+            (filter.rule === null || row.rule === filter.rule) &&
+            (filter.annotator === null || row.annotator === filter.annotator),
+        )
+        .map((row) => ({ row, key: statsRowKey(row) }))
+        // Par unités de code, comme une clé : localeCompare ignorerait le séparateur.
+        .sort((a, b) => (a.key < b.key ? -1 : 1))
+        .map(({ row }) => row)
+        .map(({ order: _order, ...row }) => {
+          void _order
+          return row
+        })
+      return json(200, {
+        total: rows.length,
+        limit,
+        offset,
+        violations: rows.slice(offset, offset + limit),
       })
     },
     { allowed: ['projectManager', 'admin'] },
