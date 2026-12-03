@@ -269,10 +269,10 @@ jobs:
           echo "$fautes faute(s)."
           test "$fautes" -eq 0
 
-      # Trivy 0.76.2 : la 0.77.0 a moins d'une semaine. Règle du plan de déploiement :
-      # quatorze jours pour adopter un outil, une semaine pour une montée de version
-      # décidée. Chaque appel coupe l'annonce des nouvelles versions et l'envoi de
-      # statistiques d'usage : aucun appel réseau qui ne sert pas à l'analyse.
+      # Trivy 0.76.2 : la 0.77.0 a moins de quatorze jours, l'âge minimal que demande le
+      # plan de déploiement pour une version d'outil (elle le sera le 2026-12-15). Chaque
+      # appel coupe l'annonce des nouvelles versions et l'envoi de statistiques d'usage :
+      # aucun appel réseau qui ne sert pas à l'analyse.
       - name: Installer Trivy (version et empreinte vérifiées)
         run: |
           curl -sSfL -o trivy.tar.gz \
