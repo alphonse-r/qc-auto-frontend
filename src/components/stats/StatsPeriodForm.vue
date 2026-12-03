@@ -24,6 +24,8 @@ const fieldId = useId()
     novalidate
     @submit.prevent="emit('submit')"
   >
+    <!-- D'autres filtres, appliqués par le même « Afficher » (le projet, demande 5). -->
+    <slot />
     <div class="field">
       <label :for="`${fieldId}-du`" class="field-label">Du</label>
       <input

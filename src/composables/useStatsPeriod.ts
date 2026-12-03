@@ -19,7 +19,7 @@ export interface StatsPeriod {
   /** Les refus à afficher : ceux du formulaire, sinon ceux de l'adresse. */
   errors: ComputedRef<PeriodErrors>
   /** « Afficher » : la période passe dans l'adresse, sauf si elle est refusée. */
-  apply: () => Promise<void>
+  apply: (extra?: Record<string, string | null>) => Promise<void>
 }
 
 /**
@@ -62,10 +62,18 @@ export function useStatsPeriod(): StatsPeriod {
     formErrors.value = null
   })
 
-  async function apply(): Promise<void> {
+  /**
+   * Applique la période, et les autres filtres du même formulaire (`extra` : une valeur
+   * null retire son paramètre de l'adresse), en une seule navigation.
+   */
+  async function apply(extra: Record<string, string | null> = {}): Promise<void> {
     const from = fromInput.value.trim()
     const to = toInput.value.trim()
     const query = { ...route.query }
+    for (const [key, value] of Object.entries(extra)) {
+      if (value === null) delete query[key]
+      else query[key] = value
+    }
     // Une autre période repart de la première page de chaque tableau : l'ancienne
     // pourrait être vide.
     delete query.page

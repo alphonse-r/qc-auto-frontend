@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, ref, useId, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { useApi } from '@/api'
@@ -88,6 +88,32 @@ const catalogue = useResource((signal) => api.listRules(signal))
  */
 let catalogueRequested = false
 
+/*
+ * Le filtre par projet (demande 5 de décembre) : une liste « Tous les projets », puis les
+ * projets de l'appelant, appliquée par le même « Afficher » que la période, dans
+ * `?projet=`. Le serveur ne fait que restreindre : l'écran ne vérifie rien de plus.
+ */
+const projectFieldId = useId()
+const projectInput = ref(project.value.id ?? '')
+watch(
+  () => project.value.id,
+  (id) => (projectInput.value = id ?? ''),
+)
+const projectChoices = computed(() => {
+  const id = project.value.id
+  // L'écran d'un projet ne propose que lui, et « Tous les projets » pour en sortir : rien
+  // d'un autre projet ne s'y lit (précision 7 de qa).
+  if (id !== null) return [{ id, label: projectLabel(names.nameOf(id), id) }]
+  return (projectList.data.value?.projects ?? []).map((p) => ({
+    id: p.platform_project_id,
+    label: projectLabel(p.name, p.platform_project_id),
+  }))
+})
+
+function applyFilters(): void {
+  void period.apply({ projet: projectInput.value === '' ? null : projectInput.value })
+}
+
 function load(): Promise<void> {
   queue.clear()
   stats.reset()
@@ -102,8 +128,11 @@ function load(): Promise<void> {
     catalogueRequested = true
     void catalogue.reload()
   }
+  // La liste des projets nourrit le filtre de l'ensemble, et le nom d'un projet que la
+  // session ne connaît pas encore : lue une fois par cet écran, et seulement alors.
   const id = project.value.id
-  if (id !== null && !names.knows(id) && !projectList.data.value && !projectList.loading.value) {
+  const needed = id === null || !names.knows(id)
+  if (needed && !projectList.data.value && !projectList.loading.value) {
     void projectList.reload()
   }
   return queue.enqueue(() => stats.reload())
@@ -202,8 +231,18 @@ markPageOutcome(
     v-model:from="period.fromInput.value"
     v-model:to="period.toInput.value"
     :errors="period.errors.value"
-    @submit="period.apply"
-  />
+    @submit="applyFilters"
+  >
+    <div class="field">
+      <label :for="projectFieldId" class="field-label">Projet</label>
+      <select :id="projectFieldId" v-model="projectInput" class="project-filter input">
+        <option value="">Tous les projets</option>
+        <option v-for="choice in projectChoices" :key="choice.id" :value="choice.id">
+          {{ choice.label }}
+        </option>
+      </select>
+    </div>
+  </StatsPeriodForm>
 
   <LoadingState v-if="stats.loading.value" label="Chargement des statistiques…" />
 
