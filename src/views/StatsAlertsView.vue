@@ -30,6 +30,7 @@ import {
   placeOf,
   readFilters,
 } from '@/labels/statsAlerts'
+import { DOCS_TEXTS } from '@/labels/docs'
 import { lotRoute } from '@/router/lotLink'
 import { useProjectNamesStore } from '@/stores/projectNames'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
@@ -370,6 +371,11 @@ markPageOutcome(
                       <dd>
                         <span class="api-text">{{ titleOf(row.rule) }}</span>
                         <code class="code-chip ms-2">{{ row.rule }}</code>
+                        <RouterLink
+                          :to="{ name: 'docs', hash: `#${row.rule}` }"
+                          class="understand-rule ms-2"
+                          >{{ DOCS_TEXTS.understand }}</RouterLink
+                        >
                       </dd>
                       <dt class="font-semibold text-slate-700">Destinataire</dt>
                       <dd>

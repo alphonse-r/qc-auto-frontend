@@ -132,6 +132,18 @@ async function signOut(): Promise<void> {
       </nav>
 
       <div v-if="session.me" class="me ms-auto flex items-center gap-3">
+        <!-- « Docs », pour les trois profils, comme une aide, pas une entrée du menu (maquette
+             e13 : le menu de l'admin ne tient pas une septième entrée). Le mot se lit à partir
+             de 1280 px ; en dessous, l'info-bulle et le lecteur d'écran le disent. -->
+        <RouterLink
+          :to="{ name: 'docs' }"
+          class="docs-link btn btn-ghost btn-sm text-slate-600 no-underline"
+          title="Docs"
+          :aria-current="route.name === 'docs' ? 'page' : undefined"
+          ><AppIcon name="file" class="size-4" /><span class="sr-only xl:not-sr-only"
+            >Docs</span
+          ></RouterLink
+        >
         <span
           class="hidden size-9 place-items-center rounded-full bg-brand-600 text-xs font-semibold text-white sm:grid"
           aria-hidden="true"
