@@ -204,6 +204,8 @@ jobs:
       # qui le dit en une ligne). La liste se lit sans détection de renommage : un fichier
       # déplacé de src/ vers docs/ compte aussi sous son ancien nom. Sur main, ou si la base
       # lue n'est pas celle de la pull request, la liste reste vide : l'image se construit.
+      # Les pas suivants ne sautent que sur un « non » écrit : une sortie absente (un
+      # identifiant de pas mal recopié, par exemple) fait construire.
       - name: La pull request touche-t-elle l'image ?
         id: perimetre
         env:
@@ -220,7 +222,7 @@ jobs:
       # Le dépôt tout juste récupéré ne contient que ce que Git versionne : un fichier
       # non versionné ne peut pas entrer dans l'image (ADR 0011, D14).
       - name: Construire l'image, sans la pousser
-        if: steps.perimetre.outputs.construire == 'oui'
+        if: steps.perimetre.outputs.construire != 'non'
         env:
           PLATEFORME: linux/amd64 # le processeur du serveur (question 7 de l'ADR)
         run: |
@@ -235,14 +237,14 @@ jobs:
       # d'une ligne à celles de npm run check, et celle-ci demande Docker, qu'un poste
       # n'a pas forcément.
       - name: Ouvrir l'image (rien d'interdit, utilisateur sans privilèges)
-        if: steps.perimetre.outputs.construire == 'oui'
+        if: steps.perimetre.outputs.construire != 'non'
         run: |
           node scripts/verifier-image.mjs qc-auto-frontend:essai
 
       # Le témoin : la même image, avec un node_modules/ puis un .env plantés, doit
       # faire échouer le contrôle (code 1). Sinon le contrôle ne prouve rien.
       - name: Témoin du contrôle de l'image
-        if: steps.perimetre.outputs.construire == 'oui'
+        if: steps.perimetre.outputs.construire != 'non'
         run: |
           for plante in usr/share/nginx/html/node_modules/x.js usr/share/nginx/html/.env; do
             printf 'FROM qc-auto-frontend:essai\nUSER 0\nRUN mkdir -p /%s && touch /%s\nUSER 101\n' \
@@ -260,7 +262,7 @@ jobs:
       # Le conteneur durci, comme au serveur : il répond, sert le repli de l'interface,
       # et pose chaque en-tête de sécurité une fois, sans HSTS (laissé au nginx du serveur).
       - name: Le conteneur répond, avec chaque en-tête une seule fois
-        if: steps.perimetre.outputs.construire == 'oui'
+        if: steps.perimetre.outputs.construire != 'non'
         run: |
           docker run -d --name qc-essai-frontend --read-only --cap-drop ALL \
             --security-opt no-new-privileges \
@@ -303,12 +305,12 @@ jobs:
       # request ne sert qu'à elle (portée de GitHub) ; publier et images-du-lundi, qui
       # analysent l'image signée, n'en lisent aucun.
       - name: Le jour, pour la clé du cache de Trivy
-        if: steps.perimetre.outputs.construire == 'oui'
+        if: steps.perimetre.outputs.construire != 'non'
         id: jour
         run: echo "jour=$(date -u +%F)" >> "$GITHUB_OUTPUT"
 
       - name: Garder la base des failles de Trivy
-        if: steps.perimetre.outputs.construire == 'oui'
+        if: steps.perimetre.outputs.construire != 'non'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/trivy/db
@@ -320,7 +322,7 @@ jobs:
       # appel coupe l'annonce des nouvelles versions et l'envoi de statistiques d'usage :
       # aucun appel réseau qui ne sert pas à l'analyse.
       - name: Installer Trivy (version et empreinte vérifiées)
-        if: steps.perimetre.outputs.construire == 'oui'
+        if: steps.perimetre.outputs.construire != 'non'
         run: |
           curl -sSfL -o trivy.tar.gz \
             https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz
@@ -332,14 +334,14 @@ jobs:
       # Bloquant : une faille haute ou critique qui a un correctif. Les exceptions,
       # datées, 30 jours au plus, sont dans .trivyignore.yaml.
       - name: Failles de l'image (Trivy, bloquant)
-        if: steps.perimetre.outputs.construire == 'oui'
+        if: steps.perimetre.outputs.construire != 'non'
         run: |
           set -- --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
           if [ -f .trivyignore.yaml ]; then set -- "$@" --ignorefile .trivyignore.yaml; fi
           trivy image --skip-version-check --disable-telemetry "$@" qc-auto-frontend:essai
 
       - name: Les autres failles, listées sans bloquer
-        if: ${{ !cancelled() && steps.perimetre.outputs.construire == 'oui' }}
+        if: ${{ !cancelled() && steps.perimetre.outputs.construire != 'non' }}
         run: |
           {
             echo '### Failles basses et moyennes (sans blocage)'
