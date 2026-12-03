@@ -63,6 +63,19 @@ describe('« Docs » dans l’en-tête', () => {
     },
   )
 
+  // Revue d'ux-designer : le mot visible faisait passer l'en-tête de l'admin sur deux
+  // lignes, à toute largeur (le contenu plafonne à max-w-7xl). Icône seule ; le mot pour
+  // le lecteur d'écran et l'info-bulle.
+  it('le mot « Docs » : lu et en info-bulle, jamais rendu visible', async () => {
+    const { wrapper } = await open('/', 'admin')
+    const link = wrapper.find('header a.docs-link')
+    expect(link.attributes('title')).toBe('Docs')
+    const word = link.find('.docs-word')
+    expect(word.text()).toBe('Docs')
+    expect(word.classes()).toContain('sr-only')
+    expect(word.classes().filter((c) => c.endsWith('not-sr-only'))).toEqual([])
+  })
+
   it('le lien n’est pas une entrée du menu', async () => {
     const { wrapper } = await open('/', 'admin')
     expect(wrapper.find('header nav').text()).not.toContain('Docs')

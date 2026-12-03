@@ -113,7 +113,7 @@ async function signOut(): Promise<void> {
               <a
                 :href="href"
                 :aria-current="ariaCurrent(link)"
-                class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap no-underline transition-colors"
+                class="inline-flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium whitespace-nowrap no-underline transition-colors"
                 :class="
                   ariaCurrent(link)
                     ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-100'
@@ -131,16 +131,18 @@ async function signOut(): Promise<void> {
         </ul>
       </nav>
 
-      <div v-if="session.me" class="me ms-auto flex items-center gap-3">
+      <div v-if="session.me" class="me ms-auto flex items-center gap-2">
         <!-- « Docs », pour les trois profils, comme une aide, pas une entrée du menu (maquette
-             e13 : le menu de l'admin ne tient pas une septième entrée). Le mot se lit à partir
-             de 1280 px ; en dessous, l'info-bulle et le lecteur d'écran le disent. -->
+             e13 : le menu de l'admin ne tient pas une septième entrée). Icône seule, comme
+             « Se déconnecter » : le contenu plafonne à max-w-7xl, et le mot repoussait l'avatar
+             sur une seconde ligne à toute largeur, mesuré à 1280, 1440 et 1600 (revue
+             d'ux-designer). L'info-bulle et le lecteur d'écran disent « Docs ». -->
         <RouterLink
           :to="{ name: 'docs' }"
           class="docs-link btn btn-ghost btn-sm text-slate-600 no-underline"
           title="Docs"
           :aria-current="route.name === 'docs' ? 'page' : undefined"
-          ><AppIcon name="file" class="size-4" /><span class="sr-only xl:not-sr-only"
+          ><AppIcon name="file" class="size-4" /><span class="docs-word sr-only"
             >Docs</span
           ></RouterLink
         >
