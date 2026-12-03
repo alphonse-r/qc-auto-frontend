@@ -535,11 +535,16 @@ export interface CampaignDetail {
   created_by: LaunchedBy | null
   /**
    * Contrat 0.118 : vrai si l'appelant peut supprimer cette campagne maintenant (en
-   * préparation, et admin ou gestionnaire auteur), décidé par le serveur. L'écran ne montre
-   * « Supprimer » que s'il vaut strictement `true` ; absent (un serveur d'avant), le bouton
-   * est caché.
+   * préparation, et admin ou gestionnaire auteur ; contrat 0.127 : l'admin, même active),
+   * décidé par le serveur. L'écran ne montre « Supprimer » que s'il vaut strictement
+   * `true` ; absent (un serveur d'avant), le bouton est caché.
    */
   can_delete?: boolean
+  /**
+   * Contrat 0.127 : le nombre de contrôles qui citent ces réglages, dit dans la
+   * confirmation. Absent ou illisible : la confirmation dit qu'il n'est pas connu.
+   */
+  runs_count?: number
 }
 
 /*

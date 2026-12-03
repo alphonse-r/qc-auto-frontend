@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, watch, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useApi } from '@/api'
@@ -22,7 +22,14 @@ import TableScroll from '@/components/common/TableScroll.vue'
 import { markPageOutcome } from '@/composables/usePageOutcome'
 import { useResource } from '@/composables/useResource'
 import { campaignName, linkedProjectText, thresholdRows } from '@/labels/campaign'
-import { DELETE_TEXTS } from '@/labels/campaignDelete'
+import {
+  acknowledgeLabel,
+  DELETE_ACTIVE_TEXTS,
+  DELETE_TEXTS,
+  deletedRunsSentence,
+  readRunsCount,
+  runsSentence,
+} from '@/labels/campaignDelete'
 import { useNotificationsStore } from '@/stores/notifications'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
@@ -94,6 +101,26 @@ const deleteButton = useTemplateRef<InstanceType<typeof BaseButton>>('deleteButt
 /** Posé dès le clic, avant toute attente : un double clic n'envoie qu'une demande. */
 let submitting = false
 
+/*
+ * Des réglages qui touchent des contrôles (contrat 0.127, demande 4 ; maquette e9b
+ * section 6) : actifs, ou cités par des contrôles. La confirmation dit combien
+ * (`runs_count`), et une case à cocher active le bouton, sauf si aucun n'est touché.
+ */
+const runsCount = computed(() => readRunsCount(campaign.data.value?.runs_count))
+// En préparation, le texte d'avant (aucun contrôle), sauf si des contrôles la citent.
+const touchesRuns = computed(
+  () =>
+    campaign.data.value?.state !== 'preparation' ||
+    (runsCount.value !== null && runsCount.value > 0),
+)
+const acknowledgeText = computed(() =>
+  touchesRuns.value ? acknowledgeLabel(runsCount.value) : null,
+)
+const acknowledged = ref(false)
+/** Un nombre relu qui change décoche la case : on confirme ce qu'on lit. */
+watch(runsCount, () => (acknowledged.value = false))
+const awaitingAcknowledge = computed(() => acknowledgeText.value !== null && !acknowledged.value)
+
 /** Le geste reste-t-il proposé ? Après un refus relu, il peut ne plus l'être. */
 const deleteStillOffered = computed(() => deleteOffered.value && !deleteNotFound.value)
 
@@ -110,6 +137,7 @@ function clearDeletion(): void {
 
 async function openDeletion(): Promise<void> {
   clearDeletion()
+  acknowledged.value = false
   confirming.value = true
   await nextTick()
   confirmTitle.value?.focus()
@@ -117,6 +145,7 @@ async function openDeletion(): Promise<void> {
 
 async function closeDeletion(): Promise<void> {
   confirming.value = false
+  acknowledged.value = false
   clearDeletion()
   await nextTick()
   ;(deleteButton.value?.$el as HTMLElement | undefined)?.focus()
@@ -137,17 +166,20 @@ async function reread(id: number): Promise<boolean> {
 }
 
 async function confirmDeletion(current: CampaignDetail): Promise<void> {
-  if (submitting) return
+  // Le bouton n'est que marqué inactif (`aria-disabled`) : le clic se refuse ici.
+  if (submitting || awaitingAcknowledge.value) return
   submitting = true
   const id = campaignId.value
   const name = current.name.trim()
+  const runsAfter = touchesRuns.value ? deletedRunsSentence(runsCount.value) : ''
   clearDeletion()
   deleting.value = true
   try {
     await api.deleteCampaign(id)
     if (campaignId.value !== id) return
     notifications.notify({
-      message: name ? `${DELETE_TEXTS.deleted} : ${name}.` : `${DELETE_TEXTS.deleted}.`,
+      message:
+        (name ? `${DELETE_TEXTS.deleted} : ${name}.` : `${DELETE_TEXTS.deleted}.`) + runsAfter,
       tone: 'success',
     })
     // Remplacement : ni « Retour » ni la flèche ne ramènent sur une page qui n'existe plus.
@@ -287,8 +319,27 @@ markPageOutcome(
       {{ confirmHeading(campaign.data.value) }}
     </h2>
     <p class="text-sm text-slate-700">{{ DELETE_TEXTS.noReturn }}</p>
-    <p class="text-sm text-slate-700">{{ DELETE_TEXTS.reassure }}</p>
-    <p class="trace text-sm text-slate-700">{{ DELETE_TEXTS.trace }}</p>
+    <template v-if="touchesRuns">
+      <p class="runs-count text-sm text-slate-700 tabular-nums">{{ runsSentence(runsCount) }}</p>
+      <p
+        v-if="campaign.data.value.state !== 'preparation'"
+        class="next-runs text-sm text-slate-700"
+      >
+        {{ DELETE_ACTIVE_TEXTS.next }}
+      </p>
+      <p class="trace text-sm text-slate-700">{{ DELETE_ACTIVE_TEXTS.trace }}</p>
+      <label
+        v-if="acknowledgeText"
+        class="acknowledge flex items-start gap-2 text-sm text-slate-800"
+      >
+        <input v-model="acknowledged" type="checkbox" class="mt-0.5 size-4 accent-red-700" />
+        <span class="tabular-nums">{{ acknowledgeText }}</span>
+      </label>
+    </template>
+    <template v-else>
+      <p class="text-sm text-slate-700">{{ DELETE_TEXTS.reassure }}</p>
+      <p class="trace text-sm text-slate-700">{{ DELETE_TEXTS.trace }}</p>
+    </template>
     <div
       v-if="deleteError || deleteNotFound || deleteFailure"
       ref="deleteRefusal"
@@ -315,12 +366,20 @@ markPageOutcome(
         v-if="deleteStillOffered"
         type="button"
         class="confirm-delete btn bg-red-700 text-white hover:bg-red-800"
+        :class="{ 'opacity-60': awaitingAcknowledge }"
         :aria-busy="deleting ? 'true' : undefined"
-        :aria-disabled="deleting ? 'true' : undefined"
+        :aria-disabled="deleting || awaitingAcknowledge ? 'true' : undefined"
+        :aria-describedby="awaitingAcknowledge ? 'delete-disabled-reason' : undefined"
         @click="confirmDeletion(campaign.data.value)"
       >
         {{ DELETE_TEXTS.confirm }}
       </button>
+      <span
+        v-if="deleteStillOffered && awaitingAcknowledge"
+        id="delete-disabled-reason"
+        class="disabled-reason self-center text-sm text-slate-600"
+        >{{ DELETE_ACTIVE_TEXTS.disabledReason }}</span
+      >
       <BaseButton
         class="cancel-delete"
         variant="ghost"

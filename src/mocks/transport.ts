@@ -26,6 +26,7 @@ import {
   CAMPAIGNS,
   campaignFor,
   authorOrAdmin,
+  runsCount,
   campaignSummary,
   inProject,
   isStarted,
@@ -1642,9 +1643,11 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
       if (!authorOrAdmin(access, record)) {
         return detail(403, 'Seul l’auteur de la campagne ou un admin peut la supprimer.')
       }
-      if (record.state !== 'preparation') return detail(409, 'Campagne déjà démarrée')
-      if (Object.values(RUNS).some((run) => run.campaign === record.name)) {
-        return detail(409, 'Des contrôles citent cette campagne')
+      // Contrat 0.127 (demande 4) : plus de 409 pour l'admin, qui supprime même un réglage
+      // actif ; le project manager garde ses deux 409.
+      if (access !== 'admin') {
+        if (record.state !== 'preparation') return detail(409, 'Campagne déjà démarrée')
+        if (runsCount(record) > 0) return detail(409, 'Des contrôles citent cette campagne')
       }
       request.campaigns.splice(index, 1)
       request.history.delete(record.id)

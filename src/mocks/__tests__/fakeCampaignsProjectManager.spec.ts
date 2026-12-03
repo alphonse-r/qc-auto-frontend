@@ -27,8 +27,10 @@ const CONTRACT_CAMPAIGN = {
   state: 'started',
   started_at: '2026-11-01T08:00:00Z',
   created_by: null,
-  // Contrat 0.118 : le droit de supprimer, faux pour une campagne démarrée.
-  can_delete: false,
+  // Contrat 0.118, puis 0.127 : vrai pour l'admin, même sur une campagne démarrée.
+  can_delete: true,
+  // Contrat 0.127 : le nombre de contrôles qui citent ces réglages.
+  runs_count: 0,
 }
 
 const PAGE = { limit: 50, offset: 0 }

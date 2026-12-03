@@ -253,8 +253,11 @@ describe("E9 Campagne, en lecture seule pour l'admin", () => {
     )
   })
 
-  it('ne propose aucun champ ni aucun bouton', async () => {
+  // Contrat 0.127 (demande 4) : le seul bouton est « Supprimer », ouvert à l'admin même
+  // sur des réglages actifs ; aucun champ, aucun autre bouton.
+  it('ne propose aucun champ, et pour seul bouton « Supprimer »', async () => {
     const { wrapper } = await openCampaign('/campagnes/7')
-    expect(wrapper.find('main input, main select, main textarea, main button').exists()).toBe(false)
+    expect(wrapper.find('main input, main select, main textarea').exists()).toBe(false)
+    expect(wrapper.findAll('main button').map((b) => b.text())).toEqual(['Supprimer'])
   })
 })

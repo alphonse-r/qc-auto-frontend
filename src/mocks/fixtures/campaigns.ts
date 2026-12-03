@@ -22,6 +22,7 @@ import type {
   ProjectSummary,
 } from '@/api/types'
 import type { AccessType } from '@/auth/access'
+import { RUNS } from '@/mocks/fixtures/runs'
 
 /** Une campagne telle que la base la porte : le droit de l'appelant se calcule à la lecture. */
 export type CampaignRecord = Omit<CampaignDetail, 'right'>
@@ -213,12 +214,22 @@ export const CAMPAIGN_HISTORY: Record<number, CampaignChangeRecord[]> = {
 const PM_AUTHOR = { identity: 'idah-42', issuer: 'idah' } as const
 
 /**
- * Le droit de supprimer, calculé par le serveur (contrat 0.118) : une campagne en
- * préparation, pour l'admin, ou pour le project manager qui l'a créée (émetteur et
- * identité gardés à la création). Seul le faux serveur compare l'auteur ; l'écran, jamais.
+ * Le droit de supprimer, calculé par le serveur : l'admin, toute campagne, même active
+ * (contrat 0.127, demande 4) ; le project manager, une campagne en préparation qu'il a
+ * créée (contrat 0.118 ; émetteur et identité gardés à la création). Seul le faux serveur
+ * compare l'auteur ; l'écran, jamais.
  */
 export function canDelete(access: AccessType | null, campaign: CampaignRecord): boolean {
+  if (access === 'admin') return true
   return campaign.state === 'preparation' && authorOrAdmin(access, campaign)
+}
+
+/**
+ * Le nombre de contrôles qui citent une campagne (contrat 0.127, `runs_count` au détail) :
+ * les contrôles fictifs la citent par son nom.
+ */
+export function runsCount(campaign: CampaignRecord): number {
+  return Object.values(RUNS).filter((run) => run.campaign === campaign.name).length
 }
 
 /** L'admin, ou le project manager auteur de la campagne : qui peut la supprimer, si elle l'est. */
@@ -241,7 +252,12 @@ export function campaignFor(
   campaign: CampaignRecord,
 ): CampaignDetail | null {
   if (access === 'admin') {
-    return { ...campaign, right: 'admin', can_delete: canDelete(access, campaign) }
+    return {
+      ...campaign,
+      right: 'admin',
+      can_delete: canDelete(access, campaign),
+      runs_count: runsCount(campaign),
+    }
   }
   // Les routes refusent déjà les autres en 403 ; la fonction ne compte pas sur elles.
   if (access !== 'projectManager') {
@@ -258,6 +274,7 @@ export function campaignFor(
         right: 'gestionnaire',
         created_by: null,
         can_delete: canDelete(access, campaign),
+        runs_count: runsCount(campaign),
       }
     : null
 }
