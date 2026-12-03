@@ -410,6 +410,11 @@ describe('Le chemin vers le détail des alertes', () => {
       '/statistiques/alertes?du=2026-11-01&au=2026-11-30&projet=101',
     )
     const ruleLink = wrapper.find('main a.rule-alerts-link')
+    // La ligne entière est le lien : la description et le code (revue d'ux-designer).
+    const code = ruleLink.find('code').text()
+    expect(ruleLink.find('.description').text()).toBe(
+      RULES.find((r) => r.code === code)!.description,
+    )
     expect(ruleLink.attributes('href')).toMatch(
       /^\/statistiques\/alertes\?du=2026-11-01&au=2026-11-30&projet=101&regle=[A-Z_]+$/,
     )
