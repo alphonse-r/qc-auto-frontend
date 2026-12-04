@@ -94,6 +94,13 @@ describe('Le filtre de l’admin', () => {
     ])
     expect(wrapper.find('main input[type="radio"]').exists()).toBe(false)
     expect(wrapper.find('main .projects-count').text()).toBe('4 projets')
+    // Contrat 0.135 : le nom d'IDAH quand la clé le lit, sinon « Projet sans nom ».
+    expect(firstCells(wrapper)).toEqual([
+      'Projet démo A',
+      'Projet démo C',
+      'Projet sans nom · identifiant 102',
+      'Projet sans nom · identifiant 202',
+    ])
   })
 
   it('« Sans réglage » : l’adresse, campaigns=without au serveur, la page 1, rien n’est filtré ici', async () => {
@@ -179,7 +186,7 @@ describe('Le filtre de l’admin', () => {
 
   it('la colonne « Réglages de contrôle » : 0 écrit en gris, jamais vide', async () => {
     const { wrapper } = await open()
-    const zero = rows(wrapper).find((r) => r.find('th').text().includes('303'))!
+    const zero = rows(wrapper).find((r) => r.find('a').attributes('href') === '/projets/303')!
     expect(zero.find('td').text()).toBe('0')
     expect(zero.find('td').classes()).toContain('text-slate-500')
   })

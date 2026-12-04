@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import App from '@/App.vue'
 import type { AccessType } from '@/auth/access'
 import { FAKE_ADMIN_EMAIL, FAKE_IDAH_PM_EMAIL } from '@/mocks/session'
+import type { FakeReply, FakeRequest } from '@/mocks/transport'
 import { mountAs } from '../../../tests/support/mountAs'
 import { expectServerRefusal, FORBIDDEN_REPLY } from '../../../tests/support/refusal'
 import { journalDesDemandes, lignes, type Reponse } from '../../../tests/support/statistiques'
@@ -125,14 +126,14 @@ describe('Projets : la liste', () => {
     expect(de(demandes, PROJETS).map((d) => d.query)).toEqual([{ limit: '50', offset: '0' }])
   })
 
-  it('pour l’admin : des identifiants seulement', async () => {
+  it('pour l’admin : le nom d’IDAH, sinon « Projet sans nom »', async () => {
     const { wrapper } = await ouvrir('/projets', {}, 'admin')
     const premieres = lignes(wrapper.find('main')).map((tr) => tr.find('th, td').text())
     expect(premieres).toEqual([
-      'Projet sans nom · identifiant 101',
+      'Projet démo A',
+      'Projet démo C',
       'Projet sans nom · identifiant 102',
       'Projet sans nom · identifiant 202',
-      'Projet sans nom · identifiant 303',
     ])
   })
 
@@ -367,7 +368,15 @@ function stockage(): string {
 
 describe('Projets : la liste gardée appartient à la session', () => {
   it('après une déconnexion et un autre compte, aucun nom de l’ancien, et rien dans le stockage', async () => {
-    const { wrapper, router } = await mountAs(null, App, '/connexion')
+    // Contrat 0.135 : l'admin reçoit lui aussi le nom de 101 ; son serveur le rend ici sans
+    // nom, pour qu'un nom gardé de la session du PM se voie s'il fuyait.
+    const parAppelant = (request: FakeRequest): FakeReply =>
+      request.access === 'admin'
+        ? projets([projet('101', null, 2)])
+        : projets([projet('101', NOM_101, 2), projet('102', null)])
+    const { wrapper, router } = await mountAs(null, App, '/connexion', {
+      fake: { overrides: { [PROJETS]: parAppelant } },
+    })
     await seConnecter(wrapper, 'idah', FAKE_IDAH_PM_EMAIL)
     expect(router.currentRoute.value.path).toBe('/projets')
     expect(texte(wrapper)).toContain(NOM_101)

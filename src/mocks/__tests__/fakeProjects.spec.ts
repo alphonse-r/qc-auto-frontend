@@ -66,13 +66,13 @@ describe('le faux serveur, GET /projects', () => {
     })
   }
 
-  it("à l'admin : les projets d'au moins une campagne et ceux que la clé du serveur lit dans IDAH (contrat 0.133), toujours sans nom", async () => {
+  it("à l'admin : les projets d'au moins une campagne et ceux que la clé du serveur lit dans IDAH (contrat 0.133), avec leur nom quand la clé les lit (contrat 0.135)", async () => {
     const list = await admin.listProjects(PAGE)
     expect(list.projects.map((p) => [p.platform_project_id, p.name, p.campaigns_count])).toEqual([
-      ['101', null, 2],
+      ['101', 'Projet démo A', 2],
+      ['303', 'Projet démo C', 0],
       ['102', null, 0],
       ['202', null, 1],
-      ['303', null, 0],
     ])
   })
 

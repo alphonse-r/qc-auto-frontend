@@ -20,13 +20,13 @@ async function rawStatus(query: string, access: 'admin' | 'projectManager' = 'ad
 }
 
 describe('Le faux serveur : les projets de l’admin', () => {
-  it('l’union des projets de la base et de ceux lus dans IDAH, incomplete faux', async () => {
+  it('l’union des projets de la base et de ceux lus dans IDAH, nommés quand la clé les lit, incomplete faux', async () => {
     const list = await createTestApi('admin').api.listProjects(PAGE)
-    expect(list.projects.map((p) => [p.platform_project_id, p.campaigns_count])).toEqual([
-      ['101', 2],
-      ['102', 0],
-      ['202', 1],
-      ['303', 0],
+    expect(list.projects.map((p) => [p.platform_project_id, p.name, p.campaigns_count])).toEqual([
+      ['101', 'Projet démo A', 2],
+      ['303', 'Projet démo C', 0],
+      ['102', null, 0],
+      ['202', null, 1],
     ])
     expect(list.incomplete).toBe(false)
   })
@@ -37,14 +37,18 @@ describe('Le faux serveur : les projets de l’admin', () => {
     expect(withSome.projects.map((p) => p.platform_project_id)).toEqual(['101', '202'])
     expect(withSome.total).toBe(2)
     const without = await api.listProjects({ ...PAGE, campaigns: 'without' })
-    expect(without.projects.map((p) => p.platform_project_id)).toEqual(['102', '303'])
+    expect(without.projects.map((p) => p.platform_project_id)).toEqual(['303', '102'])
     expect(without.total).toBe(2)
   })
 
   it('IDAH incomplet : la base seule, incomplete vrai, sauf avec campaigns=with', async () => {
     const { api } = createTestApi('admin', { adminIdahIncomplete: true })
     const all = await api.listProjects(PAGE)
-    expect(all.projects.map((p) => p.platform_project_id)).toEqual(['101', '202'])
+    // La lecture d'IDAH a manqué : ni les projets qu'elle seule apporte, ni les noms.
+    expect(all.projects.map((p) => [p.platform_project_id, p.name])).toEqual([
+      ['101', null],
+      ['202', null],
+    ])
     expect(all.incomplete).toBe(true)
     expect((await api.listProjects({ ...PAGE, campaigns: 'without' })).incomplete).toBe(true)
     expect((await api.listProjects({ ...PAGE, campaigns: 'with' })).incomplete).toBe(false)
