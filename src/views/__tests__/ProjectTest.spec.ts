@@ -14,6 +14,7 @@ import { mountAs } from '../../../tests/support/mountAs'
 const LOT_1 = '0190a0b1-0000-7000-8000-0000000000d1'
 const LOT_2 = '0190a0b1-0000-7000-8000-0000000000d2'
 const VIDEO_1_OF_LOT_1 = '0190a0b1-0000-7000-8000-000000000401'
+const VIDEO_5_OF_LOT_2 = '0190a0b1-0000-7000-8000-000000000405'
 const DATASET_TRIAL = 'POST /trials/dataset'
 const ENTRY_TRIAL = 'POST /trials/entry'
 
@@ -111,6 +112,25 @@ describe('Condition 8 : le test porte exactement sur la ligne cliquée', () => {
     await flushPromises()
     expect(sent).toEqual([
       { route: ENTRY_TRIAL, json: { dataset_id: LOT_1, entry_id: VIDEO_1_OF_LOT_1 } },
+    ])
+  })
+
+  // Trouvé par qa : un mutant qui prend le lot ouvert en premier (ou en dernier) au lieu
+  // du lot de la vidéo passait. La vidéo cliquée est la seconde de son lot (deux vidéos du
+  // même nom), dans le lot ouvert en second, puis dans le lot ouvert en premier.
+  it.each([
+    ['ouvert en second', [LOT_1, LOT_2]],
+    ['ouvert en premier', [LOT_2, LOT_1]],
+  ])('une vidéo du lot %s : son entry_id et le dataset_id de son lot', async (_label, order) => {
+    const { sent, overrides } = recorder()
+    const { wrapper } = await open('projectManager', overrides)
+    for (const lot of order) await openLot(wrapper, lot)
+    const rows = panel(wrapper, LOT_2).findAll('tr.entry-row')
+    expect(rows).toHaveLength(2)
+    await rows[1]!.find('button.test-entry').trigger('click')
+    await flushPromises()
+    expect(sent).toEqual([
+      { route: ENTRY_TRIAL, json: { dataset_id: LOT_2, entry_id: VIDEO_5_OF_LOT_2 } },
     ])
   })
 
