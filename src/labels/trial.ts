@@ -26,8 +26,19 @@ export const TRIAL_TEXTS = {
   timeout: "Le serveur met trop de temps à répondre. Rien n'a été enregistré.",
 } as const
 
+/**
+ * Les mots d'une carte de résultat donnés par l'écran qui la montre. `another` à null : pas
+ * de lien « Lancer un autre essai » ; `scopeNote` : un encadré sous le périmètre.
+ */
+export interface TrialWording {
+  heading: string
+  nothingSaved: string
+  another: null
+  scopeNote: string | null
+}
+
 /** « Réessayez dans environ 30 secondes. », ou « dans un instant » sans délai lisible. */
-function retryText(seconds: number | null): string {
+export function retryText(seconds: number | null): string {
   return seconds === null
     ? 'Réessayez dans un instant.'
     : `Réessayez dans environ ${plural(seconds, 'seconde', 'secondes')}.`

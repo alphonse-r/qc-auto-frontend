@@ -12,6 +12,7 @@ import DateTime from '@/components/common/DateTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import LotStatus from '@/components/common/LotStatus.vue'
 import LotEntries from '@/components/projects/LotEntries.vue'
+import ProjectTestZone from '@/components/projects/ProjectTestZone.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
@@ -23,6 +24,9 @@ import { originLabel, runScopeLabel } from '@/labels'
 import { formatNumber } from '@/labels/format'
 import { isProjectId, projectLabel } from '@/labels/project'
 import { LOT_ENTRIES_TEXTS } from '@/labels/lotEntries'
+import { PROJECT_TEST_TEXTS, type TestTarget } from '@/labels/projectTest'
+import { useProjectTest } from '@/composables/useProjectTest'
+import type { Dataset, DatasetEntry } from '@/api/types'
 import { useSessionStore } from '@/auth/session'
 import { lotRoute } from '@/router/lotLink'
 import { useProjectNamesStore } from '@/stores/projectNames'
@@ -74,6 +78,51 @@ const projectLots = useResource((signal) =>
  * E15, condition 1). Plusieurs lots peuvent être ouverts ; refermer puis rouvrir relit.
  */
 const openLots = ref(new Set<string>())
+
+/*
+ * « Lancer un test » sur un lot ou une vidéo (maquette E15, conditions 4 et 8) : le test
+ * porte sur la ligne cliquée, un à la fois. Le catalogue des règles (titres des alertes) ne
+ * se lit qu'au premier test.
+ */
+const projectTest = useProjectTest()
+const testRunning = computed(() => projectTest.test.value?.state === 'running')
+const catalogue = useResource((signal) => api.listRules(signal))
+const noteTitles = computed(
+  () =>
+    new Map(
+      (catalogue.data.value ?? []).flatMap((rule) =>
+        rule.note_title ? [[rule.code, rule.note_title] as const] : [],
+      ),
+    ),
+)
+
+function lotTarget(lot: Dataset): TestTarget {
+  return {
+    datasetId: lot.dataset_id,
+    lotLabel: lot.name ?? lot.dataset_id,
+    entryId: null,
+    entryLabel: null,
+  }
+}
+
+function entryTarget(lot: Dataset, entry: DatasetEntry): TestTarget {
+  return { ...lotTarget(lot), entryId: entry.entry_id, entryLabel: entry.name ?? entry.entry_id }
+}
+
+/** Le bouton de cette cible est-il celui du test en cours ? */
+function isTesting(target: TestTarget): boolean {
+  const current = projectTest.test.value
+  return (
+    current?.state === 'running' &&
+    current.target.datasetId === target.datasetId &&
+    current.target.entryId === target.entryId
+  )
+}
+
+function launchTest(target: TestTarget): void {
+  if (!catalogue.data.value && !catalogue.loading.value) void catalogue.reload()
+  void projectTest.run(target)
+}
 function toggleLot(datasetId: string): void {
   const next = new Set(openLots.value)
   if (!next.delete(datasetId)) next.add(datasetId)
@@ -260,6 +309,13 @@ markPageOutcome(
       </template>
     </section>
 
+    <ProjectTestZone
+      v-if="projectTest.test.value"
+      :test="projectTest.test.value"
+      :elapsed="projectTest.elapsed.value"
+      :note-titles="noteTitles"
+    />
+
     <section aria-labelledby="project-lots-title" class="card mb-8 overflow-hidden">
       <div class="card-header">
         <h2 id="project-lots-title" class="section-title">Lots du projet</h2>
@@ -317,6 +373,19 @@ markPageOutcome(
                           :class="{ '-rotate-90': !openLots.has(lot.dataset_id) }"
                         />{{ LOT_ENTRIES_TEXTS.open }}</BaseButton
                       >
+                      <BaseButton
+                        size="sm"
+                        icon="play"
+                        class="test-lot ms-2"
+                        :busy="isTesting(lotTarget(lot))"
+                        :inactive="testRunning && !isTesting(lotTarget(lot))"
+                        @click="launchTest(lotTarget(lot))"
+                        >{{
+                          isTesting(lotTarget(lot))
+                            ? PROJECT_TEST_TEXTS.running
+                            : PROJECT_TEST_TEXTS.launch
+                        }}</BaseButton
+                      >
                     </td>
                   </tr>
                   <tr
@@ -325,7 +394,23 @@ markPageOutcome(
                     class="lot-entries-row"
                   >
                     <td colspan="3">
-                      <LotEntries :dataset-id="lot.dataset_id" />
+                      <LotEntries :dataset-id="lot.dataset_id">
+                        <template #action="{ entry }">
+                          <BaseButton
+                            size="sm"
+                            icon="play"
+                            class="test-entry"
+                            :busy="isTesting(entryTarget(lot, entry))"
+                            :inactive="testRunning && !isTesting(entryTarget(lot, entry))"
+                            @click="launchTest(entryTarget(lot, entry))"
+                            >{{
+                              isTesting(entryTarget(lot, entry))
+                                ? PROJECT_TEST_TEXTS.running
+                                : PROJECT_TEST_TEXTS.launch
+                            }}</BaseButton
+                          >
+                        </template>
+                      </LotEntries>
                     </td>
                   </tr>
                 </template>
