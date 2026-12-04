@@ -21,6 +21,8 @@ const CONTRACT_PROJECTS = {
   total: 2,
   limit: 500,
   offset: 0,
+  // Contrat 0.133 : IDAH a-t-il tout rendu à l'admin ? Toujours faux pour une session.
+  incomplete: false,
   projects: [
     { platform: 'idah', platform_project_id: '101', name: 'Projet démo A', campaigns_count: 2 },
     { platform: 'idah', platform_project_id: '102', name: null, campaigns_count: 0 },
@@ -64,11 +66,13 @@ describe('le faux serveur, GET /projects', () => {
     })
   }
 
-  it("à l'admin : les projets d'au moins une campagne, toujours sans nom", async () => {
+  it("à l'admin : les projets d'au moins une campagne et ceux que la clé du serveur lit dans IDAH (contrat 0.133), toujours sans nom", async () => {
     const list = await admin.listProjects(PAGE)
     expect(list.projects.map((p) => [p.platform_project_id, p.name, p.campaigns_count])).toEqual([
       ['101', null, 2],
+      ['102', null, 0],
       ['202', null, 1],
+      ['303', null, 0],
     ])
   })
 

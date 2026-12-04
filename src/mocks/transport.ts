@@ -137,6 +137,11 @@ export interface FakeRequest {
    * paramètres avant d'interroger IDAH (les statistiques d'une campagne) le reçoivent.
    */
   idahDown?: boolean
+  /**
+   * La clé du serveur n'a pas tout lu dans IDAH pour l'admin (contrat 0.133) : sa liste de
+   * projets ne porte alors que ceux de la base, avec `incomplete: true`.
+   */
+  adminIdahIncomplete?: boolean
 }
 
 type Handler = (request: FakeRequest) => FakeReply
@@ -154,6 +159,8 @@ export interface FakeTransportOptions {
    * une erreur dans un test, par exemple `{ 'GET /runs/42': { status: 503, … } }`.
    */
   overrides?: Record<string, FakeReply | Handler | AsyncHandler>
+  /** Joue une lecture incomplète des projets de l'admin dans IDAH (contrat 0.133). */
+  adminIdahIncomplete?: boolean
 }
 
 const json = (status: number, body: unknown): FakeReply => ({ status, body })
@@ -1660,15 +1667,29 @@ const ROUTES: [string, string, Handler, { open?: boolean; allowed?: readonly Acc
     'GET',
     '/projects',
     // Contrat 0.70, ligne U : les projets de l'appelant, triés comme le serveur, paginés.
+    // Contrat 0.133 : l'admin reçoit aussi les projets que la clé du serveur lit dans IDAH,
+    // et `incomplete` dit si IDAH n'a pas tout rendu. Contrat 0.134 : `campaigns` (with,
+    // without) restreint, total compris ; une autre valeur, 422 avant toute question.
     (request) => {
       const page = pageOf(request.query)
       if (isReply(page)) return page
+      const filter = request.query.get('campaigns')
+      if (filter !== null && filter !== 'with' && filter !== 'without') {
+        return validationError('campaigns')
+      }
       const refused = statsGate(request)
       if (refused) return refused
-      const projects = projectsFor(request.access, request.campaigns)
+      const idahRead = !(request.access === 'admin' && request.adminIdahIncomplete)
+      const projects = projectsFor(request.access, request.campaigns, idahRead).filter(
+        (project) =>
+          filter === null ||
+          (filter === 'with' ? project.campaigns_count > 0 : project.campaigns_count === 0),
+      )
       return json(200, {
         total: projects.length,
         ...page,
+        // Avec « with », la liste ne dépend que de la base : rien ne peut y manquer.
+        incomplete: !idahRead && filter !== 'with',
         projects: projects.slice(page.offset, page.offset + page.limit),
       })
     },
@@ -2357,6 +2378,7 @@ export function createFakeTransport(options: FakeTransportOptions = {}): Transpo
       history,
       users,
       accounts,
+      adminIdahIncomplete: options.adminIdahIncomplete === true,
     }
 
     const override = options.overrides?.[`${method} ${path}`]

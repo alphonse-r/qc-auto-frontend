@@ -19,7 +19,7 @@ import { journalDesDemandes, lignes, type Reponse } from '../../../tests/support
  * - le project manager arrive sur « Projets » ; l'admin y entre par son menu ;
  * - la liste : « Projet » (le nom, ou « identifiant 102 ») et « Campagnes », dans l'ordre
  *   du serveur, chaque ligne menant à l'écran du projet, paginée par 50 ; vide pour
- *   l'admin, « Aucun projet n'est lié à des réglages de contrôle. » ; un nom affiché comme du texte ;
+ *   l'admin, « Aucun projet à afficher. » (maquette E16) ; un nom affiché comme du texte ;
  * - l'écran d'un projet : « Projet · {nom ou identifiant} », ses campagnes
  *   (`GET /campaigns?project=`), chacune menant à E9 ; sans campagne, ou un projet qui n'est
  *   pas le sien, « Aucun réglage de contrôle n'est lié à ce projet. », sans dire s'il existe ;
@@ -43,7 +43,7 @@ const PROJETS = 'GET /projects'
 const CAMPAGNES = 'GET /campaigns'
 const NOM_101 = 'Projet démo A'
 const SANS_CAMPAGNE = "Aucun réglage de contrôle n'est lié à ce projet."
-const LISTE_VIDE_ADMIN = "Aucun projet n'est lié à des réglages de contrôle."
+const LISTE_VIDE_ADMIN = 'Aucun projet à afficher.'
 const INTROUVABLE = 'Projet introuvable.'
 const TROP_DE_TENTATIVES = 'Trop de tentatives. Réessayez dans un instant.'
 const IDAH_INJOIGNABLE = 'IDAH ne répond pas pour le moment'
@@ -128,7 +128,12 @@ describe('Projets : la liste', () => {
   it('pour l’admin : des identifiants seulement', async () => {
     const { wrapper } = await ouvrir('/projets', {}, 'admin')
     const premieres = lignes(wrapper.find('main')).map((tr) => tr.find('th, td').text())
-    expect(premieres).toEqual(['identifiant 101', 'identifiant 202'])
+    expect(premieres).toEqual([
+      'Projet sans nom · identifiant 101',
+      'Projet sans nom · identifiant 102',
+      'Projet sans nom · identifiant 202',
+      'Projet sans nom · identifiant 303',
+    ])
   })
 
   it('dans l’ordre du serveur, sans le refaire', async () => {
@@ -156,7 +161,7 @@ describe('Projets : la liste', () => {
     expect(texte(wrapper)).toMatch(/120/)
   })
 
-  it('vide pour l’admin : « Aucun projet n’est lié à une campagne. »', async () => {
+  it('vide pour l’admin : « Aucun projet à afficher. » (maquette E16)', async () => {
     const { wrapper } = await ouvrir('/projets', { [PROJETS]: projets([]) }, 'admin')
     expect(texte(wrapper)).toContain(LISTE_VIDE_ADMIN)
   })

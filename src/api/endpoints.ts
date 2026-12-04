@@ -233,7 +233,7 @@ export function createApi(client: ApiClient) {
       ),
 
     /** Les projets de l'appelant (contrat 0.70, ligne U) : une question à IDAH par demande. */
-    listProjects: (page: PageRequest, signal?: AbortSignal) =>
+    listProjects: (page: PageRequest & { campaigns?: 'with' | 'without' }, signal?: AbortSignal) =>
       client.request<ProjectList>('GET', '/projects', { query: { ...page }, signal }),
 
     /** Les personnes connues (contrat 0.104), l'admin seulement ; filtre facultatif. */

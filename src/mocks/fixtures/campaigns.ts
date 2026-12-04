@@ -35,6 +35,12 @@ export type CampaignRecord = Omit<CampaignDetail, 'right'>
 export const PM_PLATFORM = 'idah'
 export const PM_PROJECTS: readonly string[] = ['101', '102']
 
+/**
+ * Les projets que la clé du serveur lit dans IDAH pour l'admin (contrat 0.133) : `303` n'a
+ * aucune campagne, et n'apparaît que par cette lecture.
+ */
+export const ADMIN_IDAH_PROJECTS: readonly string[] = ['101', '102', '303']
+
 /** Le nom de ses projets dans IDAH, inventé ; un projet absent d'ici n'a pas de nom. */
 const IDAH_PROJECT_NAMES = new Map<string, string>([['101', 'Projet démo A']])
 
@@ -67,19 +73,23 @@ export function projectOrder(a: ProjectSummary, b: ProjectSummary): number {
 /**
  * Les projets de l'appelant (contrat 0.70, GET /projects). Le project manager : les siens,
  * avec leur nom d'IDAH, même sans campagne. L'admin : ceux d'au moins une campagne, lus en
- * base, toujours sans nom. `campaigns_count` est le nombre de campagnes que l'appelant
+ * base, et ceux que la clé du serveur lit dans IDAH (contrat 0.133, sauf `idahRead` faux),
+ * toujours sans nom. `campaigns_count` est le nombre de campagnes que l'appelant
  * lirait avec `project`.
  */
 export function projectsFor(
   access: AccessType | null,
   campaigns: readonly CampaignRecord[] = CAMPAIGNS,
+  idahRead = true,
 ): ProjectSummary[] {
   const ids =
     access === 'admin'
       ? [
-          ...new Set(
-            campaigns.flatMap((c) => (c.platform_project_id ? [c.platform_project_id] : [])),
-          ),
+          ...new Set([
+            ...campaigns.flatMap((c) => (c.platform_project_id ? [c.platform_project_id] : [])),
+            // Contrat 0.133 : l'union avec ce que la clé du serveur lit dans IDAH.
+            ...(idahRead ? ADMIN_IDAH_PROJECTS : []),
+          ]),
         ]
       : [...PM_PROJECTS]
   return ids
