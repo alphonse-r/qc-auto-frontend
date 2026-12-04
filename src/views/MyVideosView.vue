@@ -15,9 +15,10 @@ import { markPageOutcome } from '@/composables/usePageOutcome'
 import { usePageOffset } from '@/composables/usePageOffset'
 import { useResource } from '@/composables/useResource'
 import { warningText } from '@/labels/campaign'
-import { formatNumber, plural } from '@/labels/format'
+import { formatNumber, plural, waitLine } from '@/labels/format'
 import { controlledLine, launchBusyText, listBusyText, MY_VIDEOS_TEXTS } from '@/labels/myVideos'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
+import { startClock, type Timed } from '@/utils/clock'
 
 /**
  * « Contrôler mes vidéos », pour l'opérateur (maquette e7b, section 5 ; contrat 0.115,
@@ -85,7 +86,12 @@ function entryTitle(entry: AssignedEntry): string {
 const launching = ref<string | null>(null)
 const slow = ref(false)
 let slowTimer: ReturnType<typeof setTimeout> | undefined
-const result = ref<AssignedResult | null>(null)
+/**
+ * Le dernier contrôle de mes vidéos et la durée de l'attente qui l'a produit (plan
+ * duree-du-controle.md) : la durée vit et meurt avec lui.
+ */
+const recorded = ref<Timed<AssignedResult> | null>(null)
+const result = computed(() => recorded.value?.data ?? null)
 const failure = ref<ApiError | null>(null)
 /** Le lot du dernier lancement refusé, pour « Réessayer ». */
 const failedLot = ref<string | null>(null)
@@ -116,10 +122,12 @@ async function launch(datasetId: string): Promise<void> {
   failedLot.value = null
   slow.value = false
   slowTimer = setTimeout(() => (slow.value = true), SLOW_AFTER_MS)
+  const clock = startClock()
   try {
     const data = await api.launchAssignedRun(datasetId)
+    const durationMs = clock()
     if (!alive) return
-    result.value = data
+    recorded.value = { data, durationMs }
     await nextTick()
     resultTitle.value?.focus()
   } catch (caught) {
@@ -220,6 +228,13 @@ markPageOutcome(
               {{ controlledLine(totalsOf(result).controlled, totalsOf(result).missed) }}
             </p>
           </template>
+          <!-- La durée de l'attente, sous le compte (maquette e7b, section 6). -->
+          <p
+            v-if="recorded && waitLine(recorded.durationMs)"
+            class="duration mt-2 text-sm text-slate-600"
+          >
+            {{ waitLine(recorded.durationMs) }}
+          </p>
           <p class="mt-1 text-sm text-slate-500">{{ MY_VIDEOS_TEXTS.kept }}</p>
         </div>
       </div>

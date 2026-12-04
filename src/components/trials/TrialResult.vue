@@ -10,7 +10,7 @@ import RuleStatusLabel from '@/components/common/RuleStatusLabel.vue'
 import SeverityBadge from '@/components/common/SeverityBadge.vue'
 import TableScroll from '@/components/common/TableScroll.vue'
 import { warningText, runCampaignLabel } from '@/labels/campaign'
-import { formatNumber, plural } from '@/labels/format'
+import { formatNumber, plural, waitLine } from '@/labels/format'
 import { ruleRan } from '@/labels/index'
 import { scopeText, TRIAL_TEXTS } from '@/labels/trial'
 
@@ -27,6 +27,10 @@ const props = defineProps<{
   kind: 'dataset' | 'entry' | 'file'
   /** Le titre de la note de chaque règle, lu au catalogue par l'écran (peut être vide). */
   noteTitles: ReadonlyMap<string, string>
+  /** La durée de l'attente qui a produit ce résultat (plan duree-du-controle.md). */
+  durationMs?: number | null
+  /** Un fichier envoyé : la durée comprend son envoi. */
+  uploaded?: boolean
 }>()
 const emit = defineEmits<{ another: [] }>()
 
@@ -117,6 +121,10 @@ const heading = computed(() => {
           <span class="chip bg-white">{{ plural(result.violations, 'alerte', 'alertes') }}</span>
         </p>
         <p class="scope mt-2 text-sm text-slate-600">{{ scopeText(result.scope, kind) }}</p>
+        <!-- Sous le périmètre (maquette e7b, section 6) ; sans mesure lisible, pas de ligne. -->
+        <p v-if="waitLine(durationMs, uploaded)" class="duration mt-2 text-sm text-slate-600">
+          {{ waitLine(durationMs, uploaded) }}
+        </p>
       </div>
     </div>
     <div class="space-y-3 px-6 py-5">

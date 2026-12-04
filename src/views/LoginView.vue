@@ -148,7 +148,7 @@ async function submit(): Promise<void> {
             QC-auto
           </p>
           <h1 tabindex="-1" class="page-title mt-12">Connexion</h1>
-          <p class="subtitle">Contrôle qualité des annotations vidéo.</p>
+          <p class="subtitle">Contrôle qualité des annotations.</p>
 
           <div v-if="expired" class="notice callout callout-warning mt-6" role="status">
             <AppIcon name="clock" class="callout-icon text-yellow-700" />
@@ -286,18 +286,27 @@ async function submit(): Promise<void> {
             <p class="text-2xl leading-snug font-semibold text-balance">
               Chaque annotation contrôlée, chaque alerte à la bonne personne.
             </p>
-            <ul class="mt-5 space-y-3.5 text-[15px] text-white">
-              <li class="flex gap-3">
-                <AppIcon name="list-checks" class="mt-0.5 size-5 shrink-0 text-brand-200" />Les
-                règles de qualité passent sur chaque vidéo soumise.
+            <!-- Le texte du propriétaire, mot pour mot (plan texte-accueil.md, maquette e1b) :
+                 le mot-clé en <strong>, une espace insécable puis le tiret cadratin. Ni
+                 « vidéo » ni « IDAH » : QC-auto reste générique. -->
+            <ul class="welcome-points mt-5 space-y-3.5 text-[15px] text-white">
+              <li class="flex items-start gap-3">
+                <AppIcon name="list-checks" class="mt-0.5 size-5 shrink-0 text-brand-200" /><span
+                  ><strong class="font-semibold">Contrôler</strong>&nbsp;— Des règles de qualité
+                  vérifient chaque annotation.</span
+                >
               </li>
-              <li class="flex gap-3">
-                <AppIcon name="user" class="mt-0.5 size-5 shrink-0 text-brand-200" />Les alertes
-                vont à l'annotateur, au project manager ou au développeur.
+              <li class="flex items-start gap-3">
+                <AppIcon name="message" class="mt-0.5 size-5 shrink-0 text-brand-200" /><span
+                  ><strong class="font-semibold">Prévenir</strong>&nbsp;— Chaque alerte va à
+                  l'annotateur.</span
+                >
               </li>
-              <li class="flex gap-3">
-                <AppIcon name="history" class="mt-0.5 size-5 shrink-0 text-brand-200" />Les
-                corrections se suivent d'un contrôle à l'autre.
+              <li class="flex items-start gap-3">
+                <AppIcon name="clock" class="mt-0.5 size-5 shrink-0 text-brand-200" /><span
+                  ><strong class="font-semibold">Accélérer</strong>&nbsp;— Des annotations livrées
+                  plus vite.</span
+                >
               </li>
             </ul>
           </div>
