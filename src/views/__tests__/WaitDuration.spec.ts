@@ -168,6 +168,36 @@ describe('« Contrôle n° … enregistré » : la durée sous les comptes', () 
     expect(duration.element.previousElementSibling?.querySelector('.chip')).not.toBeNull()
   })
 
+  // Trouvé par qa (mutant sur `recorded.value = null` au lancement) : le formulaire reste
+  // sous la carte d'un contrôle enregistré ; un second lancement ne doit montrer ni la
+  // carte ni la durée du premier, ni pendant l'attente, ni après un refus.
+  it('un second lancement en échec : ni la carte ni la durée du premier, pendant l’attente et après', async () => {
+    durations = [61_000, 2_000]
+    const pending = held({ status: 503, body: { detail: 'x', busy: 'server' } })
+    let calls = 0
+    const { wrapper } = await open('admin', '/lancer', {
+      'POST /runs/dataset': () => {
+        calls += 1
+        return calls === 1 ? RECORDED : pending.handler()
+      },
+    })
+    await wrapper.get('.trial-choice input[type="checkbox"]').setValue(false)
+    await pasteLot(wrapper, '0190a0b1-0000-7000-8000-0000000000d1')
+    await submit(wrapper)
+    expect(wrapper.find('main .success .duration').text()).toBe(line('1 min 1 s'))
+    // La case se recoche après un contrôle enregistré : la redécocher pour un second.
+    await wrapper.get('.trial-choice input[type="checkbox"]').setValue(false)
+    await wrapper.find('main form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('main .success').exists()).toBe(false)
+    expect(durationLines(wrapper)).toHaveLength(0)
+    pending.release()
+    await flushPromises()
+    expect(wrapper.find('main .busy-failure').exists()).toBe(true)
+    expect(wrapper.find('main .success').exists()).toBe(false)
+    expect(durationLines(wrapper)).toHaveLength(0)
+  })
+
   it('« Lancer un autre contrôle » efface la carte et sa durée', async () => {
     durations = [61_000]
     const { wrapper } = await open('admin', '/lancer')
@@ -227,4 +257,17 @@ const TRIAL = {
   items: [],
   items_limit: 50,
   warnings: [],
+}
+
+/** Un contrôle enregistré, comme le faux serveur le rend (forme du contrat). */
+const RECORDED: FakeReply = {
+  status: 200,
+  body: {
+    run_id: 60,
+    dataset: 'LOT_DEMO_01',
+    campaign: null,
+    violations: 4,
+    comparison: null,
+    warnings: [],
+  },
 }
