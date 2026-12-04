@@ -173,10 +173,14 @@ markPageOutcome(
                 <RouterLink
                   :to="{ name: 'project', params: { projectId: project.platform_project_id } }"
                   class="api-text inline-flex items-center gap-2 font-semibold text-slate-900 no-underline hover:text-brand-700 hover:underline"
-                  ><AppIcon name="folder" class="size-4 shrink-0 text-slate-400" /><template
+                  ><AppIcon
+                    name="folder"
+                    class="size-4 shrink-0 text-slate-400"
+                  /><!-- Un seul élément du lien : l'écart du flex ne s'ajoute pas à l'espace du texte. --><span
                     v-if="isAdmin && project.name === null"
+                    class="project-nameless"
                     ><span class="italic">{{ PROJECTS_TEXTS.nameless }}</span> · identifiant
-                    {{ project.platform_project_id }}</template
+                    {{ project.platform_project_id }}</span
                   ><template v-else>{{
                     projectLabel(project.name, project.platform_project_id)
                   }}</template></RouterLink

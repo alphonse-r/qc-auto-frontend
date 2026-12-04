@@ -161,6 +161,22 @@ describe('Le filtre de l’admin', () => {
     expect(reader.queries.at(-1)).toEqual({ limit: '50', offset: '0' })
   })
 
+  // Revue d'ux-designer : l'écart du flex du lien s'ajoutait à l'espace avant « · ».
+  it('un projet sans nom : un seul élément du lien, une seule espace avant « · »', async () => {
+    const { wrapper } = await open('/projets', 'admin', { [PROJECTS]: page([project('101', 2)]) })
+    const link = rows(wrapper)[0]!.find('a')
+    const nameless = link.find('.project-nameless')
+    expect(nameless.element.textContent!.replace(/\s+/g, ' ').trim()).toBe(
+      'Projet sans nom · identifiant 101',
+    )
+    expect(nameless.element.textContent).not.toMatch(/\s{2,}·/)
+    // Aucun texte posé à même le lien : il serait un élément du flex, avec son écart.
+    const looseText = [...link.element.childNodes].filter(
+      (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== '',
+    )
+    expect(looseText).toEqual([])
+  })
+
   it('la colonne « Réglages de contrôle » : 0 écrit en gris, jamais vide', async () => {
     const { wrapper } = await open()
     const zero = rows(wrapper).find((r) => r.find('th').text().includes('303'))!
