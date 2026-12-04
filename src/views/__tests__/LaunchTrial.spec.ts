@@ -38,20 +38,7 @@ const main = (wrapper: VueWrapper) => wrapper.find('main')
 const box = (wrapper: VueWrapper) => wrapper.get('.trial-choice input[type="checkbox"]')
 const launchButton = (wrapper: VueWrapper) => wrapper.find('main button.launch')
 
-/**
- * Ces tests collent l'identifiant du lot (demande 3 : la liste est le choix par défaut ;
- * elle a ses propres tests, LotPicker.spec).
- */
-async function pasteMode(wrapper: VueWrapper) {
-  const paste = wrapper.find('main form button.paste-lot')
-  if (paste.exists()) {
-    await paste.trigger('click')
-    await flushPromises()
-  }
-}
-
 async function setLot(wrapper: VueWrapper, lot: string) {
-  await pasteMode(wrapper)
   await wrapper.find('main form input[type="text"]').setValue(lot)
 }
 
@@ -254,7 +241,6 @@ function watchRoutes() {
 
 async function fillSource(wrapper: VueWrapper, index: number) {
   await wrapper.findAll('input[name="source"]')[index]!.setValue(true)
-  await pasteMode(wrapper)
   const fields = wrapper.findAll('main form input[type="text"]')
   if (index === 0) await fields[0]!.setValue('LOT_DEMO_01')
   if (index === 1) {
@@ -379,7 +365,6 @@ describe('Le résultat d’un essai s’efface', () => {
   it('quand la vidéo change', async () => {
     const { wrapper } = await open()
     await wrapper.findAll('input[name="source"]')[1]!.setValue(true)
-    await pasteMode(wrapper)
     const fields = wrapper.findAll('main form input[type="text"]')
     await fields[0]!.setValue('LOT_DEMO_01')
     await fields[1]!.setValue('demo_01')
@@ -765,7 +750,6 @@ describe('Project manager : « Lancer un essai »', () => {
     })
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
     await wrapper.findAll('input[name="source"]')[1]!.setValue(true)
-    await pasteMode(wrapper)
     const fields = wrapper.findAll('main form input[type="text"]')
     await fields[0]!.setValue('LOT_DEMO_01')
     await fields[1]!.setValue('demo_01')
