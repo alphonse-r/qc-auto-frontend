@@ -12,7 +12,7 @@ import TableScroll from '@/components/common/TableScroll.vue'
 import { warningText, runCampaignLabel } from '@/labels/campaign'
 import { formatNumber, plural, waitLine } from '@/labels/format'
 import { ruleRan } from '@/labels/index'
-import { scopeText, TRIAL_TEXTS } from '@/labels/trial'
+import { scopeText, TRIAL_TEXTS, type TrialWording } from '@/labels/trial'
 
 /**
  * Le résultat d'un essai (maquette e7b, section 2 ; contrat 0.110) : une carte grise sans
@@ -31,6 +31,12 @@ const props = defineProps<{
   durationMs?: number | null
   /** Un fichier envoyé : la durée comprend son envoi. */
   uploaded?: boolean
+  /**
+   * Les mots de la carte, donnés par l'écran qui la montre (plan essai-depuis-les-projets,
+   * maquette E15) : l'onglet Projets dit « test », l'écran du menu garde « essai ». Absent :
+   * les mots de l'essai.
+   */
+  wording?: TrialWording
 }>()
 const emit = defineEmits<{ another: [] }>()
 
@@ -93,6 +99,7 @@ const filtered = computed<TrialViolation[]>(() =>
 const page = computed(() => filtered.value.slice(offset.value, offset.value + PAGE))
 
 const heading = computed(() => {
+  if (props.wording) return props.wording.heading
   const target =
     props.kind === 'entry' && props.result.entry_id !== null
       ? `vidéo ${props.result.entry_id}`
@@ -125,12 +132,17 @@ const heading = computed(() => {
         <p v-if="waitLine(durationMs, uploaded)" class="duration mt-2 text-sm text-slate-600">
           {{ waitLine(durationMs, uploaded) }}
         </p>
+        <!-- Ce que l'écran qui montre la carte veut dire sous le périmètre (E15 : un test de lot). -->
+        <div v-if="wording?.scopeNote" class="scope-note callout callout-info mt-3">
+          <AppIcon name="info" class="callout-icon text-sky-600" />
+          <p>{{ wording.scopeNote }}</p>
+        </div>
       </div>
     </div>
     <div class="space-y-3 px-6 py-5">
       <div class="nothing-saved callout callout-info">
         <AppIcon name="info" class="callout-icon text-sky-600" />
-        <p>{{ TRIAL_TEXTS.nothingSaved }}</p>
+        <p>{{ wording?.nothingSaved ?? TRIAL_TEXTS.nothingSaved }}</p>
       </div>
       <p
         v-for="(warning, index) in result.warnings"
@@ -141,7 +153,7 @@ const heading = computed(() => {
           warningText(warning)
         }}
       </p>
-      <p>
+      <p v-if="wording?.another !== null">
         <button type="button" class="another link-button text-sm" @click="emit('another')">
           <AppIcon name="refresh" class="size-4" />{{ TRIAL_TEXTS.another }}
         </button>
