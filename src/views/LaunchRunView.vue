@@ -16,8 +16,9 @@ import TrialResultCard from '@/components/trials/TrialResult.vue'
 import { markPageOutcome } from '@/composables/usePageOutcome'
 import { useResource } from '@/composables/useResource'
 import { runCampaignLabel, warningText } from '@/labels/campaign'
-import { formatNumber, plural } from '@/labels/format'
+import { formatNumber, plural, waitLine } from '@/labels/format'
 import { busyText, TRIAL_TEXTS } from '@/labels/trial'
+import { startClock, type Timed } from '@/utils/clock'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
@@ -87,9 +88,19 @@ const errors = ref<{ dataset?: string; entry?: string; file?: string; upload?: s
 const failure = ref<ApiError | null>(null)
 /** L'échec venait-il d'un essai ? Décidé au clic, comme la route. */
 const failureTrial = ref(false)
-const result = ref<RunResult | null>(null)
-/** Le résultat d'un essai, en mémoire seulement, avec la source qui l'a produit. */
-const trialResult = ref<{ data: TrialResult; kind: 'dataset' | 'entry' | 'file' } | null>(null)
+/**
+ * Le contrôle enregistré et la durée de l'attente qui l'a produit (plan
+ * duree-du-controle.md) : la durée vit et meurt avec lui, jamais dans une variable à part.
+ */
+const recorded = ref<(Timed<RunResult> & { uploaded: boolean }) | null>(null)
+const result = computed(() => recorded.value?.data ?? null)
+/**
+ * Le résultat d'un essai, en mémoire seulement, avec la source qui l'a produit et la durée
+ * de l'attente, gardée avec lui.
+ */
+const trialResult = ref<
+  (Timed<TrialResult> & { kind: 'dataset' | 'entry' | 'file'; uploaded: boolean }) | null
+>(null)
 const trialCard = useTemplateRef<InstanceType<typeof TrialResultCard>>('trialCard')
 /**
  * Change à chaque lancement et à chaque changement de source, de lot, de vidéo ou de
@@ -164,7 +175,7 @@ watch(source, () => {
 // Un résultat ne reste jamais affiché sous une autre source, un autre lot ou une autre vidéo.
 watch([source, datasetId, entryId, filePath, file], () => {
   generation += 1
-  result.value = null
+  recorded.value = null
   trialResult.value = null
   failure.value = null
 })
@@ -299,7 +310,7 @@ async function send(): Promise<void> {
   // La case est lue ici, une fois : elle décide de la route et de la carte (condition 2).
   const trial = trialChosen.value
   failure.value = null
-  result.value = null
+  recorded.value = null
   trialResult.value = null
   if (!(await validate())) {
     return
@@ -312,18 +323,23 @@ async function send(): Promise<void> {
   slowTimer = setTimeout(() => (slow.value = true), SLOW_AFTER_MS)
   elapsed.value = 0
   elapsedTimer = setInterval(() => (elapsed.value += 1), 1000)
+  // Lue à l'envoi ; la réponse la lit à son arrivée. L'envoi d'un fichier est compris.
+  const uploaded = source.value === 'upload'
+  const clock = startClock()
   try {
     if (trial) {
       const data = await launchTrial()
+      const durationMs = clock()
       if (mine !== generation) return
       const kind = source.value === 'upload' ? 'file' : source.value
-      trialResult.value = { data, kind }
+      trialResult.value = { data, kind, durationMs, uploaded }
       await nextTick()
       trialCard.value?.focus()
     } else {
       const data = await launch()
+      const durationMs = clock()
       if (mine !== generation) return
-      result.value = data
+      recorded.value = { data, durationMs, uploaded }
       // Un contrôle officiel est chaque fois un geste voulu : la case se recoche.
       trialChecked.value = true
       // Le résultat est lu, et la tabulation suivante atteint « Voir le contrôle ».
@@ -352,7 +368,7 @@ async function send(): Promise<void> {
 }
 
 function reset(): void {
-  result.value = null
+  recorded.value = null
   trialResult.value = null
   failure.value = null
   entryId.value = ''
@@ -443,6 +459,13 @@ markPageOutcome(
               >
             </template>
           </p>
+          <!-- La durée de l'attente, sous les puces de comptes (maquette e7b, section 6). -->
+          <p
+            v-if="recorded && waitLine(recorded.durationMs, recorded.uploaded)"
+            class="duration mt-2 text-sm text-slate-600"
+          >
+            {{ waitLine(recorded.durationMs, recorded.uploaded) }}
+          </p>
         </div>
       </div>
       <div class="space-y-3 px-6 py-5">
@@ -479,6 +502,8 @@ markPageOutcome(
       ref="trialCard"
       :result="trialResult.data"
       :kind="trialResult.kind"
+      :duration-ms="trialResult.durationMs"
+      :uploaded="trialResult.uploaded"
       :note-titles="noteTitles"
       @another="reset"
     />
