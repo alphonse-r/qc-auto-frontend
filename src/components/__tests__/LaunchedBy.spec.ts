@@ -48,6 +48,34 @@ describe('LaunchedBy, cellule de liste', () => {
   })
 })
 
+describe('LaunchedBy, une personne venue d’IDAH avec son nom (contrat 0.127)', () => {
+  const NAMED_IDAH: LaunchedByValue = { identity: 'idah-42', issuer: 'idah', name: 'Sam Démo' }
+
+  it('cellule : le nom, puis « session IDAH »', () => {
+    const wrapper = mount(LaunchedBy, { props: { value: NAMED_IDAH } })
+    expect(wrapper.find('.who').text()).toBe('Sam Démo')
+    expect(wrapper.find('.who').classes()).not.toContain('identifier')
+    expect(read(wrapper.text())).toBe('Sam Démo, session IDAH')
+  })
+
+  it('phrase : le nom, la sorte et l’identité', () => {
+    const wrapper = mount(LaunchedBy, { props: { value: NAMED_IDAH, variant: 'sentence' } })
+    expect(read(wrapper.find('p').text())).toBe('Lancé par : Sam Démo · session IDAH (idah-42)')
+  })
+
+  it('sans nom : l’identité, comme avant', () => {
+    const wrapper = mount(LaunchedBy, { props: { value: IDAH } })
+    expect(read(wrapper.text())).toBe('idah-42, session IDAH')
+  })
+
+  it('un nom et un émetteur inconnu : le nom, et l’émetteur dit tel quel', () => {
+    const wrapper = mount(LaunchedBy, {
+      props: { value: { identity: 'x-1', issuer: 'autre', name: 'Personne Exemple' } },
+    })
+    expect(read(wrapper.text())).toBe('Personne Exemple, émetteur : autre')
+  })
+})
+
 describe('LaunchedBy, ligne de E4', () => {
   const sentence = (value: LaunchedByValue | null) =>
     mount(LaunchedBy, { props: { value, variant: 'sentence' } })

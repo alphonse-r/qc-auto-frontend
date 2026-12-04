@@ -28,17 +28,26 @@ async function raw(method: string, path: string, token: string | null) {
 }
 
 describe('Le faux serveur : can_delete', () => {
-  it('admin : vrai pour la campagne en préparation, faux pour les démarrées', async () => {
+  it('admin : vrai pour toute campagne, même démarrée (contrat 0.127, demande 4)', async () => {
     const { api } = createTestApi('admin')
     expect((await api.getCampaign(11)).can_delete).toBe(true)
-    expect((await api.getCampaign(3)).can_delete).toBe(false)
+    expect((await api.getCampaign(3)).can_delete).toBe(true)
     const list = await api.listCampaigns(PAGE)
     expect(Object.fromEntries(list.campaigns.map((c) => [c.id, c.can_delete]))).toEqual({
-      3: false,
-      7: false,
-      9: false,
+      3: true,
+      7: true,
+      9: true,
       11: true,
     })
+  })
+
+  it('runs_count : le nombre de contrôles qui citent la campagne, pour l’admin et le gestionnaire', async () => {
+    const admin = createTestApi('admin').api
+    const pm = createTestApi('projectManager').api
+    const cited = (await admin.getCampaign(3)).runs_count!
+    expect(cited).toBeGreaterThan(0)
+    expect((await pm.getCampaign(3)).runs_count).toBe(cited)
+    expect((await admin.getCampaign(11)).runs_count).toBe(0)
   })
 
   it('project manager : vrai pour celle qu’il a créée, faux pour celle d’un autre', async () => {
@@ -105,22 +114,36 @@ describe('Le faux serveur : DELETE /campaigns/{id}', () => {
       platform_project_id: '101',
     })
     await expect(pm.deleteCampaign(byAdmin.id)).rejects.toMatchObject({ kind: 'forbidden' })
-    // L'admin : 409 pour une démarrée.
-    await expect(admin.deleteCampaign(3)).rejects.toMatchObject({ kind: 'conflict' })
+    // Le gestionnaire, sur la sienne démarrée : 409 (rien ne change pour lui, contrat 0.127).
+    const own = await pm.createCampaign({
+      name: 'Réglages exemple E',
+      dataset_pattern: 'LOT\\_E\\_%',
+      platform_project_id: '101',
+    })
+    await pm.startCampaign(own.id)
+    expect((await pm.getCampaign(own.id)).can_delete).toBe(false)
+    await expect(pm.deleteCampaign(own.id)).rejects.toMatchObject({ kind: 'conflict' })
     await expect(admin.deleteCampaign(99)).rejects.toMatchObject({ kind: 'notFound' })
   })
 
-  it('409 quand des contrôles citent la campagne ; rien n’est supprimé', async () => {
+  it('l’admin supprime une campagne démarrée et citée : 204, plus de 409 pour lui', async () => {
     const { as } = shared()
     const admin = as(fakeToken('admin'))
-    // Les contrôles fictifs citent « Campagne démo » : une homonyme en préparation, ailleurs.
-    const cited = await admin.createCampaign({
+    await admin.deleteCampaign(3)
+    await expect(admin.getCampaign(3)).rejects.toMatchObject({ kind: 'notFound' })
+  })
+
+  it('gestionnaire : 409 quand des contrôles citent la sienne ; rien n’est supprimé', async () => {
+    const { as } = shared()
+    const pm = as(fakeToken('projectManager'))
+    // Les contrôles fictifs citent « Campagne démo » : une homonyme en préparation, à lui, dans son autre projet.
+    const cited = await pm.createCampaign({
       name: 'Campagne démo',
       dataset_pattern: 'LOT\\_AUTRE\\_%',
-      platform_project_id: null,
+      platform_project_id: '102',
     })
-    await expect(admin.deleteCampaign(cited.id)).rejects.toMatchObject({ kind: 'conflict' })
-    expect((await admin.getCampaign(cited.id)).id).toBe(cited.id)
+    await expect(pm.deleteCampaign(cited.id)).rejects.toMatchObject({ kind: 'conflict' })
+    expect((await pm.getCampaign(cited.id)).id).toBe(cited.id)
   })
 
   it.each([

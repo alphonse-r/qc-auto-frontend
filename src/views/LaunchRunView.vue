@@ -4,11 +4,13 @@ import { RouterLink, useRoute, type RouteLocationRaw } from 'vue-router'
 
 import { useApi } from '@/api'
 import { type ApiError, toApiError } from '@/api/errors'
-import type { RunResult, TrialResult } from '@/api/types'
+import type { Dataset, RunResult, TrialResult } from '@/api/types'
 import { useSessionStore } from '@/auth/session'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseField from '@/components/base/BaseField.vue'
+import EntryPicker from '@/components/launch/EntryPicker.vue'
+import LotPicker from '@/components/launch/LotPicker.vue'
 import type { IconName } from '@/components/base/icons'
 import TrialResultCard from '@/components/trials/TrialResult.vue'
 import { markPageOutcome } from '@/composables/usePageOutcome'
@@ -110,8 +112,14 @@ let slowTimer: ReturnType<typeof setTimeout> | undefined
 const elapsed = ref(0)
 let elapsedTimer: ReturnType<typeof setInterval> | undefined
 
-const datasetField = ref<InstanceType<typeof BaseField> | null>(null)
-const entryField = ref<InstanceType<typeof BaseField> | null>(null)
+const datasetField = ref<InstanceType<typeof LotPicker> | null>(null)
+const entryField = ref<InstanceType<typeof EntryPicker> | InstanceType<typeof BaseField> | null>(
+  null,
+)
+/** Le lot choisi dans la liste (demande 3), ou null pour un identifiant collé. */
+const chosenLot = ref<Dataset | null>(null)
+/** Arrivé avec `?lot=` (depuis un lot) : son nom est déjà là, collé. */
+const startPasted = typeof route.query.lot === 'string'
 const fileField = ref<InstanceType<typeof BaseField> | null>(null)
 const uploadInput = ref<HTMLInputElement | null>(null)
 
@@ -547,12 +555,14 @@ markPageOutcome(
       </fieldset>
 
       <div class="space-y-5">
-        <BaseField
+        <!-- Le lot puis la vidéo se choisissent dans des listes (demande 3, maquette e7c) ;
+             coller un identifiant reste possible. -->
+        <LotPicker
           v-if="source === 'dataset' || source === 'entry'"
           ref="datasetField"
           v-model="datasetId"
-          label="Identifiant du lot dans IDAH"
-          icon="layers"
+          v-model:chosen="chosenLot"
+          :start-pasted="startPasted"
           :help="
             !canRecord
               ? TRIAL_TEXTS.pmDatasetHelp
@@ -562,8 +572,17 @@ markPageOutcome(
           "
           :error="errors.dataset"
         />
+        <EntryPicker
+          v-if="source === 'entry' && chosenLot"
+          ref="entryField"
+          v-model="entryId"
+          :dataset-id="chosenLot.dataset_id"
+          :lot-label="chosenLot.name ?? chosenLot.dataset_id"
+          help="Contrôlée quelle que soit son étape ; les règles qui portent sur tout le lot sont écartées."
+          :error="errors.entry"
+        />
         <BaseField
-          v-if="source === 'entry'"
+          v-else-if="source === 'entry'"
           ref="entryField"
           v-model="entryId"
           label="Identifiant de la vidéo"

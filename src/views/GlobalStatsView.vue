@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, ref, useId, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { useApi } from '@/api'
@@ -24,6 +24,7 @@ import { useStatsExport } from '@/composables/useStatsExport'
 import { useStatsPeriod } from '@/composables/useStatsPeriod'
 import { campaignName, NO_CAMPAIGN_LABEL } from '@/labels/campaign'
 import { isProjectId, projectLabel } from '@/labels/project'
+import { ALERTS_TEXTS } from '@/labels/statsAlerts'
 import { useProjectNamesStore } from '@/stores/projectNames'
 import { statsFileName } from '@/utils/saveFile'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
@@ -88,6 +89,32 @@ const catalogue = useResource((signal) => api.listRules(signal))
  */
 let catalogueRequested = false
 
+/*
+ * Le filtre par projet (demande 5 de décembre) : une liste « Tous les projets », puis les
+ * projets de l'appelant, appliquée par le même « Afficher » que la période, dans
+ * `?projet=`. Le serveur ne fait que restreindre : l'écran ne vérifie rien de plus.
+ */
+const projectFieldId = useId()
+const projectInput = ref(project.value.id ?? '')
+watch(
+  () => project.value.id,
+  (id) => (projectInput.value = id ?? ''),
+)
+const projectChoices = computed(() => {
+  const id = project.value.id
+  // L'écran d'un projet ne propose que lui, et « Tous les projets » pour en sortir : rien
+  // d'un autre projet ne s'y lit (précision 7 de qa).
+  if (id !== null) return [{ id, label: projectLabel(names.nameOf(id), id) }]
+  return (projectList.data.value?.projects ?? []).map((p) => ({
+    id: p.platform_project_id,
+    label: projectLabel(p.name, p.platform_project_id),
+  }))
+})
+
+function applyFilters(): void {
+  void period.apply({ projet: projectInput.value === '' ? null : projectInput.value })
+}
+
 function load(): Promise<void> {
   queue.clear()
   stats.reset()
@@ -102,8 +129,11 @@ function load(): Promise<void> {
     catalogueRequested = true
     void catalogue.reload()
   }
+  // La liste des projets nourrit le filtre de l'ensemble, et le nom d'un projet que la
+  // session ne connaît pas encore : lue une fois par cet écran, et seulement alors.
   const id = project.value.id
-  if (id !== null && !names.knows(id) && !projectList.data.value && !projectList.loading.value) {
+  const needed = id === null || !names.knows(id)
+  if (needed && !projectList.data.value && !projectList.loading.value) {
     void projectList.reload()
   }
   return queue.enqueue(() => stats.reload())
@@ -143,6 +173,12 @@ const linkQuery = computed(() =>
     ? {}
     : { du: period.queryFrom.value, au: period.queryTo.value },
 )
+
+/** Les filtres du détail des alertes : le projet et la période de l'adresse. */
+const alertsQuery = computed(() => ({
+  ...linkQuery.value,
+  ...(project.value.id === null ? {} : { projet: project.value.id }),
+}))
 
 /** Les boutons de téléchargement attendent la fin de la demande et d'un autre téléchargement. */
 const exportsInactive = computed(() => stats.loading.value || exporter.running.value !== null)
@@ -193,6 +229,13 @@ markPageOutcome(
       /></span>
       <h1 tabindex="-1" class="page-title api-text">{{ title }}</h1>
     </div>
+    <!-- Le détail des alertes, avec le même projet et la même période (demande 5). -->
+    <RouterLink
+      v-if="!refused && !project.invalid"
+      :to="{ name: 'stats-alerts', query: alertsQuery }"
+      class="open-alerts btn btn-secondary self-start no-underline"
+      ><AppIcon name="list-checks" class="size-4" />{{ ALERTS_TEXTS.open }}</RouterLink
+    >
   </div>
 
   <EmptyState v-if="project.invalid" icon="search">Projet introuvable.</EmptyState>
@@ -202,8 +245,18 @@ markPageOutcome(
     v-model:from="period.fromInput.value"
     v-model:to="period.toInput.value"
     :errors="period.errors.value"
-    @submit="period.apply"
-  />
+    @submit="applyFilters"
+  >
+    <div class="field">
+      <label :for="projectFieldId" class="field-label">Projet</label>
+      <select :id="projectFieldId" v-model="projectInput" class="project-filter input">
+        <option value="">Tous les projets</option>
+        <option v-for="choice in projectChoices" :key="choice.id" :value="choice.id">
+          {{ choice.label }}
+        </option>
+      </select>
+    </div>
+  </StatsPeriodForm>
 
   <LoadingState v-if="stats.loading.value" label="Chargement des statistiques…" />
 
@@ -224,6 +277,7 @@ markPageOutcome(
       :activity="stats.data.value.activity"
       :open-alerts="stats.data.value.open_alerts"
       :catalogue="rules"
+      :alerts-query="alertsQuery"
     >
       <template #export="{ table }">
         <StatsExportButton

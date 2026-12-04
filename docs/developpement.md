@@ -57,7 +57,7 @@ serveur ; elles ne sont jamais dans un build de production.
 
 Il faut Node.js 26 LTS (fichier `.nvmrc`). Sur le poste de l'équipe, Node est installé
 hors du système, dans le dossier de travail : préfixer chaque commande par
-`../.outils/avec-node`, par exemple `../.outils/avec-node npm ci`.
+`../.outils/avec-node26`, par exemple `../.outils/avec-node26 npm ci`.
 
 ```bash
 npm ci                                    # installe exactement le fichier de verrouillage
@@ -227,7 +227,7 @@ signatures. Tout doit être vert avant de proposer une branche.
   push : `npm run check`. Ne jamais les contourner (`--no-verify`). Il faut Gitleaks
   (https://github.com/gitleaks/gitleaks#installing) et Node dans le `PATH` ; sur un poste
   où Node n'est pas installé dans le système, lancer git à travers l'enveloppe qui le
-  fournit (par exemple `.outils/avec-node git commit …` dans le dossier de travail de
+  fournit (par exemple `.outils/avec-node26 git commit …` dans le dossier de travail de
   l'équipe).
 - **Intégration continue** (`.github/workflows/ci.yml`, contrôle « controles ») : relance
   tout sur chaque pull request et sur `main`, avec Gitleaks sur tout l'historique et sur

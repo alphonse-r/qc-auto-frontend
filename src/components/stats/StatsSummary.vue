@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import type { OpenAlerts, Rule, StatsActivity, StatsDay } from '@/api/types'
 import AppIcon from '@/components/base/AppIcon.vue'
@@ -24,6 +25,11 @@ const props = defineProps<{
   openAlerts: OpenAlerts
   /** Le catalogue des règles, ou null s'il n'a pas pu être lu. */
   catalogue: readonly Rule[] | null
+  /**
+   * Les filtres du détail des alertes de l'écran (demande 5) : chaque règle d'« Alertes
+   * par règle » y mène, filtrée sur elle.
+   */
+  alertsQuery: Record<string, string | undefined>
 }>()
 
 /**
@@ -188,12 +194,18 @@ function failedRunsWarning(count: number): string {
         :total="openAlerts.total"
       >
         <template #label="{ row }">
-          <span
-            v-if="rulesByCode.get(row.code)"
-            class="description api-text block text-[13px] text-slate-600"
-            >{{ rulesByCode.get(row.code)!.description }}</span
+          <!-- La ligne entière mène au détail des alertes de cette règle, avec les filtres de
+               l'écran (maquette e14, section 1) : un lien qui se voit (revue d'ux-designer). -->
+          <RouterLink
+            :to="{ name: 'stats-alerts', query: { ...alertsQuery, regle: row.code } }"
+            class="rule-alerts-link group block no-underline"
+            title="Voir le détail des alertes de cette règle"
+            ><span
+              v-if="rulesByCode.get(row.code)"
+              class="description api-text block text-[13px] text-brand-700 group-hover:underline"
+              >{{ rulesByCode.get(row.code)!.description }}</span
+            ><code class="code-chip group-hover:ring-brand-300">{{ row.code }}</code></RouterLink
           >
-          <code class="code-chip">{{ row.code }}</code>
           <span v-if="ruleOutOfCatalogue(row.code)" class="remark block text-[13px] text-slate-600">
             règle sortie du catalogue</span
           >

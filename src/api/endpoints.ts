@@ -2,6 +2,9 @@ import { apiPath, type ApiClient } from '@/api/client'
 import { ApiError, MESSAGES } from '@/api/errors'
 import { isProjectId } from '@/labels/project'
 import type {
+  StatsViolationFilter,
+  StatsViolationList,
+  DatasetEntryList,
   TeamAccount,
   TeamAccountList,
   AssignedResult,
@@ -181,6 +184,17 @@ export function createApi(client: ApiClient) {
       return result
     },
 
+    /**
+     * Les vidéos d'un lot (contrat 0.127), pour choisir une vidéo dans une liste.
+     * `datasetId` est l'identifiant du lot dans IDAH. Le serveur ne rend à un annotateur
+     * que ses vidéos ; l'écran ne filtre rien.
+     */
+    listDatasetEntries: (datasetId: string, page: PageRequest, signal?: AbortSignal) =>
+      client.request<DatasetEntryList>('GET', apiPath`/datasets/${datasetId}/entries`, {
+        query: { ...page },
+        signal,
+      }),
+
     listDatasets: (page: PageRequest & ProjectFilter, signal?: AbortSignal) =>
       withProject(page.project, () =>
         client.request<DatasetList>('GET', '/datasets', { query: { ...page }, signal }),
@@ -316,6 +330,29 @@ export function createApi(client: ApiClient) {
       withProject(period.project, () =>
         client.request<GlobalStats>('GET', '/stats', {
           query: { from: period.from, to: period.to, project: period.project, ...page },
+          signal,
+        }),
+      ),
+
+    /**
+     * Le détail des alertes (contrat 0.128) : le périmètre et les droits de GET /stats, plus
+     * des filtres facultatifs. Un filtre absent ne part pas.
+     */
+    listStatsViolations: (
+      period: StatsPeriodRequest & ProjectFilter,
+      filter: StatsViolationFilter,
+      page: PageRequest,
+      signal?: AbortSignal,
+    ) =>
+      withProject(period.project, () =>
+        client.request<StatsViolationList>('GET', '/stats/violations', {
+          query: {
+            from: period.from,
+            to: period.to,
+            project: period.project,
+            ...filter,
+            ...page,
+          },
           signal,
         }),
       ),

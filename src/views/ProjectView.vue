@@ -9,6 +9,7 @@ import BackButton from '@/components/common/BackButton.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import DateTime from '@/components/common/DateTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import LotStatus from '@/components/common/LotStatus.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
@@ -66,17 +67,6 @@ const projectLots = useResource((signal) =>
   ),
 )
 watch(lotsOffset, () => void projectLots.reload())
-
-/** Le statut d'un lot dans IDAH, en français ; « – » pour null ou une autre valeur. */
-const LOT_STATUS: Record<string, string> = {
-  pending: 'En attente',
-  in_progress: 'En cours',
-  completed: 'Terminé',
-}
-function lotStatusText(status: string | null): string {
-  // Les seules entrées posées ici : « constructor » ou « __proto__ » ne lisent pas l'objet.
-  return status !== null && Object.hasOwn(LOT_STATUS, status) ? LOT_STATUS[status]! : '–'
-}
 
 const recentRuns = useResource((signal) =>
   api.listRuns({ limit: RECENT_RUNS, offset: 0, project: projectId.value }, undefined, signal),
@@ -294,7 +284,7 @@ markPageOutcome(
                     >
                     <span v-else class="text-slate-600 italic">nom illisible</span>
                   </td>
-                  <td>{{ lotStatusText(lot.status) }}</td>
+                  <td><LotStatus :status="lot.status" /></td>
                 </tr>
               </tbody>
             </table>

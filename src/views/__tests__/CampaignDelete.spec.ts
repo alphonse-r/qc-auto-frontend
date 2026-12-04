@@ -64,9 +64,11 @@ describe('« Supprimer » : quand le bouton paraît', () => {
     expect(deleteButton(wrapper).text()).toBe('Supprimer')
   })
 
-  it('admin, réglages actifs : pas de bouton', async () => {
+  // Contrat 0.127 (demande 4) : l'admin supprime aussi des réglages actifs ; le project
+  // manager, jamais (CampaignDeleteActive.spec).
+  it('admin, réglages actifs : le bouton', async () => {
     const { wrapper } = await open('admin', '/campagnes/3')
-    expect(deleteButton(wrapper).exists()).toBe(false)
+    expect(deleteButton(wrapper).text()).toBe('Supprimer')
   })
 
   it('project manager auteur : le bouton', async () => {

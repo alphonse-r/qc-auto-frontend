@@ -4,12 +4,22 @@ L'interface web de QC-auto.
 
 QC-auto contrôle automatiquement la qualité des annotations vidéo et dit, pour chaque
 défaut trouvé, à qui l'alerte est destinée : annotateur, project manager ou développeur.
-Cette interface affiche ses résultats : les derniers contrôles, l'historique d'un lot, le
-détail d'un contrôle et ses alertes, et les réglages de contrôle avec leurs règles
-désactivées et leurs seuils. Elle sert aussi à lancer un contrôle.
+Il signale, il ne corrige jamais.
 
-Aujourd'hui, contre un vrai serveur, seul un compte admin lit les résultats. Les écrans
-du project manager et de l'annotateur se voient sur les données d'exemple.
+Cette interface sert trois profils :
+
+- **l'annotateur** lit ses alertes (« Mes alertes ») et contrôle ses propres vidéos
+  (« Contrôler mes vidéos ») ;
+- **le project manager** suit les lots et les contrôles de ses projets, gère les réglages
+  de contrôle de ses projets, lance des contrôles d'essai et lit les statistiques ;
+- **l'admin** voit tout, lance des contrôles enregistrés ou d'essai, gère les réglages de
+  contrôle, les utilisateurs et les comptes de l'équipe.
+
+Pour tous, l'onglet « Docs » explique chaque règle de contrôle : ce qu'elle vérifie, à qui
+l'alerte est destinée et quoi faire. Ses textes viennent du serveur.
+
+On se connecte avec un compte IDAH (annotateurs, project managers) ou avec un compte de
+l'équipe QC-auto (admins).
 
 Le serveur (l'API et le moteur de contrôle) est dans un autre dépôt, `qc-backend`.
 
@@ -45,18 +55,23 @@ Dans `.env.development.local`, `VITE_MOCK_ACCESS` choisit la personne connectée
 | ---------------- | ---------------------------------------- |
 | `admin`          | les écrans de l'admin (valeur du modèle) |
 | `projectManager` | les écrans du project manager            |
-| `operator`       | l'écran de l'annotateur, « Mes alertes » |
+| `operator`       | les écrans de l'annotateur               |
 | vide             | l'écran de connexion                     |
 
 Après un changement de ce fichier, arrêtez `npm run dev` (Ctrl+C) et relancez-le.
 
-Sur l'écran de connexion, choisissez « Compte de l'équipe QC-auto ». Les comptes d'exemple :
+Avec `VITE_MOCK_ACCESS` vide, l'écran de connexion accepte ces comptes d'exemple, avec
+n'importe quel mot de passe. Choisissez d'abord le type de compte.
 
-| E-mail                            | Ce qui se passe                                      |
-| --------------------------------- | ---------------------------------------------------- |
-| `admin.demo@exemple.test`         | connexion en admin, avec n'importe quel mot de passe |
-| `trop.de.tentatives@exemple.test` | refus « trop de tentatives »                         |
-| `panne@exemple.test`              | service injoignable                                  |
+| Type de compte             | E-mail                            | Ce qui se passe                      |
+| -------------------------- | --------------------------------- | ------------------------------------ |
+| Compte de l'équipe QC-auto | `admin.demo@exemple.test`         | connexion en admin                   |
+| Compte de l'équipe QC-auto | `trop.de.tentatives@exemple.test` | refus « trop de tentatives »         |
+| Compte de l'équipe QC-auto | `panne@exemple.test`              | service injoignable                  |
+| Compte IDAH                | `annotateur.demo@exemple.test`    | connexion en annotateur              |
+| Compte IDAH                | `pm.demo@exemple.test`            | connexion en project manager         |
+| Compte IDAH                | `idah.en.panne@exemple.test`      | IDAH en panne à la connexion         |
+| Compte IDAH                | `profil.en.panne@exemple.test`    | IDAH en panne à la lecture du profil |
 
 ## Lancer contre un serveur sur votre poste
 
@@ -91,7 +106,13 @@ vert.
 
 Les commandes ci-dessus supposent `node` et `npm` dans le `PATH`. Dans le dossier de
 travail de l'équipe QC-auto seulement, Node est installé à part : préfixez alors chaque
-commande par l'enveloppe qui le fournit, par exemple `../.outils/avec-node npm ci`.
+commande par l'enveloppe qui fournit Node 26, par exemple `../.outils/avec-node26 npm ci`.
+
+## L'image Docker
+
+Le dépôt construit aussi une image de l'interface, servie par nginx : sa construction, ses
+réglages et ses contrôles sont décrits dans
+[docs/developpement.md](docs/developpement.md#limage-du-frontend).
 
 ## Pour aller plus loin
 

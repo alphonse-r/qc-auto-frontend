@@ -9,7 +9,9 @@ import CampaignStartView from '@/views/CampaignStartView.vue'
 import CampaignsView from '@/views/CampaignsView.vue'
 import CampaignStatsView from '@/views/CampaignStatsView.vue'
 import CampaignView from '@/views/CampaignView.vue'
+import DocsView from '@/views/DocsView.vue'
 import GlobalStatsView from '@/views/GlobalStatsView.vue'
+import StatsAlertsView from '@/views/StatsAlertsView.vue'
 import LaunchRunView from '@/views/LaunchRunView.vue'
 import LoginView from '@/views/LoginView.vue'
 import LotHistoryView from '@/views/LotHistoryView.vue'
@@ -188,6 +190,23 @@ export const routes: RouteRecordRaw[] = [
     name: 'stats',
     component: GlobalStatsView,
     meta: { title: 'Statistiques', access: PM_AND_ADMIN, section: 'stats' },
+  },
+  {
+    // L'onglet « Docs » (maquette e13, demande 7 de décembre) : les règles expliquées, d'après
+    // GET /rules, pour les trois profils.
+    path: '/docs',
+    name: 'docs',
+    component: DocsView,
+    // Pas de rubrique : « Docs » n'est pas une entrée du menu.
+    meta: { title: 'Docs', access: ['operator', 'projectManager', 'admin'] },
+  },
+  {
+    // Le détail des alertes (contrat 0.128, maquette e14, demande 5 de décembre) : mêmes
+    // droits et même périmètre que les statistiques ; les filtres dans l'adresse.
+    path: '/statistiques/alertes',
+    name: 'stats-alerts',
+    component: StatsAlertsView,
+    meta: { title: 'Détail des alertes', access: PM_AND_ADMIN, section: 'stats' },
   },
   {
     // Les personnes qui ont ouvert QC-auto, et le blocage (contrat 0.104, ADR 0008) : pour

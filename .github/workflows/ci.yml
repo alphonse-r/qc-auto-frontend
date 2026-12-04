@@ -171,10 +171,13 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
+      # Deux commits : celui de la pull request (fusionnée à l'essai par GitHub) et son
+      # premier parent, la base, pour lire ce que la pull request change.
       - name: Récupérer le dépôt
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Installer Node, à la version exacte de .nvmrc
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -193,9 +196,33 @@ jobs:
       - name: Essais de la garde au registre
         run: node --test scripts/garde-du-registre.essai.mjs
 
+      - name: Essais du choix de construire l'image
+        run: node --test scripts/image-a-construire.essai.mjs
+
+      # Une pull request qui ne touche que docs/ ne change pas l'image : elle n'est ni
+      # construite ni analysée, et le travail reste vert (scripts/image-a-construire.mjs,
+      # qui le dit en une ligne). La liste se lit sans détection de renommage : un fichier
+      # déplacé de src/ vers docs/ compte aussi sous son ancien nom. Sur main, ou si la base
+      # lue n'est pas celle de la pull request, la liste reste vide : l'image se construit.
+      # Les pas suivants ne sautent que sur un « non » écrit : une sortie absente (un
+      # identifiant de pas mal recopié, par exemple) fait construire.
+      - name: La pull request touche-t-elle l'image ?
+        id: perimetre
+        env:
+          EVENEMENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          : > fichiers-changes.txt
+          if [ "$EVENEMENT" = pull_request ] && [ -n "$BASE" ] \
+            && [ "$(git rev-parse HEAD^1 2> /dev/null || true)" = "$BASE" ]; then
+            git diff --no-renames --name-only HEAD^1 HEAD > fichiers-changes.txt
+          fi
+          node scripts/image-a-construire.mjs fichiers-changes.txt >> "$GITHUB_OUTPUT"
+
       # Le dépôt tout juste récupéré ne contient que ce que Git versionne : un fichier
       # non versionné ne peut pas entrer dans l'image (ADR 0011, D14).
       - name: Construire l'image, sans la pousser
+        if: steps.perimetre.outputs.construire != 'non'
         env:
           PLATEFORME: linux/amd64 # le processeur du serveur (question 7 de l'ADR)
         run: |
@@ -210,12 +237,14 @@ jobs:
       # d'une ligne à celles de npm run check, et celle-ci demande Docker, qu'un poste
       # n'a pas forcément.
       - name: Ouvrir l'image (rien d'interdit, utilisateur sans privilèges)
+        if: steps.perimetre.outputs.construire != 'non'
         run: |
           node scripts/verifier-image.mjs qc-auto-frontend:essai
 
       # Le témoin : la même image, avec un node_modules/ puis un .env plantés, doit
       # faire échouer le contrôle (code 1). Sinon le contrôle ne prouve rien.
       - name: Témoin du contrôle de l'image
+        if: steps.perimetre.outputs.construire != 'non'
         run: |
           for plante in usr/share/nginx/html/node_modules/x.js usr/share/nginx/html/.env; do
             printf 'FROM qc-auto-frontend:essai\nUSER 0\nRUN mkdir -p /%s && touch /%s\nUSER 101\n' \
@@ -233,6 +262,7 @@ jobs:
       # Le conteneur durci, comme au serveur : il répond, sert le repli de l'interface,
       # et pose chaque en-tête de sécurité une fois, sans HSTS (laissé au nginx du serveur).
       - name: Le conteneur répond, avec chaque en-tête une seule fois
+        if: steps.perimetre.outputs.construire != 'non'
         run: |
           docker run -d --name qc-essai-frontend --read-only --cap-drop ALL \
             --security-opt no-new-privileges \
@@ -269,11 +299,30 @@ jobs:
           echo "$fautes faute(s)."
           test "$fautes" -eq 0
 
+      # La base des failles de Trivy (des données publiques, aucun secret) se garde d'une
+      # exécution à l'autre, sous une clé du jour : Trivy vérifie lui-même qu'elle est à
+      # jour avant de s'en servir, et la retélécharge sinon. Un cache écrit par une pull
+      # request ne sert qu'à elle (portée de GitHub) ; publier et images-du-lundi, qui
+      # analysent l'image signée, n'en lisent aucun.
+      - name: Le jour, pour la clé du cache de Trivy
+        if: steps.perimetre.outputs.construire != 'non'
+        id: jour
+        run: echo "jour=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Garder la base des failles de Trivy
+        if: steps.perimetre.outputs.construire != 'non'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/trivy/db
+          key: trivy-db-${{ steps.jour.outputs.jour }}
+          restore-keys: trivy-db-
+
       # Trivy 0.76.2 : la 0.77.0 a moins de quatorze jours, l'âge minimal que demande le
       # plan de déploiement pour une version d'outil (elle le sera le 2026-12-15). Chaque
       # appel coupe l'annonce des nouvelles versions et l'envoi de statistiques d'usage :
       # aucun appel réseau qui ne sert pas à l'analyse.
       - name: Installer Trivy (version et empreinte vérifiées)
+        if: steps.perimetre.outputs.construire != 'non'
         run: |
           curl -sSfL -o trivy.tar.gz \
             https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz
@@ -285,13 +334,14 @@ jobs:
       # Bloquant : une faille haute ou critique qui a un correctif. Les exceptions,
       # datées, 30 jours au plus, sont dans .trivyignore.yaml.
       - name: Failles de l'image (Trivy, bloquant)
+        if: steps.perimetre.outputs.construire != 'non'
         run: |
           set -- --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
           if [ -f .trivyignore.yaml ]; then set -- "$@" --ignorefile .trivyignore.yaml; fi
           trivy image --skip-version-check --disable-telemetry "$@" qc-auto-frontend:essai
 
       - name: Les autres failles, listées sans bloquer
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.perimetre.outputs.construire != 'non' }}
         run: |
           {
             echo '### Failles basses et moyennes (sans blocage)'

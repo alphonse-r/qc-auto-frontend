@@ -40,10 +40,12 @@ defineSlots<{ name(props: { row: T }): unknown }>()
           <th scope="col">Dernier contrôle</th>
           <th scope="col" class="num">Contrôles</th>
           <th v-if="datasetsColumn" scope="col" class="num">Lots</th>
-          <th scope="col" class="num">Vidéos contrôlées</th>
+          <!-- Les en-têtes longs vont à la ligne : sur une ligne, la dernière colonne sortait
+               de la carte à 1440 px (revue d'ux-designer). -->
+          <th scope="col" class="num whitespace-normal">Vidéos contrôlées</th>
           <th scope="col" class="num">Alertes</th>
-          <th scope="col" class="num">Vidéos au dernier contrôle</th>
-          <th scope="col">Règle qui en signale le plus</th>
+          <th scope="col" class="num whitespace-normal">Vidéos au dernier contrôle</th>
+          <th scope="col" class="whitespace-normal">Règle qui en signale le plus</th>
         </tr>
       </thead>
       <tbody>

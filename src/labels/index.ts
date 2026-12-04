@@ -165,12 +165,19 @@ export function launchedByLabel(value: unknown): LaunchedByLabel {
     muted: false,
   }
   if (isText(name)) {
+    // Un nom : celui d'un compte admin, ou, depuis le contrat 0.127, celui d'une personne
+    // venue d'IDAH, tel que QC-auto la connaît. L'identité reste dite à côté, en code.
     return {
       ...base,
       who: name,
       whoInSentence: name,
       whoIsIdentifier: false,
-      kind: 'compte admin',
+      kind:
+        issuer === 'idah'
+          ? 'session IDAH'
+          : issuer === 'qc-auto'
+            ? 'compte admin'
+            : `émetteur : ${issuer}`,
       sentenceIdentifier: isText(identity) ? identity : null,
     }
   }

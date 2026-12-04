@@ -52,9 +52,11 @@ describe('E7 Lancer un contrôle', () => {
 
   it('lance un contrôle de lot et en montre le résumé', async () => {
     const { wrapper } = await openLaunch()
-    await wrapper
-      .find('main form input[type="text"]')
-      .setValue('0190a0b1-0000-7000-8000-0000000000d1')
+    // Demande 3 : le lot se choisit dans la liste ; l'identifiant collé a ses tests ailleurs.
+    const row = wrapper
+      .findAll('main .lot-list label')
+      .find((l) => l.find('.lot-name').text() === 'LOT_DEMO_01')!
+    await row.find('input').setValue(true)
     await submit(wrapper)
     const success = wrapper.find('.success')
     expect(success.text()).toContain('Contrôle n° 60 enregistré · LOT_DEMO_01 · Campagne démo')

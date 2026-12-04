@@ -184,6 +184,30 @@ export interface AssignedResult {
   items_limit: number
 }
 
+/**
+ * Une alerte du détail des statistiques (contrat 0.128, GET /stats/violations) : la forme
+ * d'une alerte d'un contrôle, sans note, avec le contrôle, le lot et le réglage. La
+ * sévérité et le destinataire se lisent dans GET /rules. `annotator` est un e-mail.
+ */
+export interface StatsViolation extends Omit<Violation, 'note'> {
+  run_id: number
+  dataset: string
+  campaign: { id: number; name: string } | null
+}
+
+/** GET /stats/violations, paginée (50 par défaut, 200 au plus). */
+export interface StatsViolationList extends Page {
+  violations: StatsViolation[]
+}
+
+/** Les filtres du détail des alertes, tous facultatifs. */
+export interface StatsViolationFilter {
+  campaign_id?: number
+  dataset?: string
+  rule?: string
+  annotator?: string
+}
+
 /** GET /runs/{run_id} (section 3). */
 export interface Run extends WithLaunchedBy {
   run_id: number
@@ -361,6 +385,20 @@ export interface Dataset {
 }
 
 /** GET /datasets : la route lit toute la liste dans IDAH, puis trie et découpe (contrat 0.89). */
+/** Une vidéo d'un lot (contrat 0.127) : ni nom de personne, ni assignation. */
+export interface DatasetEntry {
+  entry_id: string
+  /** Le nom de la vidéo, ou null s'il n'est pas affichable. */
+  name: string | null
+  /** L'étape dans IDAH, lue à la demande, ou null. */
+  step: string | null
+}
+
+/** GET /datasets/{dataset_id}/entries, paginée (200 par défaut, 500 au plus). */
+export interface DatasetEntryList extends Page {
+  entries: DatasetEntry[]
+}
+
 export interface DatasetList extends Page {
   datasets: Dataset[]
 }
@@ -497,11 +535,16 @@ export interface CampaignDetail {
   created_by: LaunchedBy | null
   /**
    * Contrat 0.118 : vrai si l'appelant peut supprimer cette campagne maintenant (en
-   * préparation, et admin ou gestionnaire auteur), décidé par le serveur. L'écran ne montre
-   * « Supprimer » que s'il vaut strictement `true` ; absent (un serveur d'avant), le bouton
-   * est caché.
+   * préparation, et admin ou gestionnaire auteur ; contrat 0.127 : l'admin, même active),
+   * décidé par le serveur. L'écran ne montre « Supprimer » que s'il vaut strictement
+   * `true` ; absent (un serveur d'avant), le bouton est caché.
    */
   can_delete?: boolean
+  /**
+   * Contrat 0.127 : le nombre de contrôles qui citent ces réglages, dit dans la
+   * confirmation. Absent ou illisible : la confirmation dit qu'il n'est pas connu.
+   */
+  runs_count?: number
 }
 
 /*
