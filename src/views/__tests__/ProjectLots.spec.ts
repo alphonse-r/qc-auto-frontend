@@ -175,7 +175,12 @@ describe('L’écran d’un projet : « Lots du projet »', () => {
     const { wrapper } = await ouvrir('/projets/101', {
       [LOTS]: page(statuts.map((s, i) => lot(i, `LOT_HERITE_${i}`, s))),
     })
-    const statutsAffiches = rangees(wrapper).map((r) => r.findAll('td').at(-1)?.text())
+    // La colonne du statut, lue par son en-tête : une colonne ajoutée ne la déplace pas.
+    const colonne = lots(wrapper)
+      .findAll('thead th')
+      .findIndex((th) => th.text() === 'Statut dans IDAH')
+    expect(colonne).toBeGreaterThanOrEqual(0)
+    const statutsAffiches = rangees(wrapper).map((r) => r.findAll('td')[colonne]?.text())
     expect(statutsAffiches).toEqual(statuts.map(() => INCONNU))
     expect(lots(wrapper).text()).not.toMatch(/function|native code|\[object|\{\}/)
   })

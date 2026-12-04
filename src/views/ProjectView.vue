@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { useApi } from '@/api'
 import CampaignsTable from '@/components/campaigns/CampaignsTable.vue'
 import AppIcon from '@/components/base/AppIcon.vue'
+import BaseButton from '@/components/base/BaseButton.vue'
 import BackButton from '@/components/common/BackButton.vue'
 import BreadcrumbNav from '@/components/common/BreadcrumbNav.vue'
 import DateTime from '@/components/common/DateTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import LotStatus from '@/components/common/LotStatus.vue'
+import LotEntries from '@/components/projects/LotEntries.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
@@ -20,6 +22,7 @@ import { useResource } from '@/composables/useResource'
 import { originLabel, runScopeLabel } from '@/labels'
 import { formatNumber } from '@/labels/format'
 import { isProjectId, projectLabel } from '@/labels/project'
+import { LOT_ENTRIES_TEXTS } from '@/labels/lotEntries'
 import { useSessionStore } from '@/auth/session'
 import { lotRoute } from '@/router/lotLink'
 import { useProjectNamesStore } from '@/stores/projectNames'
@@ -66,7 +69,21 @@ const projectLots = useResource((signal) =>
     signal,
   ),
 )
-watch(lotsOffset, () => void projectLots.reload())
+/*
+ * Les vidéos d'un lot s'ouvrent dans sa ligne, et ne se lisent qu'à ce moment (maquette
+ * E15, condition 1). Plusieurs lots peuvent être ouverts ; refermer puis rouvrir relit.
+ */
+const openLots = ref(new Set<string>())
+function toggleLot(datasetId: string): void {
+  const next = new Set(openLots.value)
+  if (!next.delete(datasetId)) next.add(datasetId)
+  openLots.value = next
+}
+
+watch(lotsOffset, () => {
+  openLots.value = new Set()
+  void projectLots.reload()
+})
 
 const recentRuns = useResource((signal) =>
   api.listRuns({ limit: RECENT_RUNS, offset: 0, project: projectId.value }, undefined, signal),
@@ -270,22 +287,48 @@ markPageOutcome(
                 <tr>
                   <th scope="col">Lot</th>
                   <th scope="col">Statut dans IDAH</th>
+                  <th scope="col"><span class="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="lot in projectLots.data.value.datasets" :key="lot.dataset_id">
-                  <td>
-                    <!-- Le lien passe par le nom : un nom illisible n'a pas de lien. -->
-                    <RouterLink
-                      v-if="lot.name !== null"
-                      :to="lotRoute(session.access, lot.name, projectId)"
-                      class="api-text font-semibold text-slate-900 no-underline hover:text-brand-700 hover:underline"
-                      >{{ lot.name }}</RouterLink
-                    >
-                    <span v-else class="text-slate-600 italic">nom illisible</span>
-                  </td>
-                  <td><LotStatus :status="lot.status" /></td>
-                </tr>
+                <template v-for="lot in projectLots.data.value.datasets" :key="lot.dataset_id">
+                  <tr>
+                    <td>
+                      <!-- Le lien passe par le nom : un nom illisible n'a pas de lien. -->
+                      <RouterLink
+                        v-if="lot.name !== null"
+                        :to="lotRoute(session.access, lot.name, projectId)"
+                        class="api-text font-semibold text-slate-900 no-underline hover:text-brand-700 hover:underline"
+                        >{{ lot.name }}</RouterLink
+                      >
+                      <span v-else class="text-slate-600 italic">nom illisible</span>
+                    </td>
+                    <td><LotStatus :status="lot.status" /></td>
+                    <td class="lot-actions text-right whitespace-nowrap">
+                      <BaseButton
+                        size="sm"
+                        class="toggle-entries"
+                        :aria-expanded="openLots.has(lot.dataset_id) ? 'true' : 'false'"
+                        :aria-controls="`lot-entries-${lot.dataset_id}`"
+                        @click="toggleLot(lot.dataset_id)"
+                        ><AppIcon
+                          name="chevron-down"
+                          class="size-4 transition-transform"
+                          :class="{ '-rotate-90': !openLots.has(lot.dataset_id) }"
+                        />{{ LOT_ENTRIES_TEXTS.open }}</BaseButton
+                      >
+                    </td>
+                  </tr>
+                  <tr
+                    v-if="openLots.has(lot.dataset_id)"
+                    :id="`lot-entries-${lot.dataset_id}`"
+                    class="lot-entries-row"
+                  >
+                    <td colspan="3">
+                      <LotEntries :dataset-id="lot.dataset_id" />
+                    </td>
+                  </tr>
+                </template>
               </tbody>
             </table>
           </TableScroll>

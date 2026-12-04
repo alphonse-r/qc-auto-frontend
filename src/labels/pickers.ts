@@ -1,4 +1,5 @@
 import { formatNumber, plural } from '@/labels/format'
+export { stepLabel } from '@/labels/lotEntries'
 
 /**
  * Les textes du choix d'un lot puis d'une vidéo (maquette e7c, contrat 0.127). Une liste
@@ -22,18 +23,6 @@ export const PICKER_TEXTS = {
   namelessEntry: 'Vidéo sans nom',
   more: 'Afficher 200 vidéos de plus',
 } as const
-
-const STEPS: ReadonlyMap<string, string> = new Map([
-  ['start', 'Début'],
-  ['annotate', 'Annotation'],
-  ['review', 'Relecture'],
-])
-
-/** L'étape d'une vidéo : son libellé, la valeur telle quelle si elle est lisible, sinon « Étape inconnue ». */
-export function stepLabel(step: string | null): string {
-  if (step === null || step.trim() === '') return 'Étape inconnue'
-  return STEPS.get(step) ?? step
-}
 
 /** « 12 lots », ou « 3 lots sur 12 » quand une recherche restreint la liste. */
 export function countText(shown: number, total: number, one: string, many: string): string {
