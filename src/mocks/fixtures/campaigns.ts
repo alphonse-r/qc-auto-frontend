@@ -35,8 +35,20 @@ export type CampaignRecord = Omit<CampaignDetail, 'right'>
 export const PM_PLATFORM = 'idah'
 export const PM_PROJECTS: readonly string[] = ['101', '102']
 
-/** Le nom de ses projets dans IDAH, inventé ; un projet absent d'ici n'a pas de nom. */
-const IDAH_PROJECT_NAMES = new Map<string, string>([['101', 'Projet démo A']])
+/**
+ * Les projets que la clé du serveur lit dans IDAH pour l'admin (contrat 0.133) : `303` n'a
+ * aucune campagne, et n'apparaît que par cette lecture.
+ */
+export const ADMIN_IDAH_PROJECTS: readonly string[] = ['101', '102', '303']
+
+/**
+ * Le nom des projets dans IDAH, inventé ; un projet absent d'ici n'a pas de nom (`102`, sans
+ * nom dans IDAH). `303` n'est lu que par la clé du serveur, pour l'admin.
+ */
+const IDAH_PROJECT_NAMES = new Map<string, string>([
+  ['101', 'Projet démo A'],
+  ['303', 'Projet démo C'],
+])
 
 /** Comme le serveur : l'identifiant d'un projet, 1 à 64 lettres sans accent, chiffres, `-` ou `_`. */
 export const PROJECT_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
@@ -67,26 +79,36 @@ export function projectOrder(a: ProjectSummary, b: ProjectSummary): number {
 /**
  * Les projets de l'appelant (contrat 0.70, GET /projects). Le project manager : les siens,
  * avec leur nom d'IDAH, même sans campagne. L'admin : ceux d'au moins une campagne, lus en
- * base, toujours sans nom. `campaigns_count` est le nombre de campagnes que l'appelant
+ * base, et ceux que la clé du serveur lit dans IDAH (contrat 0.133, sauf `idahRead` faux),
+ * avec leur nom quand la clé les lit (contrat 0.135). `campaigns_count` est le nombre de campagnes que l'appelant
  * lirait avec `project`.
  */
 export function projectsFor(
   access: AccessType | null,
   campaigns: readonly CampaignRecord[] = CAMPAIGNS,
+  idahRead = true,
 ): ProjectSummary[] {
   const ids =
     access === 'admin'
       ? [
-          ...new Set(
-            campaigns.flatMap((c) => (c.platform_project_id ? [c.platform_project_id] : [])),
-          ),
+          ...new Set([
+            ...campaigns.flatMap((c) => (c.platform_project_id ? [c.platform_project_id] : [])),
+            // Contrat 0.133 : l'union avec ce que la clé du serveur lit dans IDAH.
+            ...(idahRead ? ADMIN_IDAH_PROJECTS : []),
+          ]),
         ]
       : [...PM_PROJECTS]
   return ids
     .map((id) => ({
       platform: PM_PLATFORM,
       platform_project_id: id,
-      name: access === 'admin' ? null : (IDAH_PROJECT_NAMES.get(id) ?? null),
+      // Contrat 0.126, corrigé en 0.135 : l'admin reçoit aussi le nom, demandé à IDAH avec la
+      // clé du serveur ; null quand IDAH ne le rend pas, ou que la clé ne lit pas le projet
+      // (`202`, lié à un réglage), ou que la lecture a manqué (liste incomplète).
+      name:
+        access !== 'admin' || (idahRead && ADMIN_IDAH_PROJECTS.includes(id))
+          ? (IDAH_PROJECT_NAMES.get(id) ?? null)
+          : null,
       campaigns_count: campaigns.filter((c) => inProject(c, id) && campaignFor(access, c) !== null)
         .length,
     }))

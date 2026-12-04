@@ -39,8 +39,9 @@ describe('Statistiques : le filtre par projet', () => {
     const shown = options(wrapper)
     expect(shown[0]).toEqual(['', 'Tous les projets'])
     expect(shown.length).toBeGreaterThan(2)
-    // L'admin n'a pas le nom des projets d'IDAH (faux serveur) : leur identifiant.
-    expect(shown).toContainEqual(['101', 'identifiant 101'])
+    // Contrat 0.135 : l'admin reçoit le nom d'IDAH ; un projet sans nom, son identifiant.
+    expect(shown).toContainEqual(['101', 'Projet démo A'])
+    expect(shown).toContainEqual(['202', 'identifiant 202'])
     expect((select(wrapper).element as HTMLSelectElement).value).toBe('')
     expect(of(demandes, PROJECTS)).toHaveLength(1)
     expect(of(demandes, STATS)[0]!.query.project).toBeUndefined()
@@ -55,10 +56,10 @@ describe('Statistiques : le filtre par projet', () => {
     expect(of(demandes, STATS).at(-1)!.query).toEqual(
       expect.objectContaining({ project: '101', offset: '0' }),
     )
-    expect(wrapper.find('main h1').text()).toBe('Statistiques · identifiant 101')
+    expect(wrapper.find('main h1').text()).toBe('Statistiques · Projet démo A')
     expect(options(wrapper)).toEqual([
       ['', 'Tous les projets'],
-      ['101', 'identifiant 101'],
+      ['101', 'Projet démo A'],
     ])
     expect((select(wrapper).element as HTMLSelectElement).value).toBe('101')
   })

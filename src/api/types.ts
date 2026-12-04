@@ -692,6 +692,11 @@ export interface ProjectSummary {
 /** GET /projects, paginée. */
 export interface ProjectList extends Page {
   projects: ProjectSummary[]
+  /**
+   * Contrat 0.133 : vrai quand IDAH n'a pas tout rendu à l'admin ; lu strictement
+   * (`=== true`). Absent d'un serveur d'avant : rien n'est dit.
+   */
+  incomplete?: boolean
 }
 
 /**
