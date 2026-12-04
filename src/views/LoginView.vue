@@ -148,7 +148,7 @@ async function submit(): Promise<void> {
             QC-auto
           </p>
           <h1 tabindex="-1" class="page-title mt-12">Connexion</h1>
-          <p class="subtitle">Contrôle qualité des annotations vidéo.</p>
+          <p class="subtitle">Contrôle qualité des annotations.</p>
 
           <div v-if="expired" class="notice callout callout-warning mt-6" role="status">
             <AppIcon name="clock" class="callout-icon text-yellow-700" />

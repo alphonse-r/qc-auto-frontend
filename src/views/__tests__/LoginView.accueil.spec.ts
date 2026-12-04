@@ -4,7 +4,8 @@ import App from '@/App.vue'
 import { mountAs } from '../../../tests/support/mountAs'
 
 /**
- * Le texte du panneau de l'écran de connexion (plan texte-accueil.md) : trois entrées,
+ * Le texte du panneau de l'écran de connexion (plan texte-accueil.md), et le sous-titre
+ * sous « Connexion » (décision du chef de projet) : trois entrées,
  * mot pour mot, le mot-clé dans un <strong>, puis le tiret cadratin et la phrase. Ni
  * « vidéo », ni « IDAH », ni « soumis » : QC-auto reste générique, et le contrôle à la
  * soumission n'est pas ouvert.
@@ -38,9 +39,15 @@ describe('E1 Connexion : le texte du panneau', () => {
     })
   })
 
-  it('ni « vidéo », ni « IDAH », ni « soumis »', async () => {
-    const text = (await panel()).text().toLowerCase()
-    for (const word of ['vidéo', 'idah', 'soumis']) expect(text).not.toContain(word)
+  it('ni « vidéo », ni « IDAH », ni « soumis », dans le panneau et le sous-titre', async () => {
+    const { wrapper } = await mountAs(null, App, '/connexion')
+    const subtitle = wrapper.find('.subtitle')
+    expect(subtitle.text()).toBe('Contrôle qualité des annotations.')
+    // Le reste de l'écran garde « IDAH » : il dit où se connecter.
+    for (const zone of [wrapper.find('.welcome-points'), subtitle]) {
+      const text = zone.text().toLowerCase()
+      for (const word of ['vidéo', 'idah', 'soumis']) expect(text).not.toContain(word)
+    }
   })
 
   it('le titre au-dessus ne change pas', async () => {
