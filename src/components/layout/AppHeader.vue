@@ -88,17 +88,10 @@ async function signOut(): Promise<void> {
     <div
       class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-8"
     >
-      <!-- Le logo IngeData, puis le nom du produit. Le logo est servi par l'application (CSP). -->
-      <span class="app-name flex items-center gap-3 py-1.5">
-        <img
-          src="/logo-ingedata.png"
-          alt="IngeData"
-          width="329"
-          height="96"
-          class="h-8 w-auto"
-          decoding="async"
-        />
-        <span class="h-6 w-px bg-slate-200" aria-hidden="true"></span>
+      <!-- Le nom du produit seul. Avec le logo IngeData devant lui, le bloc de la personne
+           passait sur une seconde ligne dans le menu de l'admin, à toute largeur à partir de
+           1280 px (mesuré à 1280, 1440 et 1920). Le logo reste sur l'écran de connexion. -->
+      <span class="app-name flex items-center py-1.5">
         <span class="text-[15px] font-semibold tracking-tight text-slate-900">QC-auto</span>
       </span>
 
@@ -155,13 +148,14 @@ async function signOut(): Promise<void> {
         <!-- Le nom au-dessus, le type d'accès dessous (contrat 0.103) : la personne sait ce
              qu'elle peut faire. Lu « Nom · Type », sans e-mail ; le type seul quand il n'y a pas
              de nom ; sans type connu (profil que l'application ne prévoit pas), pas
-             d'étiquette vide. -->
+             d'étiquette vide. Un nom long est coupé, lisible en entier au survol : sans
+             limite, il repoussait ce bloc sur une seconde ligne. -->
         <span
           data-test="display-name"
           class="flex flex-col items-start gap-0.5 text-sm leading-tight font-medium text-slate-700"
           ><template v-if="personName"
-            >{{ personName
-            }}<span v-if="accessLabel" class="visually-hidden">{{ ' · ' }}</span></template
+            ><span class="person-name max-w-40 truncate" :title="personName">{{ personName }}</span
+            ><span v-if="accessLabel" class="visually-hidden">{{ ' · ' }}</span></template
           ><span v-if="accessLabel" class="chip py-0.5 text-xs">{{ accessLabel }}</span></span
         >
         <!-- Icône seule : avec le menu de l'admin, le texte repoussait ce bloc sur une
