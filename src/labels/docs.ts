@@ -15,9 +15,6 @@ export const DOCS_TEXTS = {
   thresholds: 'Seuils',
   thresholdsNote: "Les réglages de contrôle d'un lot peuvent changer ces valeurs.",
   fromLot: 'déduite du lot',
-  copy: 'Copier le lien',
-  copied: 'Lien copié.',
-  copyFailed: "Copie impossible : copiez l'adresse de la page.",
   jump: 'Aller à une règle',
   understand: 'Comprendre cette règle',
 } as const

@@ -21,7 +21,6 @@ import {
   searchable,
 } from '@/labels/docs'
 import { groupByFamily } from '@/labels/ruleFamily'
-import { useNotificationsStore } from '@/stores/notifications'
 
 /**
  * L'onglet « Docs » (maquette e13, demande 7 de décembre), pour les trois profils : chaque
@@ -36,17 +35,31 @@ const api = useApi()
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
-const notifications = useNotificationsStore()
 const fieldId = useId()
 
 const catalogue = useResource((signal) => api.listRules(signal))
 
-/** Le destinataire de l'adresse ; sans lui, « Annotateur » pour l'opérateur, sinon « Toutes ». */
+/**
+ * Les filtres « Destinataire » : « Toutes », puis les destinataires d'au moins une règle du
+ * catalogue. Un destinataire sans règle n'a pas de filtre : il ne montrerait rien. Son filtre
+ * revient avec sa première règle, sans changer l'écran.
+ */
+const recipientFilters = computed(() => {
+  const present = new Set((catalogue.data.value ?? []).map((rule) => rule.recipient))
+  return RECIPIENT_FILTERS.filter((item) => item.recipient === null || present.has(item.recipient))
+})
+
+/**
+ * Le destinataire de l'adresse, s'il a un filtre ; sinon « Annotateur » pour l'opérateur,
+ * « Toutes » pour les autres ou sans règle destinée à l'annotateur.
+ */
 const recipientSlug = computed<RecipientSlug>(() => {
   const value = route.query.destinataire
-  const known = RECIPIENT_FILTERS.find((item) => item.slug === value)
+  const offered = recipientFilters.value
+  const known = offered.find((item) => item.slug === value)
   if (known) return known.slug
-  return session.access === 'operator' ? 'annotateur' : 'toutes'
+  const operatorDefault = offered.some((item) => item.slug === 'annotateur')
+  return session.access === 'operator' && operatorDefault ? 'annotateur' : 'toutes'
 })
 const search = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 
@@ -108,16 +121,6 @@ watch(
 function jumpTo(code: string): void {
   if (code) void router.replace({ query: route.query, hash: `#${code}` })
 }
-
-async function copyLink(code: string): Promise<void> {
-  const href = router.resolve({ name: 'docs', hash: `#${code}` }).href
-  try {
-    await navigator.clipboard.writeText(new URL(href, window.location.origin).toString())
-    notifications.notify({ message: DOCS_TEXTS.copied, tone: 'success' })
-  } catch {
-    notifications.notify({ message: DOCS_TEXTS.copyFailed, tone: 'warning' })
-  }
-}
 </script>
 
 <template>
@@ -158,7 +161,7 @@ async function copyLink(code: string): Promise<void> {
           <legend class="field-label">Destinataire</legend>
           <div class="flex flex-wrap gap-1">
             <label
-              v-for="item in RECIPIENT_FILTERS"
+              v-for="item in recipientFilters"
               :key="item.slug"
               class="btn btn-sm cursor-pointer"
               :class="recipientSlug === item.slug ? 'btn-primary' : 'btn-secondary'"
@@ -288,15 +291,6 @@ async function copyLink(code: string): Promise<void> {
                 </table>
                 <p class="mt-2 text-sm text-slate-600">{{ DOCS_TEXTS.thresholdsNote }}</p>
               </div>
-              <p class="text-end">
-                <button
-                  type="button"
-                  class="copy-link link-button text-sm"
-                  @click="copyLink(rule.code)"
-                >
-                  <AppIcon name="copy" class="size-4" />{{ DOCS_TEXTS.copy }}
-                </button>
-              </p>
             </article>
           </section>
         </div>

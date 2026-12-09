@@ -219,6 +219,24 @@ describe('Docs : la recherche et le destinataire', () => {
     expect(codes(wrapper)).toEqual(['TRK_A', 'GEO_B', 'STR_C'])
   })
 
+  it('un filtre par destinataire d’au moins une règle ; sans règle, ni filtre ni adresse', async () => {
+    const labels = (wrapper: VueWrapper) =>
+      wrapper.findAll('main .docs-recipient label').map((label) => label.text())
+    const all = await open('/docs', 'admin', RULESET)
+    expect(labels(all.wrapper)).toEqual(['Toutes', 'Annotateur', 'Project manager', 'Développeur'])
+    const withoutPm = RULESET.filter((r) => r.recipient !== 'Superviseur')
+    const { wrapper } = await open('/docs?destinataire=project-manager', 'admin', withoutPm)
+    expect(labels(wrapper)).toEqual(['Toutes', 'Annotateur', 'Développeur'])
+    expect(wrapper.find('main .docs-recipient input:checked').attributes('value')).toBe('toutes')
+    expect(codes(wrapper)).toEqual(['TRK_A', 'STR_C'])
+  })
+
+  it('l’opérateur sans règle destinée à l’annotateur : « Toutes »', async () => {
+    const onlyDev = [rule({ code: 'STR_C', recipient: 'Développeur' })]
+    const { wrapper } = await open('/docs', 'operator', onlyDev)
+    expect(codes(wrapper)).toEqual(['STR_C'])
+  })
+
   it('un destinataire inconnu dans l’adresse : le défaut', async () => {
     const { wrapper } = await open('/docs?destinataire=constructor', 'operator', RULESET)
     expect(codes(wrapper)).toEqual(['TRK_A'])
@@ -248,20 +266,6 @@ describe('Docs : ancres et liens', () => {
     await wrapper.find('main .docs-jump').setValue('')
     await flushPromises()
     expect(router.currentRoute.value.hash).toBe('#TRK_A')
-  })
-
-  it('« Copier le lien » : l’adresse de la règle, et la bulle', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined)
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    const { wrapper } = await open('/docs', 'admin', [rule({ code: 'TRK_A' })])
-    await card(wrapper, 'TRK_A').find('button.copy-link').trigger('click')
-    await flushPromises()
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/docs#TRK_A`)
-    expect(wrapper.find('.notification').text()).toContain('Lien copié.')
-    writeText.mockRejectedValueOnce(new Error('refus'))
-    await card(wrapper, 'TRK_A').find('button.copy-link').trigger('click')
-    await flushPromises()
-    expect(wrapper.text()).toContain("Copie impossible : copiez l'adresse de la page.")
   })
 
   it('depuis le détail d’une alerte : « Comprendre cette règle »', async () => {
