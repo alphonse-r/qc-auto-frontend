@@ -250,20 +250,6 @@ describe('Docs : ancres et liens', () => {
     expect(router.currentRoute.value.hash).toBe('#TRK_A')
   })
 
-  it('« Copier le lien » : l’adresse de la règle, et la bulle', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined)
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    const { wrapper } = await open('/docs', 'admin', [rule({ code: 'TRK_A' })])
-    await card(wrapper, 'TRK_A').find('button.copy-link').trigger('click')
-    await flushPromises()
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/docs#TRK_A`)
-    expect(wrapper.find('.notification').text()).toContain('Lien copié.')
-    writeText.mockRejectedValueOnce(new Error('refus'))
-    await card(wrapper, 'TRK_A').find('button.copy-link').trigger('click')
-    await flushPromises()
-    expect(wrapper.text()).toContain("Copie impossible : copiez l'adresse de la page.")
-  })
-
   it('depuis le détail d’une alerte : « Comprendre cette règle »', async () => {
     const { wrapper } = await mountAs(
       'admin',

@@ -21,7 +21,6 @@ import {
   searchable,
 } from '@/labels/docs'
 import { groupByFamily } from '@/labels/ruleFamily'
-import { useNotificationsStore } from '@/stores/notifications'
 
 /**
  * L'onglet « Docs » (maquette e13, demande 7 de décembre), pour les trois profils : chaque
@@ -36,7 +35,6 @@ const api = useApi()
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
-const notifications = useNotificationsStore()
 const fieldId = useId()
 
 const catalogue = useResource((signal) => api.listRules(signal))
@@ -107,16 +105,6 @@ watch(
 
 function jumpTo(code: string): void {
   if (code) void router.replace({ query: route.query, hash: `#${code}` })
-}
-
-async function copyLink(code: string): Promise<void> {
-  const href = router.resolve({ name: 'docs', hash: `#${code}` }).href
-  try {
-    await navigator.clipboard.writeText(new URL(href, window.location.origin).toString())
-    notifications.notify({ message: DOCS_TEXTS.copied, tone: 'success' })
-  } catch {
-    notifications.notify({ message: DOCS_TEXTS.copyFailed, tone: 'warning' })
-  }
 }
 </script>
 
@@ -288,15 +276,6 @@ async function copyLink(code: string): Promise<void> {
                 </table>
                 <p class="mt-2 text-sm text-slate-600">{{ DOCS_TEXTS.thresholdsNote }}</p>
               </div>
-              <p class="text-end">
-                <button
-                  type="button"
-                  class="copy-link link-button text-sm"
-                  @click="copyLink(rule.code)"
-                >
-                  <AppIcon name="copy" class="size-4" />{{ DOCS_TEXTS.copy }}
-                </button>
-              </p>
             </article>
           </section>
         </div>
