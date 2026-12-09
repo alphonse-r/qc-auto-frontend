@@ -93,12 +93,7 @@ describe('le faux serveur, GET /stats', () => {
       ['REGLE_RETIREE_DEMO', 4],
     ])
     expect(by_severity.map((row) => row.severity)).toEqual(['HIGH', 'LOW', 'MEDIUM', null])
-    expect(by_recipient.map((row) => row.recipient)).toEqual([
-      'Annotateur',
-      'Développeur',
-      'Superviseur',
-      null,
-    ])
+    expect(by_recipient.map((row) => row.recipient)).toEqual(['Annotateur', 'Développeur', null])
   })
 
   it('couvre les cas limites du contrat', async () => {

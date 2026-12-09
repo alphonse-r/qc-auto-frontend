@@ -89,7 +89,7 @@ describe("E4 Détail d'un contrôle", () => {
       '/controles/42/alertes?regle=TRK_KEYFRAME_SPACING',
     )
     expect(wrapper.text()).toContain('URGENT')
-    expect(wrapper.text()).toContain('Project manager')
+    expect(wrapper.text()).toContain('Développeur')
   })
 
   it("liste les vidéos, mène aux alertes de chacune, et montre l'identifiant sans nom", async () => {

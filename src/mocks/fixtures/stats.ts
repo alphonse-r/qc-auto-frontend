@@ -59,9 +59,8 @@ export const CAMPAIGN_STATS: Record<number, StatsBody> = {
         { severity: null, count: 4 },
       ],
       by_recipient: [
-        { recipient: 'Annotateur', count: 260 },
+        { recipient: 'Annotateur', count: 266 },
         { recipient: 'Développeur', count: 40 },
-        { recipient: 'Superviseur', count: 6 },
         { recipient: null, count: 4 },
       ],
     },
@@ -249,10 +248,7 @@ export const CAMPAIGN_STATS_PM: Record<number, StatsBody> = {
         { severity: 'LOW', count: 90 },
         { severity: 'MEDIUM', count: 56 },
       ],
-      by_recipient: [
-        { recipient: 'Annotateur', count: 260 },
-        { recipient: 'Superviseur', count: 6 },
-      ],
+      by_recipient: [{ recipient: 'Annotateur', count: 266 }],
     },
   },
 }

@@ -58,7 +58,7 @@ describe("E5 Alertes d'un contrôle", () => {
     expect(lot[1]).toContain('Mesure la part des objets classés « indéterminé » sur tout le lot.')
     expect(lot[2]).toBe('lot entier')
     expect(lot[3]).toBe('–')
-    expect(lot[4]).toBe('Project manager')
+    expect(lot[4]).toBe('Annotateur')
     expect(lot[5]).toBe('– Pas de note')
   })
 
