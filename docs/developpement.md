@@ -26,12 +26,13 @@ navigateur, stylés avec Tailwind CSS v4.
 
 - Charte : la couleur de marque est le bleu IngeData (`#0064ff`, celui du logo), avec du gris
   ardoise ; vert, jaune et rouge seulement pour un état (réussite, avertissement, erreur).
-  Ni orange, ni violet, ni dégradé. Le logo de l'en-tête est `public/logo-ingedata.png`, tiré
-  de « IngeData Logo Horizontal Blue » (recadré, fond transparent). Le panneau de l'écran de
-  connexion montre `public/connexion-ingedata.webp`, tiré de « IngeData vitual meeting
-  background generic 1 » (carré recadré sous le logo, 1100 px, 21 Ko au lieu de 7,4 Mo).
-  L'image source est rangée dans `sources-images/`, hors de `public/` : elle n'est plus
-  copiée dans le build.
+  Ni orange, ni violet, ni dégradé. L'en-tête ne porte que le nom du produit : avec le logo
+  devant lui, le bloc de la personne passait sur une seconde ligne dans le menu de l'admin.
+  Le logo reste sur l'écran de connexion, dont le panneau montre
+  `public/connexion-ingedata.webp`, tiré de « IngeData vitual meeting background generic 1 »
+  (carré recadré sous le logo, 1100 px, 21 Ko au lieu de 7,4 Mo). Les images sources, ce
+  fond et « IngeData Logo Horizontal Blue », sont rangées dans `sources-images/`, hors de
+  `public/` : elles ne sont pas copiées dans le build.
 - Police : celle du système pour toute l'interface. Seul le nom du produit, sur l'écran de
   connexion, est en Montserrat Black (paquet `@fontsource/montserrat`, licence OFL), servie
   par l'application : la police du système n'a pas de graisse plus épaisse que le gras.

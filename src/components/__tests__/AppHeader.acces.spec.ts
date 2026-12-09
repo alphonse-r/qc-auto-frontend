@@ -38,3 +38,28 @@ describe("En-tête : le type d'accès sous le nom", () => {
     expect(name.text()).toBe('Léa Démo')
   })
 })
+
+/**
+ * L'en-tête tient sur une ligne avec le menu de l'admin (mesuré dans un navigateur, de 1280 à
+ * 1920 px) : le nom du produit sans le logo, et un nom de personne limité en largeur.
+ */
+describe('En-tête : sur une seule ligne', () => {
+  it('le nom du produit seul, sans logo', async () => {
+    const { wrapper } = await mountAs('admin', App, '/lots')
+    await flushPromises()
+    expect(wrapper.find('header .app-name').text()).toBe('QC-auto')
+    expect(wrapper.find('header img').exists()).toBe(false)
+  })
+
+  it('un nom long : coupé, lisible en entier au survol', async () => {
+    const { wrapper } = await mountAs('projectManager', App, '/projets')
+    await flushPromises()
+    const long = 'Prénom Composé Nom-De-Famille Très Long'
+    useSessionStore().setMe({ ...fakeMe('projectManager'), name: long })
+    await flushPromises()
+    const person = wrapper.find('[data-test="display-name"] .person-name')
+    expect(person.classes()).toEqual(expect.arrayContaining(['max-w-40', 'truncate']))
+    expect(person.attributes('title')).toBe(long)
+    expect(wrapper.find('[data-test="display-name"]').text()).toBe(`${long} · Project Manager`)
+  })
+})
