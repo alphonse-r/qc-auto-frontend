@@ -71,7 +71,7 @@ export const RUNS: Record<number, Run> = {
         reason: null,
         duration_ms: 1.4,
         severity: 'MEDIUM',
-        recipient: 'Superviseur',
+        recipient: 'Annotateur',
       },
       {
         code: 'GEO_OUT_OF_BOUNDS',
@@ -167,7 +167,7 @@ export const RUNS: Record<number, Run> = {
         reason: 'Mesure portant sur tout le lot : écartée pour une seule vidéo.',
         duration_ms: 0,
         severity: 'MEDIUM',
-        recipient: 'Superviseur',
+        recipient: 'Annotateur',
       },
     ],
     violations: 1,

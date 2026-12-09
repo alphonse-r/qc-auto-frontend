@@ -379,12 +379,11 @@ describe("Statistiques d'une campagne : l'activité, la photo, les répartitions
 
     const destinataires = lignes(zone(wrapper, 'Alertes par destinataire'))
     const attendusDestinataire = [
-      ['Annotateur', '260'],
+      ['Annotateur', '266'],
       ['Développeur', '40'],
-      ['Project manager', '6'],
       ['sortie du catalogue', '4'],
     ]
-    expect(destinataires).toHaveLength(4)
+    expect(destinataires).toHaveLength(3)
     attendusDestinataire.forEach(([libelle, n], i) => {
       expect(destinataires[i]!.text()).toContain(libelle)
       expect(nombres(destinataires[i]!)).toContain(n)

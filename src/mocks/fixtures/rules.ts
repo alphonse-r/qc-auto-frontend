@@ -64,11 +64,13 @@ export const RULES = [
     note_action: 'Choisir une seule catégorie pour le groupe.',
   },
   {
+    // Destinée à l'annotateur depuis la PR 79 du backend, qui n'en destine plus aucune au
+    // project manager (« Superviseur »).
     code: 'CLS_UNDEFINED_RATE',
     scope: 'BATCH',
     severity: 'MEDIUM',
     impact: 'PROJET',
-    recipient: 'Superviseur',
+    recipient: 'Annotateur',
     description: 'Mesure la part des objets classés « indéterminé » sur tout le lot.',
     recommendation: 'Vérifier la consigne de classification avec les annotateurs.',
     requires: [],

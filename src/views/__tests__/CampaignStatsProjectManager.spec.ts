@@ -199,10 +199,7 @@ describe("Statistiques d'une campagne, pour le project manager : ses chiffres (p
         ['Moyenne', '56'],
         ['Faible', '90'],
       ],
-      'Alertes par destinataire': [
-        ['Annotateur', '260'],
-        ['Project manager', '6'],
-      ],
+      'Alertes par destinataire': [['Annotateur', '266']],
     }
     for (const [titre, rangs] of Object.entries(attendues)) {
       const trs = lignes(zone(wrapper, titre))
