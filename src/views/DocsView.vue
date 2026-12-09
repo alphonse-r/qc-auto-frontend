@@ -39,12 +39,27 @@ const fieldId = useId()
 
 const catalogue = useResource((signal) => api.listRules(signal))
 
-/** Le destinataire de l'adresse ; sans lui, « Annotateur » pour l'opérateur, sinon « Toutes ». */
+/**
+ * Les filtres « Destinataire » : « Toutes », puis les destinataires d'au moins une règle du
+ * catalogue. Un destinataire sans règle n'a pas de filtre : il ne montrerait rien. Son filtre
+ * revient avec sa première règle, sans changer l'écran.
+ */
+const recipientFilters = computed(() => {
+  const present = new Set((catalogue.data.value ?? []).map((rule) => rule.recipient))
+  return RECIPIENT_FILTERS.filter((item) => item.recipient === null || present.has(item.recipient))
+})
+
+/**
+ * Le destinataire de l'adresse, s'il a un filtre ; sinon « Annotateur » pour l'opérateur,
+ * « Toutes » pour les autres ou sans règle destinée à l'annotateur.
+ */
 const recipientSlug = computed<RecipientSlug>(() => {
   const value = route.query.destinataire
-  const known = RECIPIENT_FILTERS.find((item) => item.slug === value)
+  const offered = recipientFilters.value
+  const known = offered.find((item) => item.slug === value)
   if (known) return known.slug
-  return session.access === 'operator' ? 'annotateur' : 'toutes'
+  const operatorDefault = offered.some((item) => item.slug === 'annotateur')
+  return session.access === 'operator' && operatorDefault ? 'annotateur' : 'toutes'
 })
 const search = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 
@@ -146,7 +161,7 @@ function jumpTo(code: string): void {
           <legend class="field-label">Destinataire</legend>
           <div class="flex flex-wrap gap-1">
             <label
-              v-for="item in RECIPIENT_FILTERS"
+              v-for="item in recipientFilters"
               :key="item.slug"
               class="btn btn-sm cursor-pointer"
               :class="recipientSlug === item.slug ? 'btn-primary' : 'btn-secondary'"
