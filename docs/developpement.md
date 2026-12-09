@@ -208,7 +208,10 @@ signatures. Tout doit être vert avant de proposer une branche.
   sources. Il refuse aussi une politique de sécurité du contenu (CSP) assouplie, ou un
   en-tête non prévu, dans `securite/en-tetes.json`, et toute variable au nom de secret
   dans `.env.example` (une variable `VITE_…` finit dans le navigateur), et un outil de
-  build comme picomatch arrivé dans le code envoyé au navigateur. Ses propres tests :
+  build comme picomatch arrivé dans le code envoyé au navigateur. Dans un SVG, il refuse
+  script, attribut d'événement, `foreignObject`, style, déclaration d'entités, et tout
+  lien ou `url()` qui sort du fichier : un SVG ouvert à sa propre adresse exécuterait ses
+  scripts sur l'origine de l'application. Ses propres tests :
   `node --test scripts/verifier-dist.essai.mjs`.
 - **Audit des dépendances** : `scripts/audit-npm.mjs` échoue à la moindre vulnérabilité,
   dépendances de développement comprises (aucun paquet vulnérable, même en

@@ -8,7 +8,15 @@
 
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -102,6 +110,91 @@ for (const [nom, html, motif] of [
     assert.match(fautes[0], motif)
   })
 }
+
+// --- Les SVG -------------------------------------------------------------------
+
+/** Comme les logos : des formes, un dégradé et une découpe qui se désignent entre eux. */
+const SVG_PROPRE =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" role="img"><title>QC-auto</title>' +
+  '<defs><linearGradient id="d"><stop offset="0" stop-color="#1D4ED8"/></linearGradient>' +
+  '<clipPath id="s"><path d="M0 0H10V10Z" clip-rule="evenodd"/></clipPath></defs>' +
+  '<path d="M0 0H10V10Z" fill="url(#d)" clip-path="url(#s)"/><use href="#s"/></svg>'
+
+test('un SVG fait de formes, de dégradés et de découpes internes est accepté', () => {
+  assert.deepEqual(build({ ...PROPRE, 'logo.svg': SVG_PROPRE }), [])
+})
+
+for (const [nom, svg, motif] of [
+  ['un script', SVG_PROPRE.replace('</svg>', '<script>alert(1)</script></svg>'), /SVG avec script/],
+  [
+    "un attribut d'événement",
+    SVG_PROPRE.replace('role="img"', 'role="img" onload="x()"'),
+    /événement/,
+  ],
+  [
+    'un foreignObject',
+    SVG_PROPRE.replace('</svg>', '<foreignObject><p>x</p></foreignObject></svg>'),
+    /foreignObject/,
+  ],
+  ['un attribut style', SVG_PROPRE.replace('<path d', '<path style="fill:red" d'), /style=/],
+  ['un bloc style', SVG_PROPRE.replace('<defs>', '<style>path{}</style><defs>'), /<style>/],
+  [
+    'une adresse javascript:',
+    SVG_PROPRE.replace('href="#s"', 'href="javascript:x()"'),
+    /javascript:/,
+  ],
+  [
+    'un lien vers un autre site',
+    SVG_PROPRE.replace('href="#s"', 'href="https://exemple.test/a.svg#s"'),
+    /lien hors du fichier/,
+  ],
+  [
+    'un xlink:href hors du fichier',
+    SVG_PROPRE.replace('<use href="#s"/>', '<use xlink:href="//exemple.test/a.svg#s"/>'),
+    /lien hors du fichier/,
+  ],
+  [
+    'une image en data:',
+    SVG_PROPRE.replace('<use href="#s"/>', '<image href="data:image/png;base64,AAAA"/>'),
+    /lien hors du fichier/,
+  ],
+  [
+    'un url() vers un autre fichier',
+    SVG_PROPRE.replace('url(#d)', 'url(/autre.svg#d)'),
+    /ressource hors du fichier/,
+  ],
+  [
+    'une déclaration d’entités',
+    '<!DOCTYPE svg [<!ENTITY a "aaaa">]>' + SVG_PROPRE,
+    /DOCTYPE ou ENTITY/,
+  ],
+]) {
+  test(`SVG refusé : ${nom}`, () => {
+    const fautes = build({ ...PROPRE, 'logo.svg': svg })
+    assert.equal(fautes.length >= 1, true, 'aucune faute')
+    assert.equal(
+      fautes.every((faute) => faute.startsWith('logo.svg : SVG avec ')),
+      true,
+      fautes.join(' | '),
+    )
+    assert.match(fautes.join('\n'), motif)
+  })
+}
+
+test("l'extension en majuscules ne fait pas échapper un SVG au contrôle", () => {
+  const fautes = build({ ...PROPRE, 'LOGO.SVG': SVG_PROPRE.replace('</svg>', '<script/></svg>') })
+  assert.match(fautes.join('\n'), /LOGO\.SVG : SVG avec script/)
+})
+
+test('les SVG de public/, copiés tels quels dans le build, sont acceptés', () => {
+  const dossier = fileURLToPath(new URL('../public/', import.meta.url))
+  const svgs = readdirSync(dossier).filter((nom) => nom.endsWith('.svg'))
+  assert.equal(svgs.length >= 1, true, 'aucun SVG dans public/')
+  const fichiers = Object.fromEntries(
+    svgs.map((nom) => [nom, readFileSync(join(dossier, nom), 'utf8')]),
+  )
+  assert.deepEqual(build({ ...PROPRE, ...fichiers }), [])
+})
 
 test("les motifs de style et d'événement ne sont pas cherchés dans les .js", () => {
   assert.deepEqual(build({ ...PROPRE, 'assets/lib.js': '<div style="a" onclick="b"><style>' }), [])

@@ -38,6 +38,23 @@ const MOTIFS_HTML = [
   [/javascript:/i, 'adresse javascript:'],
 ]
 
+/** Ce qu'un SVG du build ne contient jamais. Un SVG est un document : ouvert à sa propre
+ *  adresse, il exécute ses scripts sur l'origine de l'application. Les logos ne sont faits
+ *  que de formes, de dégradés et de découpes qui se désignent entre eux (`url(#…)`,
+ *  `href="#…"`) : tout le reste est refusé, dont un lien hors du fichier et une
+ *  déclaration d'entités, qui sert à faire gonfler le document. */
+const MOTIFS_SVG = [
+  [/<script\b/i, 'script'],
+  [/<[a-z][^>]*\son[a-z]+\s*=/i, "attribut d'événement (on…=)"],
+  [/<foreignObject\b/i, 'foreignObject (du HTML dans le SVG)'],
+  [/<[a-z][^>]*\sstyle\s*=/i, 'attribut style='],
+  [/<style\b/i, 'bloc <style>'],
+  [/javascript:/i, 'adresse javascript:'],
+  [/[\s:]href\s*=\s*(?!["']#)/i, 'lien hors du fichier (href ou xlink:href)'],
+  [/url\(\s*(?!["']?#)/i, 'ressource hors du fichier (url())'],
+  [/<!(?:DOCTYPE|ENTITY)\b/i, 'déclaration DOCTYPE ou ENTITY'],
+]
+
 /** La CSP attendue, directive par directive : seules ces valeurs sont permises, et toute
  *  autre directive est refusée. Liste blanche : une politique qui s'assouplit doit
  *  passer par une modification de ce fichier, donc par une revue. */
@@ -124,6 +141,13 @@ export function verifierDist(dossier) {
       for (const [motif, description] of MOTIFS_HTML) {
         if (motif.test(html)) {
           fautes.push(`${nom} : ${description}`)
+        }
+      }
+    }
+    if (extname(chemin).toLowerCase() === '.svg') {
+      for (const [motif, description] of MOTIFS_SVG) {
+        if (motif.test(texte)) {
+          fautes.push(`${nom} : SVG avec ${description}`)
         }
       }
     }
