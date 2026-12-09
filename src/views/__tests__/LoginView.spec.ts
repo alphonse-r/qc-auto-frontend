@@ -97,13 +97,16 @@ describe("E1 Connexion, avec le compte de l'équipe QC-auto", () => {
     )
   })
 
-  it('ne montre aucune barre de navigation : le nom du produit est dans la carte', async () => {
+  it('ne montre aucune barre de navigation : le logo du produit est dans la carte', async () => {
     const { wrapper } = await openLogin()
     expect(wrapper.find('header').exists()).toBe(false)
     expect(wrapper.find('nav[aria-label="Navigation principale"]').exists()).toBe(false)
-    expect(wrapper.find('main').text()).toMatch(/^QC-auto\s*Connexion/)
+    // Le logo complet, avant le titre ; son texte de remplacement garde le nom du produit.
+    const [logo, fond] = wrapper.findAll('main img')
+    expect(logo!.attributes()).toMatchObject({ src: '/logo-qc-auto-vertical.svg', alt: 'QC-auto' })
+    expect(wrapper.find('main').text()).toMatch(/^Connexion/)
     // L'image du panneau est le fond IngeData entier, servi par l'application.
-    expect(wrapper.find('main img').attributes('src')).toBe('/connexion-ingedata.webp')
+    expect(fond!.attributes('src')).toBe('/connexion-ingedata.webp')
   })
 
   it("signale un champ vide sous le champ, sans appeler l'API", async () => {

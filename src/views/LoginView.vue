@@ -141,12 +141,14 @@ async function submit(): Promise<void> {
     >
       <div class="flex flex-col justify-center px-6 py-10 sm:px-10">
         <div class="mx-auto w-full max-w-sm">
-          <!-- Le nom du produit, en grand : la page n'a pas de barre de navigation. -->
-          <p
-            class="text-center font-marque text-5xl font-black tracking-tight text-slate-900 sm:text-6xl"
-          >
-            QC-auto
-          </p>
+          <!-- Le logo complet, en grand : la page n'a pas de barre de navigation. -->
+          <img
+            src="/logo-qc-auto-vertical.svg"
+            alt="QC-auto"
+            width="163"
+            height="160"
+            class="logo mx-auto h-32 w-auto sm:h-40"
+          />
           <h1 tabindex="-1" class="page-title mt-12">Connexion</h1>
           <p class="subtitle">Contrôle qualité des annotations.</p>
 

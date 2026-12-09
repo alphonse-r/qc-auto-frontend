@@ -26,16 +26,33 @@ navigateur, stylés avec Tailwind CSS v4.
 
 - Charte : la couleur de marque est le bleu IngeData (`#0064ff`, celui du logo), avec du gris
   ardoise ; vert, jaune et rouge seulement pour un état (réussite, avertissement, erreur).
-  Ni orange, ni violet, ni dégradé. L'en-tête ne porte que le nom du produit : avec le logo
-  devant lui, le bloc de la personne passait sur une seconde ligne dans le menu de l'admin.
-  Le logo reste sur l'écran de connexion, dont le panneau montre
+  Ni orange, ni violet, ni dégradé dans l'interface : seul le logo de QC-auto a les siens.
+  Le logo IngeData est sur l'écran de connexion, dont le panneau montre
   `public/connexion-ingedata.webp`, tiré de « IngeData vitual meeting background generic 1 »
-  (carré recadré sous le logo, 1100 px, 21 Ko au lieu de 7,4 Mo). Les images sources, ce
-  fond et « IngeData Logo Horizontal Blue », sont rangées dans `sources-images/`, hors de
-  `public/` : elles ne sont pas copiées dans le build.
-- Police : celle du système pour toute l'interface. Seul le nom du produit, sur l'écran de
-  connexion, est en Montserrat Black (paquet `@fontsource/montserrat`, licence OFL), servie
-  par l'application : la police du système n'a pas de graisse plus épaisse que le gras.
+  (carré recadré sous le logo, 1100 px, 21 Ko au lieu de 7,4 Mo) ; il n'est pas dans
+  l'en-tête, où il faisait passer le bloc de la personne sur une seconde ligne dans le menu
+  de l'admin. Les images sources, ce fond, « IngeData Logo Horizontal Blue » et la planche du
+  logo de QC-auto, sont rangées dans `sources-images/`, hors de `public/` : elles ne sont pas
+  copiées dans le build.
+- Logo de QC-auto : trois SVG de `public/`, redessinés d'après la planche de la charte
+  (`sources-images/QC-auto livrables de marque.jpg`, une image, sans original vectoriel).
+  - Le QC, silhouette détourée dans la planche, en dégradé Bleu Cobalt `#1D4ED8`, Bleu
+    Électrique `#2563EB` et Cyan Azure `#00D2FF`, avec ses ombres redessinées en arcs.
+    « auto » en Poppins demi-gras, la devise « ANNOTATION QUALITY CONTROL » en Inter normal
+    (licences OFL), changés en tracés : un SVG affiché en image ne lit pas les polices de la
+    page. La devise de la planche, « AUTOMATED ANNOTATION QC », se lisait aussi « contrôle
+    d'annotations automatiques » : elle est remplacée (décision du propriétaire,
+    2026-12-09).
+  - `logo-qc-auto-vertical.svg`, le logo complet, sur l'écran de connexion.
+  - `logo-qc-auto-en-tete.svg`, le QC et « auto » sans la devise, illisible à cette taille,
+    dans l'en-tête, à 24 px de haut au plus. Mesuré dans le menu de l'admin, de 1000 à
+    1440 px : une ligne dès 1040 px sans nom de personne, dès 1140 px avec un nom long (160 px,
+    sa largeur maximale) ; dès 26 px de haut, un nom long passe sur une seconde ligne à partir
+    de 1280 px, où les icônes du menu apparaissent et où le contenu plafonne.
+  - `favicon.svg`, l'icône de l'onglet : le QC en blanc sur un disque en dégradé.
+  - Que des formes, des dégradés et des découpes qui se désignent entre eux : la
+    vérification du build refuse tout autre contenu dans un SVG (voir « Contrôles »).
+- Police : celle du système pour toute l'interface.
 - Fond de l'application : une grille de points fixe en WebGL 2
   (`src/components/layout/DotGrid.vue`), portage en Vue du composant DotGrid de React Bits
   (licence MIT + Commons Clause, texte dans `dotGridEngine.LICENSE.md`). Figée (ni
