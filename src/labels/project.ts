@@ -23,3 +23,57 @@ export function isProjectId(value: unknown): value is string {
 export function projectLabel(name: string | null, projectId: string): string {
   return name ?? `identifiant ${projectId}`
 }
+
+/** Le nom d'un projet qu'IDAH ne nomme pas, dans un choix de projet (texte validé le 2026-12-10). */
+export const NAMELESS_PROJECT = 'Projet sans nom'
+
+/** Au-delà de cette longueur, un identifiant s'abrège à ses cinq premiers et cinq derniers caractères. */
+const SHORT_ID_MAX = 12
+const SHORT_ID_END = 5
+
+/**
+ * L'identifiant d'un projet tel qu'un choix le montre (décision du propriétaire du
+ * 2026-12-10) : « 0190a…f4a5b » au-delà de 12 caractères, entier sinon. Les identifiants
+ * d'IDAH sont des UUID version 7 : leur début dit la date de création et se répète d'un
+ * projet à l'autre, leur fin les distingue. Coupé par points de code, jamais au milieu
+ * d'un caractère.
+ */
+export function shortProjectId(projectId: string): string {
+  const chars = [...projectId]
+  if (chars.length <= SHORT_ID_MAX) return projectId
+  return `${chars.slice(0, SHORT_ID_END).join('')}…${chars.slice(-SHORT_ID_END).join('')}`
+}
+
+/** Une option d'un choix de projet : l'identifiant envoyé, le texte montré. */
+export interface ProjectChoice {
+  value: string
+  label: string
+}
+
+/**
+ * Les options d'un choix de projet (décision du propriétaire du 2026-12-10) : le nom d'IDAH,
+ * ou « Projet sans nom », puis l'identifiant abrégé, « Projet démo X · 0190a…f4a5b ». La valeur
+ * reste l'identifiant complet. Deux options qui montreraient le même texte montrent chacune
+ * l'identifiant entier : sans lui, deux lignes identiques, qu'un lecteur d'écran ne distingue
+ * pas. Les textes se comparent dans des `Set`, rien d'hérité ; l'ordre reçu est gardé.
+ */
+export function projectChoices(
+  projects: readonly { platform_project_id: string; name: string | null }[],
+): ProjectChoice[] {
+  const named = projects.map((project) => ({
+    id: project.platform_project_id,
+    name: project.name !== null && project.name.trim() !== '' ? project.name : NAMELESS_PROJECT,
+  }))
+  const shown = (name: string, id: string) => `${name} · ${shortProjectId(id)}`
+  const seen = new Set<string>()
+  const repeated = new Set<string>()
+  for (const { id, name } of named) {
+    const key = shown(name, id).normalize('NFC')
+    if (seen.has(key)) repeated.add(key)
+    seen.add(key)
+  }
+  return named.map(({ id, name }) => ({
+    value: id,
+    label: repeated.has(shown(name, id).normalize('NFC')) ? `${name} · ${id}` : shown(name, id),
+  }))
+}
