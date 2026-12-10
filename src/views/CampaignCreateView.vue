@@ -22,7 +22,7 @@ import {
   PATTERN_HELP,
   patternProblem,
 } from '@/labels/campaignForm'
-import { isProjectId, projectLabel } from '@/labels/project'
+import { isProjectId, projectChoices } from '@/labels/project'
 import { useProjectNamesStore } from '@/stores/projectNames'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
@@ -31,9 +31,12 @@ import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
  * 2 et 8). Ouvert au project manager et à l'admin (`campaign.create`, ADR 0006).
  *
  * - Le project manager choisit parmi ses projets (`GET /projects`), jamais « sans projet ».
- *   L'admin tape un identifiant, que le serveur ne vérifie pas auprès d'IDAH et qui ne se
- *   modifie plus ensuite, ou coche « Sans projet » : `platform_project_id` part toujours,
- *   `null` compris.
+ *   L'admin choisit dans la même liste, qui porte tous les projets que lit la clé du
+ *   serveur (contrat 0.133), ou saisit l'identifiant d'un autre projet, que le serveur ne
+ *   vérifie pas auprès d'IDAH, ou coche « Sans projet » : `platform_project_id` part
+ *   toujours, `null` compris. Chaque projet se montre par son nom et son identifiant
+ *   abrégé, l'identifiant complet sous la liste une fois choisi (décision du propriétaire
+ *   du 2026-12-10) : il ne se modifie plus ensuite.
  * - Vérifié avant l'envoi pour une réponse immédiate, jamais plus sévèrement que le
  *   serveur : les longueurs en points de code (`[...texte].length`), aucun `maxlength`. Le
  *   serveur reste juge, par son 422, dont la liste d'erreurs n'est pas lue : elle recopie
@@ -51,35 +54,68 @@ const names = useProjectNamesStore()
 
 const isAdmin = computed(() => session.access === 'admin')
 
-/** Les projets de l'appelant : ceux du project manager, les suggestions de l'admin. */
+/** Contrat 0.133 : IDAH n'a pas rendu tous ses projets à l'admin ; lu strictement. */
+const incomplete = ref(false)
+
+/** Les projets de l'appelant : ceux du project manager, tous ceux que lit l'admin. */
 const projects = useResource(async (signal) => {
   const page = await api.listProjects({ limit: 1000, offset: 0 }, signal)
   names.remember(page.projects)
+  incomplete.value = page.incomplete === true
   return page.projects
 })
+const choices = computed(() => projectChoices(projects.data.value ?? []))
+
+/**
+ * La valeur de « Autre projet », pour l'admin : « @ » n'entre dans aucun identifiant de
+ * projet, elle ne peut donc en désigner aucun.
+ */
+const OTHER_PROJECT = '@autre'
 
 const name = ref('')
 const pattern = ref('')
-const projectId = ref('')
+/** Le choix de la liste : rien (`''`), l'identifiant d'un projet, ou `OTHER_PROJECT`. */
+const chosen = ref('')
+/** L'identifiant que l'admin saisit après « Autre projet ». */
+const typedProjectId = ref('')
 const withoutProject = ref(false)
+
+/** L'admin saisit un identifiant au lieu de choisir dans la liste. */
+const typing = computed(() => isAdmin.value && chosen.value === OTHER_PROJECT)
+/**
+ * L'identifiant qui part : celui de la liste, ou celui que l'admin a saisi. Le project
+ * manager n'a ni « Autre projet » ni saisie : `typedProjectId` reste vide pour lui.
+ */
+const projectId = computed(() =>
+  chosen.value === OTHER_PROJECT ? typedProjectId.value : chosen.value,
+)
+/** Un projet choisi dans la liste : son identifiant complet se montre sous elle. */
+const chosenFromList = computed(() => (chosen.value === OTHER_PROJECT ? '' : chosen.value))
 
 /** `?projet=` : lu une fois à l'arrivée, gardé seulement s'il a la forme d'un identifiant. */
 const requestedProject = isProjectId(route.query.projet) ? route.query.projet : null
+// L'admin : saisi d'avance comme « Autre projet », la liste n'étant pas encore là.
 if (isAdmin.value && requestedProject !== null) {
-  projectId.value = requestedProject
+  chosen.value = OTHER_PROJECT
+  typedProjectId.value = requestedProject
 }
 
 onMounted(() => void projects.reload())
 
-// Pour le project manager, le projet demandé n'est retenu que s'il est l'un des siens ;
-// sinon le choix reste à faire, sans message (précision 8). Une seule fois : la liste
-// relue après un 404 ne choisit rien à sa place.
+// Le projet demandé est choisi dans la liste s'il y est : pour le project manager, s'il
+// est l'un des siens, sinon le choix reste à faire, sans message (précision 8) ; pour
+// l'admin, si rien n'a changé depuis l'arrivée, sinon sa saisie reste. Une seule fois :
+// la liste relue après un 404 ne choisit rien à sa place.
 // La liste ne revient jamais à null : le premier changement est son arrivée.
 watch(
   () => projects.data.value,
   (list) => {
-    if (!isAdmin.value && list!.some((p) => p.platform_project_id === requestedProject)) {
-      projectId.value = requestedProject!
+    if (!list!.some((p) => p.platform_project_id === requestedProject)) return
+    if (!isAdmin.value) {
+      chosen.value = requestedProject!
+    } else if (chosen.value === OTHER_PROJECT && typedProjectId.value === requestedProject) {
+      chosen.value = requestedProject
+      typedProjectId.value = ''
     }
   },
   { once: true },
@@ -96,12 +132,13 @@ const sending = ref(false)
 // Un refus sous un champ disparaît quand ce champ change (précision 6).
 watch(name, () => (nameError.value = ''))
 watch(pattern, () => (patternError.value = ''))
-watch([projectId, withoutProject], () => (projectError.value = ''))
+watch([chosen, typedProjectId, withoutProject], () => (projectError.value = ''))
 
 const MESSAGES = {
   project: {
     choose: 'Choisissez un projet.',
-    adminChoose: 'Indiquez un identifiant de projet, ou cochez « Sans projet ».',
+    adminChoose: 'Choisissez un projet, ou cochez « Sans projet ».',
+    adminType: 'Indiquez un identifiant de projet, ou cochez « Sans projet ».',
     form: 'Un identifiant de projet compte de 1 à 64 lettres sans accent, chiffres, « - » ou « _ ».',
     unknown: "Ce projet ne vous est pas ouvert, ou n'existe plus. Choisissez-en un autre.",
   },
@@ -118,44 +155,60 @@ function validate(): boolean {
     projectError.value = projectId.value === '' ? MESSAGES.project.choose : ''
   } else if (!withoutProject.value) {
     projectError.value =
-      projectId.value === ''
+      chosen.value === ''
         ? MESSAGES.project.adminChoose
-        : !isProjectId(projectId.value)
-          ? MESSAGES.project.form
-          : ''
+        : typing.value && typedProjectId.value === ''
+          ? MESSAGES.project.adminType
+          : !isProjectId(projectId.value)
+            ? MESSAGES.project.form
+            : ''
   }
   return !nameError.value && !patternError.value && !projectError.value
 }
 
 const nameField = useTemplateRef<InstanceType<typeof BaseField>>('nameField')
 const patternField = useTemplateRef<InstanceType<typeof BaseField>>('patternField')
-const projectControl = useTemplateRef<HTMLInputElement | HTMLSelectElement>('projectControl')
+const projectSelect = useTemplateRef<HTMLSelectElement>('projectSelect')
+const projectInput = useTemplateRef<HTMLInputElement>('projectInput')
+
+/** Le champ du projet : la saisie de l'admin s'il a choisi « Autre projet », sinon la liste. */
+function focusProject(): void {
+  if (typing.value) projectInput.value?.focus()
+  else projectSelect.value?.focus()
+}
 
 /** Le focus va sur le premier champ à corriger. */
 function focusFirstError(): void {
   if (nameError.value) nameField.value?.focus()
   else if (patternError.value) patternField.value?.focus()
-  else projectControl.value?.focus()
+  else focusProject()
 }
 
 /**
  * Le 404 du serveur : le projet est inconnu, ou n'est plus l'un des siens. La liste est
- * relue ; si elle ne le contient plus, le choix revient à vide, pour que l'écran n'envoie
- * que ce qu'il montre. La phrase est posée après, puisque changer le choix l'efface. Elle
- * ne vaut que pour le projet envoyé : choisi pendant la relecture, un autre projet ne
- * reçoit ni la phrase ni le focus (plan frontend-campagnes-configuration.md, section 4).
+ * relue ; si elle ne contient plus un projet choisi dans la liste, l'écran n'envoie que ce
+ * qu'il montre : le choix du project manager revient à vide, celui de l'admin passe en
+ * saisie, l'identifiant gardé. La phrase est posée après, puisque changer le choix
+ * l'efface. Elle ne vaut que pour le projet envoyé : choisi pendant la relecture, un autre
+ * projet ne reçoit ni la phrase ni le focus (plan frontend-campagnes-configuration.md,
+ * section 4).
  */
 async function refuseProject(): Promise<void> {
   const sent = projectId.value
   await projects.reload()
   if (projectId.value !== sent) return
-  const list = projects.data.value
-  if (!isAdmin.value && !list!.some((p) => p.platform_project_id === projectId.value)) {
-    projectId.value = ''
+  const listed = (projects.data.value ?? []).some((p) => p.platform_project_id === sent)
+  if (!listed && chosen.value !== OTHER_PROJECT) {
+    if (isAdmin.value) {
+      typedProjectId.value = sent
+      chosen.value = OTHER_PROJECT
+    } else {
+      chosen.value = ''
+    }
     await nextTick()
   }
   projectError.value = MESSAGES.project.unknown
-  projectControl.value?.focus()
+  focusProject()
 }
 
 async function submit(): Promise<void> {
@@ -204,30 +257,40 @@ const projectsRefused = computed(
 )
 const hidden = computed(() => refused.value || projectsRefused.value)
 
-/** L'admin : un identifiant bien formé qu'aucune campagne ne porte encore, sans blocage. */
+/** L'admin : un identifiant saisi, bien formé, absent de la liste lue, sans blocage. */
 const unknownToAdmin = computed(() => {
   const list = projects.data.value
   return (
-    isAdmin.value &&
+    typing.value &&
     !withoutProject.value &&
     list !== null &&
-    isProjectId(projectId.value) &&
-    !list.some((p: ProjectSummary) => p.platform_project_id === projectId.value)
+    isProjectId(typedProjectId.value) &&
+    !list.some((p: ProjectSummary) => p.platform_project_id === typedProjectId.value)
   )
 })
 
 const projectFieldId = useId()
 const projectHelpId = `${projectFieldId}-aide`
+const projectIncompleteId = `${projectFieldId}-incomplete`
 const projectWarningId = `${projectFieldId}-avertissement`
 const projectErrorId = `${projectFieldId}-erreur`
+const typedFieldId = useId()
 const withoutProjectId = useId()
-const projectDescribedBy = computed(
+/** Ce que la liste annonce : son aide, la liste incomplète, et son refus hors saisie. */
+const selectDescribedBy = computed(
   () =>
     [
-      isAdmin.value ? projectHelpId : '',
-      unknownToAdmin.value ? projectWarningId : '',
-      projectError.value ? projectErrorId : '',
+      isAdmin.value || chosenFromList.value ? projectHelpId : '',
+      isAdmin.value && incomplete.value ? projectIncompleteId : '',
+      projectError.value && !typing.value ? projectErrorId : '',
     ]
+      .filter(Boolean)
+      .join(' ') || undefined,
+)
+/** Ce que la saisie annonce : l'avertissement d'un projet absent de la liste, son refus. */
+const inputDescribedBy = computed(
+  () =>
+    [unknownToAdmin.value ? projectWarningId : '', projectError.value ? projectErrorId : '']
       .filter(Boolean)
       .join(' ') || undefined,
 )
@@ -298,54 +361,57 @@ markPageOutcome(
       <div class="field">
         <label :for="projectFieldId" class="field-label">Projet</label>
         <select
-          v-if="!isAdmin"
           :id="projectFieldId"
-          ref="projectControl"
-          v-model="projectId"
+          ref="projectSelect"
+          v-model="chosen"
           class="select w-full"
-          :aria-invalid="projectError ? 'true' : undefined"
-          :aria-describedby="projectDescribedBy"
+          :disabled="isAdmin && withoutProject"
+          :aria-invalid="projectError && !typing ? 'true' : undefined"
+          :aria-describedby="selectDescribedBy"
         >
           <option value="">Choisissez un projet</option>
-          <option
-            v-for="project in projects.data.value!"
-            :key="project.platform_project_id"
-            :value="project.platform_project_id"
-          >
-            {{ projectLabel(project.name, project.platform_project_id) }}
+          <option v-for="choice in choices" :key="choice.value" :value="choice.value">
+            {{ choice.label }}
+          </option>
+          <option v-if="isAdmin" :value="OTHER_PROJECT">
+            Autre projet : saisir son identifiant
           </option>
         </select>
-        <template v-else>
-          <input
-            :id="projectFieldId"
-            ref="projectControl"
-            v-model="projectId"
-            class="input"
-            type="text"
-            :list="`${projectFieldId}-suggestions`"
-            :disabled="withoutProject"
-            :aria-invalid="projectError ? 'true' : undefined"
-            :aria-describedby="projectDescribedBy"
-          />
-          <datalist :id="`${projectFieldId}-suggestions`">
-            <option
-              v-for="project in projects.data.value ?? []"
-              :key="project.platform_project_id"
-              :value="project.platform_project_id"
-            />
-          </datalist>
-          <p :id="projectHelpId" class="help field-help">
-            L'identifiant du projet ne se modifie plus après la création.
-          </p>
-          <p
-            v-if="unknownToAdmin"
-            :id="projectWarningId"
-            class="warning mt-1.5 flex items-start gap-1.5 text-[13px] text-slate-800"
-          >
-            <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0 text-yellow-700" />
-            Aucun réglage de contrôle ne porte encore ce projet : vérifiez l'identifiant.
-          </p>
-        </template>
+        <p v-if="chosenFromList" :id="projectHelpId" class="help field-help">
+          Identifiant dans IDAH : <span class="api-text break-all">{{ chosenFromList }}</span>. Il
+          ne se modifie plus après la création.
+        </p>
+        <p v-else-if="isAdmin" :id="projectHelpId" class="help field-help">
+          L'identifiant du projet ne se modifie plus après la création.
+        </p>
+        <p v-if="isAdmin && incomplete" :id="projectIncompleteId" class="help field-help">
+          IDAH n'a pas rendu tous ses projets : si le vôtre manque, choisissez « Autre projet ».
+        </p>
+        <p v-if="projectError && !typing" :id="projectErrorId" class="field-error">
+          <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0" />{{ projectError }}
+        </p>
+      </div>
+
+      <div v-if="typing" class="field">
+        <label :for="typedFieldId" class="field-label">Identifiant du projet</label>
+        <input
+          :id="typedFieldId"
+          ref="projectInput"
+          v-model="typedProjectId"
+          class="input"
+          type="text"
+          :disabled="withoutProject"
+          :aria-invalid="projectError ? 'true' : undefined"
+          :aria-describedby="inputDescribedBy"
+        />
+        <p
+          v-if="unknownToAdmin"
+          :id="projectWarningId"
+          class="warning mt-1.5 flex items-start gap-1.5 text-[13px] text-slate-800"
+        >
+          <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0 text-yellow-700" />
+          Ce projet n'est pas dans la liste des projets d'IDAH : vérifiez l'identifiant.
+        </p>
         <p v-if="projectError" :id="projectErrorId" class="field-error">
           <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0" />{{ projectError }}
         </p>
