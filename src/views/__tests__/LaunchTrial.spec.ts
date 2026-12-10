@@ -635,11 +635,10 @@ describe('Le journal et les alertes d’un essai', () => {
       ['toString', null],
     ])
     const options = wrapper.findAll('select.rule-filter option').map((o) => o.text())
-    expect(options).toEqual([
-      'Toutes les règles',
-      'constructor · Règle constructor',
-      '__proto__ · Règle __proto__',
-    ])
+    expect(options).toEqual(['Toutes les règles', 'Règle constructor', 'Règle __proto__'])
+    expect(
+      wrapper.findAll('select.rule-filter optgroup').map((group) => group.attributes('label')),
+    ).toEqual(['Autres règles'])
     await wrapper.find('select.rule-filter').setValue('__proto__')
     expect(wrapper.findAll('table.trial-alerts tbody tr')).toHaveLength(2)
     expect(wrapper.find('table.trial-alerts .title').text()).toBe('Règle __proto__')

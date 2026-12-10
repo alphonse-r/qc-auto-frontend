@@ -12,6 +12,7 @@ import TableScroll from '@/components/common/TableScroll.vue'
 import { warningText, runCampaignLabel } from '@/labels/campaign'
 import { formatNumber, plural, waitLine } from '@/labels/format'
 import { ruleRan } from '@/labels/index'
+import { ruleChoiceGroups, ruleTitle } from '@/labels/ruleTitle'
 import { scopeText, TRIAL_TEXTS, type TrialWording } from '@/labels/trial'
 
 /**
@@ -25,8 +26,8 @@ import { scopeText, TRIAL_TEXTS, type TrialWording } from '@/labels/trial'
 const props = defineProps<{
   result: TrialResult
   kind: 'dataset' | 'entry' | 'file'
-  /** Le titre de la note de chaque règle, lu au catalogue par l'écran (peut être vide). */
-  noteTitles: ReadonlyMap<string, string>
+  /** Le titre de chaque règle, lu au catalogue par l'écran (contrat 0.136 ; peut être vide). */
+  ruleTitles: ReadonlyMap<string, string>
   /** La durée de l'attente qui a produit ce résultat (plan duree-du-controle.md). */
   durationMs?: number | null
   /** Un fichier envoyé : la durée comprend son envoi. */
@@ -74,9 +75,12 @@ function shownLine(rule: TrialRule): string | null {
     : null
 }
 
-/** Le titre d'une alerte : celui de la note de la règle, sinon sa description, sinon son code. */
+/**
+ * Le titre d'une alerte : celui que l'écran a lu au catalogue ; avant sa lecture, ou pour une
+ * règle qu'il ne connaît pas, la description que porte le résultat, sinon le code.
+ */
 function titleOf(code: string): string {
-  return props.noteTitles.get(code) ?? rulesByCode.value.get(code)?.description ?? code
+  return props.ruleTitles.get(code) ?? ruleTitle(rulesByCode.value.get(code), code)
 }
 
 // Le filtre « Règle » et la page, calculés dans la page : le résultat n'a pas d'adresse.
@@ -84,12 +88,8 @@ const chosenRule = ref<string | null>(null)
 const offset = ref(0)
 watch(chosenRule, () => (offset.value = 0))
 
-const ruleChoices = computed(() =>
-  [...shownByRule.value.keys()].map((code) => ({
-    value: code,
-    label: `${code} · ${titleOf(code)}`,
-  })),
-)
+/** Les options du filtre « Règle » : les règles des alertes reçues, titre seul, par famille. */
+const ruleGroups = computed(() => ruleChoiceGroups([...shownByRule.value.keys()], titleOf))
 
 const filtered = computed<TrialViolation[]>(() =>
   chosenRule.value === null
@@ -208,9 +208,11 @@ const heading = computed(() => {
         <label for="trial-rule-filter" class="field-label">Règle</label>
         <select id="trial-rule-filter" v-model="chosenRule" class="rule-filter select max-w-md">
           <option :value="null">{{ TRIAL_TEXTS.allRules }}</option>
-          <option v-for="choice in ruleChoices" :key="choice.value" :value="choice.value">
-            {{ choice.label }}
-          </option>
+          <optgroup v-for="group in ruleGroups" :key="group.label" :label="group.label">
+            <option v-for="choice in group.choices" :key="choice.value" :value="choice.value">
+              {{ choice.label }}
+            </option>
+          </optgroup>
         </select>
       </div>
       <p class="shown-count text-sm text-slate-500 tabular-nums" aria-live="polite">

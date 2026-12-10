@@ -145,7 +145,7 @@ describe('E2 Lots : derniers contrôles et état du service', () => {
 describe('E6 Mes alertes : alertes et catalogue', () => {
   const withoutTitle: MyViolation = { ...MY_VIOLATIONS[0]!, note_title: null }
   const mineReply = ok({ total: 1, limit: 50, offset: 0, violations: [withoutTitle] })
-  const description = RULES.find((rule) => rule.code === withoutTitle.rule)!.description
+  const title = RULES.find((rule) => rule.code === withoutTitle.rule)!.title
 
   it('le catalogue tarde : le code tient lieu de titre, sans rien dire « inconnu »', async () => {
     const catalogue = held()
@@ -157,7 +157,7 @@ describe('E6 Mes alertes : alertes et catalogue', () => {
     expect(wrapper.text()).not.toMatch(/inconnu/i)
     expect(hasAlert(wrapper)).toBe(false)
     await catalogue.release(ok(await normal('operator').listRules()))
-    expect(wrapper.find('article.alert .title').text()).toBe(description)
+    expect(wrapper.find('article.alert .title').text()).toBe(title)
     expect(hasAlert(wrapper)).toBe(false)
   })
 

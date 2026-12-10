@@ -1,6 +1,8 @@
 /**
  * Données fictives : le catalogue des règles (GET /rules), de la forme du contrat 0.13.
- * Les codes reprennent ceux du backend ; les textes sont inventés pour l'exemple.
+ * Les codes reprennent ceux du backend ; les textes sont inventés pour l'exemple. Depuis le
+ * contrat 0.136, chaque règle porte son titre et sa famille ; comme au backend, une règle
+ * qui a une note reprend son titre.
  * Une gravité inconnue (« URGENT ») vérifie qu'une valeur future s'affiche telle quelle.
  */
 import type { Health, Rule } from '@/api/types'
@@ -8,6 +10,8 @@ import type { Health, Rule } from '@/api/types'
 export const RULES = [
   {
     code: 'TRK_KEYFRAME_SPACING',
+    title: 'Images-clés trop espacées',
+    family: { code: 'TRK', label: 'Suivi' },
     scope: 'TRACK',
     severity: 'MEDIUM',
     impact: 'OPÉRATEUR',
@@ -26,6 +30,8 @@ export const RULES = [
   },
   {
     code: 'GEO_OUT_OF_BOUNDS',
+    title: "Boîte hors de l'image",
+    family: { code: 'GEO', label: 'Géométrie' },
     scope: 'KEYFRAME',
     severity: 'HIGH',
     impact: 'OPÉRATEUR',
@@ -41,6 +47,8 @@ export const RULES = [
     // Contrat 0.94 : TRK_ABANDONED sort du catalogue ; TRK_SEGMENT_JUMP y entre. Le code
     // retiré reste écarté dans la campagne fictive 7, qui le montre « sorti du catalogue ».
     code: 'TRK_SEGMENT_JUMP',
+    title: 'Saut de trajectoire',
+    family: { code: 'TRK', label: 'Suivi' },
     scope: 'TRACK',
     severity: 'LOW',
     impact: 'OPÉRATEUR',
@@ -53,6 +61,8 @@ export const RULES = [
   },
   {
     code: 'GRP_LABEL_CONFLICT',
+    title: 'Catégories en conflit',
+    family: { code: 'GRP', label: 'Groupes' },
     scope: 'GROUP',
     severity: 'URGENT',
     impact: 'OPÉRATEUR',
@@ -67,6 +77,8 @@ export const RULES = [
     // Destinée à l'annotateur depuis la PR 79 du backend, qui n'en destine plus aucune au
     // project manager (« Superviseur »).
     code: 'CLS_UNDEFINED_RATE',
+    title: "Trop d'objets restés indéterminés",
+    family: { code: 'CLS', label: 'Classification' },
     scope: 'BATCH',
     severity: 'MEDIUM',
     impact: 'PROJET',
@@ -79,6 +91,8 @@ export const RULES = [
   },
   {
     code: 'STR_EXPORT_INCOHERENT',
+    title: 'Export du lot incohérent',
+    family: { code: 'STR', label: 'Structure' },
     scope: 'MEDIA',
     severity: 'BLOCKING',
     impact: 'SYSTÈME',
@@ -95,6 +109,8 @@ export const RULES = [
     // Contrat 0.94 : une règle d'attributs, qui lit les propriétés des objets. Ses
     // paramètres sont des textes : aucun ne se lit dans GET /rules ni ne se règle.
     code: 'ATT_INVALID_VALUE',
+    title: 'Valeur d’attribut non permise',
+    family: { code: 'ATT', label: 'Attributs' },
     scope: 'OBJECT',
     severity: 'MEDIUM',
     impact: 'OPÉRATEUR',

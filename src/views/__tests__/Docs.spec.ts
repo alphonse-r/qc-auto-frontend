@@ -153,6 +153,27 @@ describe('Docs : les règles', () => {
     expect(wrapper.find('main section.docs-family h2').text()).toBe('Autres règles')
   })
 
+  it('le titre du catalogue (contrat 0.136) en tête, la description dessous, la note sous son propre titre', async () => {
+    const { wrapper } = await open('/docs', 'admin', [
+      rule({
+        code: 'GEO_TITRE',
+        title: 'Titre court fictif',
+        description: 'Une phrase entière qui décrit la règle.',
+        note_title: 'Titre de note fictif',
+      }),
+      rule({ code: 'CLS_SANS_NOTE', title: 'Autre titre court', description: 'Une autre phrase.' }),
+    ])
+    const avecNote = card(wrapper, 'GEO_TITRE')
+    expect(avecNote.find('.rule-title').text()).toBe('Titre court fictif')
+    expect(avecNote.find('.rule-checks p').text()).toBe('Une phrase entière qui décrit la règle.')
+    expect(avecNote.find('.rule-note').text()).toBe(
+      "Dans IDAH, la note s'intitule « Titre de note fictif ».",
+    )
+    const sansNote = card(wrapper, 'CLS_SANS_NOTE')
+    expect(sansNote.find('.rule-title').text()).toBe('Autre titre court')
+    expect(sansNote.find('.rule-checks p').text()).toBe('Une autre phrase.')
+  })
+
   it('une note sans action : son titre seul', async () => {
     const { wrapper } = await open('/docs', 'admin', [
       rule({ code: 'TRK_X', note_title: 'Note fictive' }),

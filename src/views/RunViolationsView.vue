@@ -24,6 +24,7 @@ import { closeDetails } from '@/composables/closeDetails'
 import { useResource } from '@/composables/useResource'
 import { replyAuthorLabel } from '@/labels'
 import { formatNumber, formatRange, plural } from '@/labels/format'
+import { ruleChoiceGroups, ruleTitle } from '@/labels/ruleTitle'
 import { lotRoute } from '@/router/lotLink'
 
 /**
@@ -126,17 +127,19 @@ const rulesByCode = computed(
   () => new Map<string, Rule>((catalogue.data.value ?? []).map((item) => [item.code, item])),
 )
 
-/** Le titre d'une alerte : le titre de la note de la règle, sinon sa description. */
+/** Le titre d'une alerte : celui de sa règle, lu au catalogue (contrat 0.136). */
 function titleOf(code: string): string {
-  const known = rulesByCode.value.get(code)
-  return known?.note_title ?? known?.description ?? code
+  return ruleTitle(rulesByCode.value.get(code), code)
 }
 
-const ruleChoices = computed(() =>
-  (run.data.value?.rules ?? [])
-    .filter((item) => item.violations > 0)
-    .map((item) => ({ value: item.code, label: `${item.code} · ${titleOf(item.code)}` })),
+/** Les options du filtre « Règle » : les règles qui ont des alertes, titre seul, par famille. */
+const ruleGroups = computed(() =>
+  ruleChoiceGroups(
+    (run.data.value?.rules ?? []).filter((item) => item.violations > 0).map((item) => item.code),
+    titleOf,
+  ),
 )
+const ruleChoices = computed(() => ruleGroups.value.flatMap((group) => group.choices))
 
 const videoChoices = computed(() =>
   (entries.data.value?.entries ?? [])
@@ -345,9 +348,11 @@ markPageOutcome(
               @change="setFilter('regle', ($event.target as HTMLSelectElement).value)"
             >
               <option value="">Toutes les règles</option>
-              <option v-for="choice in ruleChoices" :key="choice.value" :value="choice.value">
-                {{ choice.label }}
-              </option>
+              <optgroup v-for="group in ruleGroups" :key="group.label" :label="group.label">
+                <option v-for="choice in group.choices" :key="choice.value" :value="choice.value">
+                  {{ choice.label }}
+                </option>
+              </optgroup>
               <option
                 v-if="rule && !ruleChoices.some((choice) => choice.value === rule)"
                 :value="rule"

@@ -80,6 +80,14 @@ export interface Rule {
   description: string
   recommendation: string
   requires: string[]
+  /**
+   * Le nom court de la règle, pour les listes, les filtres et les tableaux (contrat 0.136) :
+   * toujours rendu, 60 caractères au plus, unique dans le catalogue, indépendant de la note.
+   * Absent d'un serveur plus ancien : il se lit par `ruleTitle`, qui garde les replis.
+   */
+  title?: string
+  /** La famille de la règle (contrat 0.136) : `code` est le préfixe du code de la règle. */
+  family?: { code: string; label: string }
   /** À faire évoluer : titre et action de la note de la règle, null sans note. */
   note_title?: string | null
   note_action?: string | null

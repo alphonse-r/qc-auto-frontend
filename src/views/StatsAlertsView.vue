@@ -22,6 +22,7 @@ import { useStatsPeriod } from '@/composables/useStatsPeriod'
 import { campaignName } from '@/labels/campaign'
 import { plural } from '@/labels/format'
 import { projectLabel } from '@/labels/project'
+import { ruleChoiceGroups, ruleTitle } from '@/labels/ruleTitle'
 import {
   ALERTS_TEXTS,
   type AlertFilters,
@@ -74,11 +75,17 @@ const catalogue = useResource((signal) => api.listRules(signal))
 const rulesByCode = computed(
   () => new Map<string, Rule>((catalogue.data.value ?? []).map((item) => [item.code, item])),
 )
-/** Le titre d'une règle : celui de sa note, sinon sa description, sinon son code. */
+/** Le titre d'une règle, lu au catalogue (contrat 0.136), avec ses replis. */
 function titleOf(code: string): string {
-  const known = rulesByCode.value.get(code)
-  return known?.note_title ?? known?.description ?? code
+  return ruleTitle(rulesByCode.value.get(code), code)
 }
+/** Les options du filtre « Règle » : tout le catalogue, titre seul, par famille. */
+const ruleGroups = computed(() =>
+  ruleChoiceGroups(
+    (catalogue.data.value ?? []).map((item) => item.code),
+    titleOf,
+  ),
+)
 
 const result = ref<StatsViolationList | null>(null)
 const loading = ref(false)
@@ -236,9 +243,11 @@ markPageOutcome(
         <label :for="`${fieldId}-regle`" class="field-label">Règle</label>
         <select :id="`${fieldId}-regle`" v-model="inputs.regle" class="filter-regle input">
           <option value="">{{ ALERTS_TEXTS.allRules }}</option>
-          <option v-for="item in catalogue.data.value ?? []" :key="item.code" :value="item.code">
-            {{ titleOf(item.code) }} · {{ item.code }}
-          </option>
+          <optgroup v-for="group in ruleGroups" :key="group.label" :label="group.label">
+            <option v-for="choice in group.choices" :key="choice.value" :value="choice.value">
+              {{ choice.label }}
+            </option>
+          </optgroup>
         </select>
       </div>
       <div class="field">

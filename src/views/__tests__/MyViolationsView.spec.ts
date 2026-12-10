@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import App from '@/App.vue'
 import type { MyViolation } from '@/api/types'
+import { RULES } from '@/mocks/fixtures/rules'
 import { MY_VIOLATIONS } from '@/mocks/fixtures/runs'
 import { mountAs, type MountAsOptions } from '../../../tests/support/mountAs'
 import { expectServerRefusal, FORBIDDEN_REPLY } from '../../../tests/support/refusal'
@@ -114,7 +115,7 @@ describe('E6 Mes alertes', () => {
     expect(wrapper.find('main').text()).not.toContain('@')
   })
 
-  it("prend la description de la règle quand la note n'a pas de titre, et dit « lot entier » sans image", async () => {
+  it("prend le titre de la règle au catalogue quand la note n'a pas de titre, et dit « lot entier » sans image", async () => {
     const withoutTitle: MyViolation = {
       ...MY_VIOLATIONS[0]!,
       note_title: null,
@@ -124,11 +125,29 @@ describe('E6 Mes alertes', () => {
     }
     const { wrapper } = await openMine('/mes-alertes', mineReply([withoutTitle]))
     const alert = wrapper.find('article.alert')
-    expect(alert.find('.title').text()).toBe(
-      "Vérifie l'écart entre deux images-clés d'un même objet.",
-    )
+    const rule = RULES.find((item) => item.code === withoutTitle.rule)!
+    expect(alert.find('.title').text()).toBe(rule.title)
     expect(alert.find('.object').text()).toBe('lot entier')
     expect(alert.find('.todo').exists()).toBe(false)
+  })
+
+  it("un serveur d'avant le contrat 0.136, sans titre au catalogue : la note de l'alerte, sinon la description, comme avant", async () => {
+    const untitled = RULES.map((rule) => ({ ...rule, title: undefined }))
+    const withNote: MyViolation = { ...MY_VIOLATIONS[0]!, note_title: 'Titre de la note reçue' }
+    const withoutNote: MyViolation = { ...MY_VIOLATIONS[0]!, note_title: null }
+    const description = RULES.find((item) => item.code === withoutNote.rule)!.description
+    for (const [violation, expected] of [
+      [withNote, 'Titre de la note reçue'],
+      [withoutNote, description],
+    ] as const) {
+      const options = mineReply([violation])
+      const { wrapper } = await openMine('/mes-alertes', {
+        fake: {
+          overrides: { ...options.fake.overrides, 'GET /rules': { status: 200, body: untitled } },
+        },
+      })
+      expect(wrapper.find('article.alert .title').text()).toBe(expected)
+    }
   })
 
   it("dit quand il ne reste rien à corriger, et quand rien n'a d'alerte", async () => {
