@@ -25,6 +25,7 @@ import { formatNumber } from '@/labels/format'
 import { isProjectId, projectLabel } from '@/labels/project'
 import { LOT_ENTRIES_TEXTS } from '@/labels/lotEntries'
 import { PROJECT_TEST_TEXTS, type TestTarget } from '@/labels/projectTest'
+import { ruleTitle } from '@/labels/ruleTitle'
 import { useProjectTest } from '@/composables/useProjectTest'
 import type { Dataset, DatasetEntry } from '@/api/types'
 import { useSessionStore } from '@/auth/session'
@@ -87,12 +88,11 @@ const openLots = ref(new Set<string>())
 const projectTest = useProjectTest()
 const testRunning = computed(() => projectTest.test.value?.state === 'running')
 const catalogue = useResource((signal) => api.listRules(signal))
-const noteTitles = computed(
+/** Le titre de chaque règle, lu au catalogue (contrat 0.136), pour le résultat d'un test. */
+const ruleTitles = computed(
   () =>
     new Map(
-      (catalogue.data.value ?? []).flatMap((rule) =>
-        rule.note_title ? [[rule.code, rule.note_title] as const] : [],
-      ),
+      (catalogue.data.value ?? []).map((rule) => [rule.code, ruleTitle(rule, rule.code)] as const),
     ),
 )
 
@@ -313,7 +313,7 @@ markPageOutcome(
       v-if="projectTest.test.value"
       :test="projectTest.test.value"
       :elapsed="projectTest.elapsed.value"
-      :note-titles="noteTitles"
+      :rule-titles="ruleTitles"
     />
 
     <section aria-labelledby="project-lots-title" class="card mb-8 overflow-hidden">

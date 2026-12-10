@@ -22,6 +22,7 @@ import { useStatsPeriod } from '@/composables/useStatsPeriod'
 import { campaignName } from '@/labels/campaign'
 import { plural } from '@/labels/format'
 import { projectLabel } from '@/labels/project'
+import { ruleTitle } from '@/labels/ruleTitle'
 import {
   ALERTS_TEXTS,
   type AlertFilters,
@@ -74,10 +75,9 @@ const catalogue = useResource((signal) => api.listRules(signal))
 const rulesByCode = computed(
   () => new Map<string, Rule>((catalogue.data.value ?? []).map((item) => [item.code, item])),
 )
-/** Le titre d'une règle : celui de sa note, sinon sa description, sinon son code. */
+/** Le titre d'une règle, lu au catalogue (contrat 0.136), avec ses replis. */
 function titleOf(code: string): string {
-  const known = rulesByCode.value.get(code)
-  return known?.note_title ?? known?.description ?? code
+  return ruleTitle(rulesByCode.value.get(code), code)
 }
 
 const result = ref<StatsViolationList | null>(null)

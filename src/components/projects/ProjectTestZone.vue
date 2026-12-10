@@ -14,7 +14,7 @@ import { PROJECT_TEST_TEXTS, targetLabel, testFailureText, testWording } from '@
 const props = defineProps<{
   test: ProjectTest
   elapsed: number
-  noteTitles: ReadonlyMap<string, string>
+  ruleTitles: ReadonlyMap<string, string>
 }>()
 
 const zone = useTemplateRef<HTMLElement>('zone')
@@ -70,7 +70,7 @@ const elapsedText = computed(
       ref="card"
       :result="test.data"
       :kind="test.target.entryId === null ? 'dataset' : 'entry'"
-      :note-titles="noteTitles"
+      :rule-titles="ruleTitles"
       :duration-ms="test.durationMs"
       :wording="testWording(test.target)"
     />

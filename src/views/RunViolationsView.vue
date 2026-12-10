@@ -24,6 +24,7 @@ import { closeDetails } from '@/composables/closeDetails'
 import { useResource } from '@/composables/useResource'
 import { replyAuthorLabel } from '@/labels'
 import { formatNumber, formatRange, plural } from '@/labels/format'
+import { ruleTitle } from '@/labels/ruleTitle'
 import { lotRoute } from '@/router/lotLink'
 
 /**
@@ -126,10 +127,9 @@ const rulesByCode = computed(
   () => new Map<string, Rule>((catalogue.data.value ?? []).map((item) => [item.code, item])),
 )
 
-/** Le titre d'une alerte : le titre de la note de la règle, sinon sa description. */
+/** Le titre d'une alerte : celui de sa règle, lu au catalogue (contrat 0.136). */
 function titleOf(code: string): string {
-  const known = rulesByCode.value.get(code)
-  return known?.note_title ?? known?.description ?? code
+  return ruleTitle(rulesByCode.value.get(code), code)
 }
 
 const ruleChoices = computed(() =>

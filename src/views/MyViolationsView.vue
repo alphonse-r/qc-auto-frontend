@@ -19,6 +19,7 @@ import { closeDetails } from '@/composables/closeDetails'
 import { useResource } from '@/composables/useResource'
 import { UNKNOWN_AUTHOR } from '@/labels'
 import { formatNumber, plural } from '@/labels/format'
+import { ruleTitle } from '@/labels/ruleTitle'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
 /**
@@ -142,11 +143,18 @@ const summary = computed(() => {
   return `${alerts}${videos}, au dernier contrôle de chaque vidéo.`
 })
 
-/** Le titre : celui de la note de la règle, sinon la description de la règle. */
+/**
+ * Le titre : celui de la règle, lu au catalogue (contrat 0.136). Sans lui, comme avant : le
+ * titre de la note que porte l'alerte, puis la description de la règle, puis son code.
+ */
 function titleOf(violation: MyViolation): string {
-  return (
-    violation.note_title ?? rulesByCode.value.get(violation.rule)?.description ?? violation.rule
-  )
+  const known = rulesByCode.value.get(violation.rule)
+  const texts = {
+    title: known?.title,
+    note_title: violation.note_title,
+    description: known?.description,
+  }
+  return ruleTitle(texts, violation.rule)
 }
 
 /** « Voiture-1a2b3c4d5e6f · image 61 » ; « lot entier » pour une alerte sans image. */

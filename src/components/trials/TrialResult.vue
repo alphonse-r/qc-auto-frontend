@@ -12,6 +12,7 @@ import TableScroll from '@/components/common/TableScroll.vue'
 import { warningText, runCampaignLabel } from '@/labels/campaign'
 import { formatNumber, plural, waitLine } from '@/labels/format'
 import { ruleRan } from '@/labels/index'
+import { ruleTitle } from '@/labels/ruleTitle'
 import { scopeText, TRIAL_TEXTS, type TrialWording } from '@/labels/trial'
 
 /**
@@ -25,8 +26,8 @@ import { scopeText, TRIAL_TEXTS, type TrialWording } from '@/labels/trial'
 const props = defineProps<{
   result: TrialResult
   kind: 'dataset' | 'entry' | 'file'
-  /** Le titre de la note de chaque règle, lu au catalogue par l'écran (peut être vide). */
-  noteTitles: ReadonlyMap<string, string>
+  /** Le titre de chaque règle, lu au catalogue par l'écran (contrat 0.136 ; peut être vide). */
+  ruleTitles: ReadonlyMap<string, string>
   /** La durée de l'attente qui a produit ce résultat (plan duree-du-controle.md). */
   durationMs?: number | null
   /** Un fichier envoyé : la durée comprend son envoi. */
@@ -74,9 +75,12 @@ function shownLine(rule: TrialRule): string | null {
     : null
 }
 
-/** Le titre d'une alerte : celui de la note de la règle, sinon sa description, sinon son code. */
+/**
+ * Le titre d'une alerte : celui que l'écran a lu au catalogue ; avant sa lecture, ou pour une
+ * règle qu'il ne connaît pas, la description que porte le résultat, sinon le code.
+ */
 function titleOf(code: string): string {
-  return props.noteTitles.get(code) ?? rulesByCode.value.get(code)?.description ?? code
+  return props.ruleTitles.get(code) ?? ruleTitle(rulesByCode.value.get(code), code)
 }
 
 // Le filtre « Règle » et la page, calculés dans la page : le résultat n'a pas d'adresse.

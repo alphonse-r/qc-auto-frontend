@@ -55,7 +55,7 @@ describe("E5 Alertes d'un contrôle", () => {
   it("décrit une alerte sur tout le lot : pas de vidéo ni d'image, pas de note", async () => {
     const { wrapper } = await openAlerts()
     const lot = cells(wrapper, 0).map((cell) => cell.text())
-    expect(lot[1]).toContain('Mesure la part des objets classés « indéterminé » sur tout le lot.')
+    expect(lot[1]).toContain("Trop d'objets restés indéterminés")
     expect(lot[2]).toBe('lot entier')
     expect(lot[3]).toBe('–')
     expect(lot[4]).toBe('Annotateur')

@@ -101,7 +101,7 @@ describe('Le détail des alertes : la liste', () => {
     }
   })
 
-  it('les valeurs absentes : description, piste, sans réglages, annotateur inconnu, tout le lot', async () => {
+  it('les valeurs absentes : règle sans note, piste, sans réglages, annotateur inconnu, tout le lot', async () => {
     const { wrapper } = await open(`/statistiques/alertes${PERIOD}`, {
       [ALERTS]: page([
         row({
@@ -115,7 +115,7 @@ describe('Le détail des alertes : la liste', () => {
       ]),
     })
     const [first, second] = rows(wrapper)
-    expect(first!.find('.alert-title').text()).toBe(`${OTHER_RULE.description} · trk-demo-0001`)
+    expect(first!.find('.alert-title').text()).toBe(`${OTHER_RULE.title} · trk-demo-0001`)
     expect(first!.find('.alert-context').text()).toBe(
       'Sans réglages de contrôle · Annotateur inconnu',
     )

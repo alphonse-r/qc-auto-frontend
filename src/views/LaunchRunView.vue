@@ -15,6 +15,7 @@ import { markPageOutcome } from '@/composables/usePageOutcome'
 import { useResource } from '@/composables/useResource'
 import { runCampaignLabel, warningText } from '@/labels/campaign'
 import { formatNumber, plural, waitLine } from '@/labels/format'
+import { ruleTitle } from '@/labels/ruleTitle'
 import { busyText, TRIAL_TEXTS } from '@/labels/trial'
 import { startClock, type Timed } from '@/utils/clock'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
@@ -56,12 +57,11 @@ const session = useSessionStore()
  */
 const catalogue = useResource((signal) => api.listRules(signal))
 onMounted(() => void catalogue.reload())
-const noteTitles = computed(
+/** Le titre de chaque règle, lu au catalogue (contrat 0.136), pour le résultat d'un essai. */
+const ruleTitles = computed(
   () =>
     new Map<string, string>(
-      (catalogue.data.value ?? []).flatMap((rule) =>
-        rule.note_title ? [[rule.code, rule.note_title] as [string, string]] : [],
-      ),
+      (catalogue.data.value ?? []).map((rule) => [rule.code, ruleTitle(rule, rule.code)]),
     ),
 )
 
@@ -496,7 +496,7 @@ markPageOutcome(
       :kind="trialResult.kind"
       :duration-ms="trialResult.durationMs"
       :uploaded="trialResult.uploaded"
-      :note-titles="noteTitles"
+      :rule-titles="ruleTitles"
       @another="reset"
     />
 

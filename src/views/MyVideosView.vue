@@ -17,6 +17,7 @@ import { useResource } from '@/composables/useResource'
 import { warningText } from '@/labels/campaign'
 import { formatNumber, plural, waitLine } from '@/labels/format'
 import { controlledLine, launchBusyText, listBusyText, MY_VIDEOS_TEXTS } from '@/labels/myVideos'
+import { ruleTitle } from '@/labels/ruleTitle'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 import { startClock, type Timed } from '@/utils/clock'
 
@@ -63,8 +64,7 @@ const rulesByCode = computed(
 )
 
 function titleOf(item: AssignedViolation): string {
-  const rule = rulesByCode.value.get(item.rule)
-  return rule?.note_title ?? rule?.description ?? item.rule
+  return ruleTitle(rulesByCode.value.get(item.rule), item.rule)
 }
 
 function todoOf(item: AssignedViolation): string | null {

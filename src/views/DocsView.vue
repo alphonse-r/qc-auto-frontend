@@ -21,6 +21,7 @@ import {
   searchable,
 } from '@/labels/docs'
 import { groupByFamily } from '@/labels/ruleFamily'
+import { ruleTitle } from '@/labels/ruleTitle'
 
 /**
  * L'onglet « Docs » (maquette e13, demande 7 de décembre), pour les trois profils : chaque
@@ -86,8 +87,9 @@ const visible = computed(() => {
 })
 const families = computed(() => groupByFamily(visible.value))
 
+/** Le nom court de la règle (contrat 0.136) ; la phrase de la note garde `note_title`. */
 function titleOf(rule: Rule): string {
-  return rule.note_title ?? rule.description
+  return ruleTitle(rule, rule.code)
 }
 
 function noteText(rule: Rule): string {
