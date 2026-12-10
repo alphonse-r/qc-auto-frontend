@@ -24,7 +24,7 @@ import { closeDetails } from '@/composables/closeDetails'
 import { useResource } from '@/composables/useResource'
 import { replyAuthorLabel } from '@/labels'
 import { formatNumber, formatRange, plural } from '@/labels/format'
-import { ruleTitle } from '@/labels/ruleTitle'
+import { ruleChoiceGroups, ruleTitle } from '@/labels/ruleTitle'
 import { lotRoute } from '@/router/lotLink'
 
 /**
@@ -132,11 +132,14 @@ function titleOf(code: string): string {
   return ruleTitle(rulesByCode.value.get(code), code)
 }
 
-const ruleChoices = computed(() =>
-  (run.data.value?.rules ?? [])
-    .filter((item) => item.violations > 0)
-    .map((item) => ({ value: item.code, label: `${item.code} · ${titleOf(item.code)}` })),
+/** Les options du filtre « Règle » : les règles qui ont des alertes, titre seul, par famille. */
+const ruleGroups = computed(() =>
+  ruleChoiceGroups(
+    (run.data.value?.rules ?? []).filter((item) => item.violations > 0).map((item) => item.code),
+    titleOf,
+  ),
 )
+const ruleChoices = computed(() => ruleGroups.value.flatMap((group) => group.choices))
 
 const videoChoices = computed(() =>
   (entries.data.value?.entries ?? [])
@@ -345,9 +348,11 @@ markPageOutcome(
               @change="setFilter('regle', ($event.target as HTMLSelectElement).value)"
             >
               <option value="">Toutes les règles</option>
-              <option v-for="choice in ruleChoices" :key="choice.value" :value="choice.value">
-                {{ choice.label }}
-              </option>
+              <optgroup v-for="group in ruleGroups" :key="group.label" :label="group.label">
+                <option v-for="choice in group.choices" :key="choice.value" :value="choice.value">
+                  {{ choice.label }}
+                </option>
+              </optgroup>
               <option
                 v-if="rule && !ruleChoices.some((choice) => choice.value === rule)"
                 :value="rule"

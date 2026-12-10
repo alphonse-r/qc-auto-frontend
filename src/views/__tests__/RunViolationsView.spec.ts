@@ -112,12 +112,29 @@ describe("E5 Alertes d'un contrôle", () => {
     expect(rows(wrapper)).toHaveLength(7)
   })
 
+  it('le filtre « Règle » : le titre seul, par famille, le code pour valeur', async () => {
+    const { wrapper } = await openAlerts()
+    const groups = wrapper
+      .findAll('#filtre-regle optgroup')
+      .map((group) => [
+        group.attributes('label'),
+        group.findAll('option').map((option) => [option.attributes('value'), option.text()]),
+      ])
+    expect(groups).toEqual([
+      ['Classification', [['CLS_UNDEFINED_RATE', "Trop d'objets restés indéterminés"]]],
+      ['Géométrie', [['GEO_OUT_OF_BOUNDS', "Boîte hors de l'image"]]],
+      ['Groupes', [['GRP_LABEL_CONFLICT', 'Catégories en conflit']]],
+      ['Structure', [['STR_EXPORT_INCOHERENT', 'Export du lot incohérent']]],
+      ['Suivi', [['TRK_KEYFRAME_SPACING', 'Images-clés trop espacées']]],
+    ])
+  })
+
   it('propose dans les listes les règles et les vidéos qui ont des alertes', async () => {
     const { wrapper } = await openAlerts()
     const rules = wrapper.findAll('#filtre-regle option').map((option) => option.text())
     expect(rules[0]).toBe('Toutes les règles')
-    expect(rules).toContain('TRK_KEYFRAME_SPACING · Images-clés trop espacées')
-    expect(rules.some((label) => label.startsWith('TRK_SEGMENT_JUMP'))).toBe(false)
+    expect(rules).toContain('Images-clés trop espacées')
+    expect(rules).not.toContain('Saut de trajectoire')
     const videos = wrapper.findAll('#filtre-video option').map((option) => option.text())
     expect(videos).toEqual([
       'Toutes les vidéos',

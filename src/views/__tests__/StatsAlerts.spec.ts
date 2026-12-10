@@ -291,7 +291,20 @@ describe('Le détail des alertes : les filtres', () => {
     expect(texts('reglages')[0]).toBe('Tous')
     expect(texts('reglages')).toContain('Campagne démo')
     expect(texts('regle')[0]).toBe('Toutes')
-    expect(texts('regle')).toContain(`${RULE.note_title} · ${RULE.code}`)
+    expect(texts('regle')).toContain(RULE.title)
+    // Le titre seul (décision du 2026-12-10) : aucun code dans le texte des options.
+    expect(texts('regle').filter((text) => /[A-Z]{2,}_[A-Z_]+/.test(text))).toEqual([])
+    const regle = field(wrapper, 'regle')
+    expect(regle.findAll('optgroup').map((group) => group.attributes('label'))).toEqual([
+      'Suivi',
+      'Géométrie',
+      'Groupes',
+      'Classification',
+      'Structure',
+      'Attributs',
+    ])
+    const option = regle.findAll('option').find((o) => o.text() === RULE.title)!
+    expect(option.attributes('value')).toBe(RULE.code)
   })
 
   it('l’adresse suit les champs : « Précédent » remet les filtres d’avant', async () => {

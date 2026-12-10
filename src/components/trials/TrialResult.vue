@@ -12,7 +12,7 @@ import TableScroll from '@/components/common/TableScroll.vue'
 import { warningText, runCampaignLabel } from '@/labels/campaign'
 import { formatNumber, plural, waitLine } from '@/labels/format'
 import { ruleRan } from '@/labels/index'
-import { ruleTitle } from '@/labels/ruleTitle'
+import { ruleChoiceGroups, ruleTitle } from '@/labels/ruleTitle'
 import { scopeText, TRIAL_TEXTS, type TrialWording } from '@/labels/trial'
 
 /**
@@ -88,12 +88,8 @@ const chosenRule = ref<string | null>(null)
 const offset = ref(0)
 watch(chosenRule, () => (offset.value = 0))
 
-const ruleChoices = computed(() =>
-  [...shownByRule.value.keys()].map((code) => ({
-    value: code,
-    label: `${code} · ${titleOf(code)}`,
-  })),
-)
+/** Les options du filtre « Règle » : les règles des alertes reçues, titre seul, par famille. */
+const ruleGroups = computed(() => ruleChoiceGroups([...shownByRule.value.keys()], titleOf))
 
 const filtered = computed<TrialViolation[]>(() =>
   chosenRule.value === null
@@ -212,9 +208,11 @@ const heading = computed(() => {
         <label for="trial-rule-filter" class="field-label">Règle</label>
         <select id="trial-rule-filter" v-model="chosenRule" class="rule-filter select max-w-md">
           <option :value="null">{{ TRIAL_TEXTS.allRules }}</option>
-          <option v-for="choice in ruleChoices" :key="choice.value" :value="choice.value">
-            {{ choice.label }}
-          </option>
+          <optgroup v-for="group in ruleGroups" :key="group.label" :label="group.label">
+            <option v-for="choice in group.choices" :key="choice.value" :value="choice.value">
+              {{ choice.label }}
+            </option>
+          </optgroup>
         </select>
       </div>
       <p class="shown-count text-sm text-slate-500 tabular-nums" aria-live="polite">
