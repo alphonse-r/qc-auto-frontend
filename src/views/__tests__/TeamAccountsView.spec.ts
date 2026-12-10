@@ -83,7 +83,7 @@ describe('E12 : les onglets et la liste', () => {
     expect(current.text()).toBe('Personnes connectées')
   })
 
-  it('la liste : compte, état, blocage, gestes selon les can_*, et l’encadré du serveur', async () => {
+  it('la liste : compte sans son identité, état, blocage, gestes selon les can_*, et l’encadré du serveur', async () => {
     const { wrapper } = await open()
     expect(wrapper.find('.server-command').text()).toContain("par la commande d'administration")
     expect(wrapper.findAll('main thead th').map((th) => th.text())).toEqual([
@@ -96,7 +96,8 @@ describe('E12 : les onglets et la liste', () => {
     ])
     expect(row(wrapper, 3).find('.account-name').text()).toBe('Admin Démo (vous)')
     expect(row(wrapper, 3).find('.email').text()).toBe('admin.demo@exemple.test')
-    expect(row(wrapper, 3).find('code').text()).toBe('compte-3')
+    expect(row(wrapper, 3).find('code').exists()).toBe(false)
+    expect(row(wrapper, 3).text()).not.toContain('compte-3')
     expect(row(wrapper, 3).find('td.actions').text()).toBe('Votre compte')
     expect(buttons(wrapper, 4)).toEqual(['Désactiver…'])
     // Désactivé : « Réactiver » et « Supprimer… » (contrat 0.123).
@@ -145,7 +146,7 @@ describe('E12 : les onglets et la liste', () => {
     expect(row(wrapper, 4).find('td.actions').text()).toBe('Non proposé')
   })
 
-  it('constructor et __proto__ comme nom ou identité : du texte', async () => {
+  it('constructor et __proto__ comme nom ou identité : la liste reste du texte', async () => {
     const { wrapper } = await open('/utilisateurs/comptes', {
       'GET /accounts': list(
         account({ id: 4, name: 'constructor', identity: '__proto__' }),
@@ -153,7 +154,7 @@ describe('E12 : les onglets et la liste', () => {
       ),
     })
     expect(row(wrapper, 4).find('.account-name').text()).toBe('constructor')
-    expect(row(wrapper, 5).find('code').text()).toBe('constructor')
+    expect(row(wrapper, 5).find('.account-name').text()).toBe('__proto__')
     expect(row(wrapper, 5).find('b').exists()).toBe(false)
   })
 

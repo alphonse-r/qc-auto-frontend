@@ -334,7 +334,10 @@ markPageOutcome(
                   :class="{ italic: !account.email }"
                   >{{ account.email ?? ACCOUNT_TEXTS.unknownEmail }}</span
                 >
-                <code class="code-chip mt-1 inline-block text-xs">{{ account.identity }}</code>
+                <!-- Le nom et l'e-mail suffisent à reconnaître un compte : l'identité
+                     (compte-N) n'est dite que dans la confirmation de « Supprimer… », où elle
+                     dit ce qui restera dans l'historique (décision du propriétaire,
+                     2026-12-10). -->
               </td>
               <td class="state">
                 <span v-if="account.active" class="text-slate-700">Actif</span>
