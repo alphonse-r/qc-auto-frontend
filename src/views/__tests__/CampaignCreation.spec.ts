@@ -25,9 +25,10 @@ import { tenue } from '../../../tests/support/statistiques'
  *
  * - Le droit de créer : project manager et admin, jamais l'opérateur (précision 1).
  * - `/campagnes/nouvelle`, ses liens depuis E8 et l'écran d'un projet (`?projet=`).
- * - Les champs : le project manager choisit parmi ses projets ; l'admin tape un
- *   identifiant ou coche « Sans projet » ; `platform_project_id` part toujours
- *   (précisions 2, 3 et 8).
+ * - Les champs : le project manager choisit parmi ses projets ; l'admin choisit dans la
+ *   même liste, saisit l'identifiant d'un autre projet ou coche « Sans projet » ; chaque
+ *   projet se montre par son nom et son identifiant abrégé (décision du propriétaire du
+ *   2026-12-10) ; `platform_project_id` part toujours (précisions 2, 3 et 8).
  * - Vérifié avant l'envoi, jamais plus sévère que le serveur (précision 4).
  * - L'envoi, les refus, chaque envoi qui efface le refus précédent, la réponse perdue
  *   (précisions 6 et 7).
@@ -49,8 +50,17 @@ const SANS_PROJET =
   "Vous n'êtes responsable d'aucun projet : aucun réglage de contrôle ne peut être créé."
 const EN_PREPARATION = "En préparation. Ces réglages ne s'appliquent encore à aucun lot."
 const AIDE_PROJET = "L'identifiant du projet ne se modifie plus après la création."
+// Les textes du choix d'un projet, validés par le propriétaire le 2026-12-10.
 const PROJET_INCONNU =
-  "Aucun réglage de contrôle ne porte encore ce projet : vérifiez l'identifiant."
+  "Ce projet n'est pas dans la liste des projets d'IDAH : vérifiez l'identifiant."
+const AUTRE_PROJET = 'Autre projet : saisir son identifiant'
+const LISTE_INCOMPLETE =
+  "IDAH n'a pas rendu tous ses projets : si le vôtre manque, choisissez « Autre projet »."
+const CHOISIR_OU_SANS_PROJET = 'Choisissez un projet, ou cochez « Sans projet ».'
+const FORME_D_IDENTIFIANT =
+  'Un identifiant de projet compte de 1 à 64 lettres sans accent, chiffres, « - » ou « _ ».'
+/** Un identifiant fictif de la forme de ceux d'IDAH (UUID version 7). */
+const UUID_X = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
 
 type Reponse = FakeReply | ((request: FakeRequest) => FakeReply | Promise<FakeReply>)
 interface Demande {
@@ -118,6 +128,44 @@ async function remplir(wrapper: VueWrapper, nom: string, motif: string) {
   await champ(wrapper, 'Motif des noms de lots').setValue(motif)
 }
 
+/** Une page de GET /projects : chaque projet, son nom ou null. */
+function pageDeProjets(projets: [string, string | null][], incomplete = false): FakeReply {
+  return {
+    status: 200,
+    body: {
+      total: projets.length,
+      limit: 1000,
+      offset: 0,
+      incomplete,
+      projects: projets.map(([id, nom]) => ({
+        platform: 'idah',
+        platform_project_id: id,
+        name: nom,
+        campaigns_count: 0,
+      })),
+    },
+  }
+}
+
+/** L'admin choisit « Autre projet », puis saisit `identifiant`. */
+async function saisirUnAutreProjet(wrapper: VueWrapper, identifiant: string) {
+  const liste = champ(wrapper, 'Projet')
+  const autre = liste.findAll('option').find((o) => o.text() === AUTRE_PROJET)
+  expect(autre, 'une option « Autre projet »').toBeDefined()
+  await liste.setValue(autre!.attributes('value'))
+  await champ(wrapper, 'Identifiant du projet').setValue(identifiant)
+}
+
+/** Le texte de l'option choisie dans la liste « Projet ». */
+function choixMontre(wrapper: VueWrapper): string {
+  const liste = champ(wrapper, 'Projet')
+  const valeur = (liste.element as unknown as HTMLSelectElement).value
+  return liste
+    .findAll('option')
+    .find((o) => o.attributes('value') === valeur)!
+    .text()
+}
+
 async function envoyer(wrapper: VueWrapper) {
   await wrapper.find('main form').trigger('submit')
   await flushPromises()
@@ -179,10 +227,11 @@ describe('Créer une campagne : les champs', () => {
     expect(projet.element.tagName).toBe('SELECT')
     const options = projet.findAll('option').map((o) => [o.attributes('value'), o.text()])
     expect(options.filter(([valeur]) => valeur)).toEqual([
-      ['101', NOM_101],
-      ['102', 'identifiant 102'],
+      ['101', `${NOM_101} · 101`],
+      ['102', 'Projet sans nom · 102'],
     ])
     expect(texte(wrapper)).not.toContain('Sans projet')
+    expect(texte(wrapper)).not.toContain(AUTRE_PROJET)
   })
 
   for (const [requete, attendu] of [
@@ -207,17 +256,80 @@ describe('Créer une campagne : les champs', () => {
     expect(creations(demandes)).toEqual([])
   })
 
-  it('l’admin tape un identifiant ou coche « Sans projet », averti que le lien ne change plus', async () => {
+  it('l’admin choisit dans la liste, saisit un autre projet ou coche « Sans projet », averti que le lien ne change plus', async () => {
     const { wrapper } = await ouvrir(NOUVELLE, {}, 'admin')
-    expect(champ(wrapper, 'Projet').element.tagName).toBe('INPUT')
+    const projet = champ(wrapper, 'Projet')
+    expect(projet.element.tagName).toBe('SELECT')
+    const options = projet.findAll('option').map((o) => o.text())
+    expect(options[0]).toBe('Choisissez un projet')
+    expect(options).toContain(`${NOM_101} · 101`)
+    expect(options.at(-1)).toBe(AUTRE_PROJET)
     expect(champ(wrapper, 'Sans projet').attributes('type')).toBe('checkbox')
     expect(texte(wrapper)).toContain(AIDE_PROJET)
+    expect(texte(wrapper)).not.toContain(LISTE_INCOMPLETE)
   })
 
-  it('l’admin qui tape un projet inconnu est prévenu, sans être bloqué', async () => {
+  it('l’admin choisit un projet par son nom : l’identifiant complet sous la liste, et il part', async () => {
+    const { wrapper, demandes } = await ouvrir(
+      NOUVELLE,
+      { [CREER]: NOTER, [PROJETS]: pageDeProjets([[UUID_X, 'Projet démo X']]) },
+      'admin',
+    )
+    const projet = champ(wrapper, 'Projet')
+    expect(projet.findAll('option').map((o) => o.text())).toContain('Projet démo X · 0190a…f4a5b')
+    await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
+    await projet.setValue(UUID_X)
+    expect(texte(wrapper)).toContain(
+      `Identifiant dans IDAH : ${UUID_X}. Il ne se modifie plus après la création.`,
+    )
+    expect(texte(wrapper)).not.toContain(AIDE_PROJET)
+    await envoyer(wrapper)
+    expect(creations(demandes).map((d) => d.json)).toEqual([
+      { name: 'Campagne Q', dataset_pattern: 'LOT_Q_%', platform_project_id: UUID_X },
+    ])
+  })
+
+  it('le project manager voit aussi l’identifiant complet du projet choisi', async () => {
+    const { wrapper } = await ouvrir(`${NOUVELLE}?projet=101`)
+    expect(texte(wrapper)).toContain(
+      'Identifiant dans IDAH : 101. Il ne se modifie plus après la création.',
+    )
+  })
+
+  it('l’admin : ?projet= d’un projet de la liste y est choisi, sinon saisi d’avance', async () => {
+    const dansLaListe = await ouvrir(`${NOUVELLE}?projet=101`, {}, 'admin')
+    expect(choixMontre(dansLaListe.wrapper)).toBe(`${NOM_101} · 101`)
+    expect(dansLaListe.wrapper.findAll('main label').map((l) => l.text())).not.toContain(
+      'Identifiant du projet',
+    )
+    const ailleurs = await ouvrir(`${NOUVELLE}?projet=projet-ailleurs-7`, {}, 'admin')
+    expect(choixMontre(ailleurs.wrapper)).toBe(AUTRE_PROJET)
+    expect(champ(ailleurs.wrapper, 'Identifiant du projet').element.value).toBe('projet-ailleurs-7')
+  })
+
+  it('l’admin : une liste incomplète le dit, et renvoie à « Autre projet »', async () => {
+    const { wrapper } = await ouvrir(
+      NOUVELLE,
+      { [PROJETS]: pageDeProjets([['101', NOM_101]], true) },
+      'admin',
+    )
+    expect(texte(wrapper)).toContain(LISTE_INCOMPLETE)
+    const aide = wrapper.findAll('main p').find((p) => p.text() === LISTE_INCOMPLETE)!
+    expect(champ(wrapper, 'Projet').attributes('aria-describedby')).toContain(aide.attributes('id'))
+  })
+
+  it('témoin : le project manager n’a ni « Autre projet » ni phrase de liste incomplète', async () => {
+    const { wrapper } = await ouvrir(NOUVELLE, {
+      [PROJETS]: pageDeProjets([['101', NOM_101]], true),
+    })
+    expect(texte(wrapper)).not.toContain(LISTE_INCOMPLETE)
+    expect(texte(wrapper)).not.toContain(AUTRE_PROJET)
+  })
+
+  it('l’admin qui saisit un projet absent de la liste est prévenu, sans être bloqué', async () => {
     const { wrapper, demandes } = await ouvrir(NOUVELLE, { [CREER]: NOTER }, 'admin')
     await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
-    await champ(wrapper, 'Projet').setValue('projet-inconnu-9')
+    await saisirUnAutreProjet(wrapper, 'projet-inconnu-9')
     await flushPromises()
     expect(texte(wrapper)).toContain(PROJET_INCONNU)
     await envoyer(wrapper)
@@ -231,7 +343,9 @@ describe('Créer une campagne : les champs', () => {
     await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
     await envoyer(wrapper)
     expect(creations(demandes)).toEqual([])
+    expect(texte(wrapper)).toContain(CHOISIR_OU_SANS_PROJET)
     await champ(wrapper, 'Sans projet').setValue(true)
+    expect(champ(wrapper, 'Projet').attributes('disabled')).toBeDefined()
     await envoyer(wrapper)
     expect(creations(demandes).map((d) => d.json)).toEqual([
       { name: 'Campagne Q', dataset_pattern: 'LOT_Q_%', platform_project_id: null },
@@ -291,12 +405,47 @@ describe('Créer une campagne : avant l’envoi', () => {
     })
   }
 
+  it('l’admin qui choisit « Autre projet » sans rien saisir est arrêté avant l’envoi', async () => {
+    const { wrapper, demandes } = await ouvrir(NOUVELLE, { [CREER]: NOTER }, 'admin')
+    await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
+    await saisirUnAutreProjet(wrapper, '')
+    await envoyer(wrapper)
+    expect(creations(demandes)).toEqual([])
+    expect(texte(wrapper)).toContain(
+      'Indiquez un identifiant de projet, ou cochez « Sans projet ».',
+    )
+    expect(texte(wrapper)).not.toContain(CHOISIR_OU_SANS_PROJET)
+    expect(document.activeElement).toBe(champ(wrapper, 'Identifiant du projet').element)
+  })
+
+  it('l’admin qui change sa saisie avant l’arrivée de la liste la garde', async () => {
+    let arriver!: () => void
+    const barriere = new Promise<void>((resolve) => (arriver = resolve))
+    const { wrapper } = await ouvrir(
+      `${NOUVELLE}?projet=101`,
+      {
+        [PROJETS]: async () => {
+          await barriere
+          return pageDeProjets([['101', NOM_101]])
+        },
+      },
+      'admin',
+    )
+    await champ(wrapper, 'Identifiant du projet').setValue('projet-ailleurs-7')
+    arriver()
+    await flushPromises()
+    expect(choixMontre(wrapper)).toBe(AUTRE_PROJET)
+    expect(champ(wrapper, 'Identifiant du projet').element.value).toBe('projet-ailleurs-7')
+  })
+
   it('l’admin : un identifiant hors de la forme est refusé avant l’envoi', async () => {
     const { wrapper, demandes } = await ouvrir(NOUVELLE, { [CREER]: NOTER }, 'admin')
     await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
-    await champ(wrapper, 'Projet').setValue('a b')
+    await saisirUnAutreProjet(wrapper, 'a b')
     await envoyer(wrapper)
     expect(creations(demandes)).toEqual([])
+    expect(texte(wrapper)).toContain(FORME_D_IDENTIFIANT)
+    expect(document.activeElement).toBe(champ(wrapper, 'Identifiant du projet').element)
   })
 })
 
@@ -392,7 +541,7 @@ describe('Créer une campagne : l’envoi et les refus', () => {
     expect(document.activeElement).not.toBe(champ(wrapper, 'Projet').element)
   })
 
-  it('un 404 à l’admin : l’identifiant tapé reste, même absent des suggestions relues', async () => {
+  it('un 404 à l’admin : l’identifiant saisi reste, même absent de la liste relue', async () => {
     // Validation de 4afd9e5 (qa) : seul le choix du project manager revient à vide ; un
     // mutant qui vidait aussi l'identifiant tapé par l'admin survivait.
     const { wrapper } = await ouvrir(
@@ -401,11 +550,55 @@ describe('Créer une campagne : l’envoi et les refus', () => {
       'admin',
     )
     await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
-    await champ(wrapper, 'Projet').setValue('projet-inconnu-9')
+    await saisirUnAutreProjet(wrapper, 'projet-inconnu-9')
     await envoyer(wrapper)
     expect(texte(wrapper)).toContain(MESSAGE_404)
-    expect(champ(wrapper, 'Projet').element.value).toBe('projet-inconnu-9')
-    expect(document.activeElement).toBe(champ(wrapper, 'Projet').element)
+    expect(champ(wrapper, 'Identifiant du projet').element.value).toBe('projet-inconnu-9')
+    expect(document.activeElement).toBe(champ(wrapper, 'Identifiant du projet').element)
+  })
+
+  it('un 404 à l’admin quand la liste ne se lit pas : l’identifiant saisi reste', async () => {
+    const { wrapper } = await ouvrir(
+      NOUVELLE,
+      {
+        [CREER]: { status: 404, body: { detail: 'Projet inconnu' } },
+        [PROJETS]: { status: 503, body: {} },
+      },
+      'admin',
+    )
+    await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
+    await saisirUnAutreProjet(wrapper, 'projet-inconnu-9')
+    await envoyer(wrapper)
+    expect(texte(wrapper)).toContain(MESSAGE_404)
+    expect(champ(wrapper, 'Identifiant du projet').element.value).toBe('projet-inconnu-9')
+    expect(document.activeElement).toBe(champ(wrapper, 'Identifiant du projet').element)
+  })
+
+  it('un 404 à l’admin sur un projet de la liste qui en sort : passé en saisie, gardé', async () => {
+    let lectures = 0
+    const { wrapper, demandes } = await ouvrir(
+      NOUVELLE,
+      {
+        [CREER]: { status: 404, body: { detail: 'Projet inconnu' } },
+        [PROJETS]: () =>
+          lectures++ === 0
+            ? pageDeProjets([
+                [UUID_X, 'Projet démo X'],
+                ['303', null],
+              ])
+            : pageDeProjets([['303', null]]),
+      },
+      'admin',
+    )
+    await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
+    await champ(wrapper, 'Projet').setValue(UUID_X)
+    await envoyer(wrapper)
+    expect(lectures, 'la liste est relue').toBe(2)
+    expect(texte(wrapper)).toContain(MESSAGE_404)
+    expect(choixMontre(wrapper)).toBe(AUTRE_PROJET)
+    expect(champ(wrapper, 'Identifiant du projet').element.value).toBe(UUID_X)
+    expect(document.activeElement).toBe(champ(wrapper, 'Identifiant du projet').element)
+    expect(creations(demandes)).toHaveLength(1)
   })
 
   it('un 409 : sous « Nom », qui disparaît quand le nom change', async () => {
@@ -525,9 +718,14 @@ describe('Créer une campagne : la liste des projets du project manager', () => 
     ])
   })
 
-  it('l’admin garde un formulaire utilisable si les suggestions n’arrivent pas', async () => {
+  it('l’admin garde un formulaire utilisable si la liste n’arrive pas : « Autre projet »', async () => {
     const { wrapper } = await ouvrir(NOUVELLE, { [PROJETS]: { status: 503, body: {} } }, 'admin')
     expect(wrapper.find('main form').exists()).toBe(true)
+    expect(
+      champ(wrapper, 'Projet')
+        .findAll('option')
+        .map((o) => o.text()),
+    ).toEqual(['Choisissez un projet', AUTRE_PROJET])
   })
 })
 
