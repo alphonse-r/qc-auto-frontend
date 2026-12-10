@@ -40,15 +40,22 @@ describe("En-tête : le type d'accès sous le nom", () => {
 })
 
 /**
- * L'en-tête tient sur une ligne avec le menu de l'admin (mesuré dans un navigateur, de 1280 à
- * 1920 px) : le nom du produit sans le logo, et un nom de personne limité en largeur.
+ * L'en-tête tient sur une ligne avec le menu de l'admin (mesuré dans un navigateur, de 1000 à
+ * 1440 px) : le logo de QC-auto à 24 px de haut au plus, sans le logo IngeData, et un nom de
+ * personne limité en largeur.
  */
 describe('En-tête : sur une seule ligne', () => {
-  it('le nom du produit seul, sans logo', async () => {
+  it('le logo de QC-auto seul, à 24 px de haut, son nom en texte de remplacement', async () => {
     const { wrapper } = await mountAs('admin', App, '/lots')
     await flushPromises()
-    expect(wrapper.find('header .app-name').text()).toBe('QC-auto')
-    expect(wrapper.find('header img').exists()).toBe(false)
+    const logos = wrapper.findAll('header img')
+    expect(logos).toHaveLength(1)
+    expect(logos[0]!.attributes()).toMatchObject({
+      src: '/logo-qc-auto-en-tete.svg',
+      alt: 'QC-auto',
+      height: '24',
+    })
+    expect(logos[0]!.classes()).toContain('h-6')
   })
 
   it('un nom long : coupé, lisible en entier au survol', async () => {

@@ -15,29 +15,10 @@
  */
 @import 'tailwindcss';
 
-/*
- * Montserrat Black (900), pour le seul nom du produit sur la page de connexion : la police
- * du système n'a pas de graisse plus épaisse que le gras. Servie par l'application (la CSP
- * n'autorise que font-src 'self'), alphabet latin seulement : 18 Ko, téléchargés seulement
- * sur la page qui l'affiche. Paquet @fontsource/montserrat, licence OFL.
- */
-@font-face {
-  font-family: 'Montserrat';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 900;
-  src: url('@fontsource/montserrat/files/montserrat-latin-900-normal.woff2') format('woff2');
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
 @theme {
   --font-sans:
     'Inter var', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
     'Helvetica Neue', Arial, sans-serif;
-  /* Le nom du produit, en très gras (voir @font-face plus haut). */
-  --font-marque: Montserrat, var(--font-sans);
   --font-mono: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace;
 
   /*

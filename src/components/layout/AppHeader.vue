@@ -88,11 +88,20 @@ async function signOut(): Promise<void> {
     <div
       class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-8"
     >
-      <!-- Le nom du produit seul. Avec le logo IngeData devant lui, le bloc de la personne
-           passait sur une seconde ligne dans le menu de l'admin, à toute largeur à partir de
-           1280 px (mesuré à 1280, 1440 et 1920). Le logo reste sur l'écran de connexion. -->
-      <span class="app-name flex items-center py-1.5">
-        <span class="text-[15px] font-semibold tracking-tight text-slate-900">QC-auto</span>
+      <!-- Le logo de QC-auto, variante sans devise : à cette hauteur, « ANNOTATION QUALITY
+           CONTROL » serait illisible ; le logo complet est sur l'écran de connexion. Pas de
+           logo IngeData ici : avec lui, le bloc de la personne passait sur une seconde ligne
+           dans le menu de l'admin. 24 px de haut au plus : à 26 px, un nom long de la personne
+           repasse sur une seconde ligne à partir de 1280 px, où les icônes du menu
+           apparaissent (mesuré de 1000 à 1440 px). Le texte de remplacement garde le nom. -->
+      <span class="app-name flex items-center py-0.5">
+        <img
+          src="/logo-qc-auto-en-tete.svg"
+          alt="QC-auto"
+          width="87"
+          height="24"
+          class="h-6 w-auto"
+        />
       </span>
 
       <nav
