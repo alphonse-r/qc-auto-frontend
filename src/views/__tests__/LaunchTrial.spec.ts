@@ -38,7 +38,12 @@ const main = (wrapper: VueWrapper) => wrapper.find('main')
 const box = (wrapper: VueWrapper) => wrapper.get('.trial-choice input[type="checkbox"]')
 const launchButton = (wrapper: VueWrapper) => wrapper.find('main button.launch')
 
+/** La valeur de « Autre » dans le choix du projet : le lot se saisit alors. */
+const AUTRE = '@autre'
+
+/** « Autre », puis la saisie du lot (son identifiant, ou son nom). */
 async function setLot(wrapper: VueWrapper, lot: string) {
+  await wrapper.find('main form select.lot-project').setValue(AUTRE)
   await wrapper.find('main form input[type="text"]').setValue(lot)
 }
 
@@ -241,13 +246,12 @@ function watchRoutes() {
 
 async function fillSource(wrapper: VueWrapper, index: number) {
   await wrapper.findAll('input[name="source"]')[index]!.setValue(true)
-  const fields = wrapper.findAll('main form input[type="text"]')
-  if (index === 0) await fields[0]!.setValue('LOT_DEMO_01')
+  if (index === 0) await setLot(wrapper, 'LOT_DEMO_01')
   if (index === 1) {
-    await fields[0]!.setValue('LOT_DEMO_01')
-    await fields[1]!.setValue('demo_01')
+    await setLot(wrapper, 'LOT_DEMO_01')
+    await wrapper.findAll('main form input[type="text"]')[1]!.setValue('demo_01')
   }
-  if (index === 2) await fields[0]!.setValue('lot_demo_01.upd')
+  if (index === 2) await wrapper.find('main form input[type="text"]').setValue('lot_demo_01.upd')
   if (index === 3) {
     const input = wrapper.find('#upload-file')
     Object.defineProperty(input.element, 'files', { value: [new File(['x'], 'lot.upd')] })
@@ -365,9 +369,8 @@ describe('Le résultat d’un essai s’efface', () => {
   it('quand la vidéo change', async () => {
     const { wrapper } = await open()
     await wrapper.findAll('input[name="source"]')[1]!.setValue(true)
-    const fields = wrapper.findAll('main form input[type="text"]')
-    await fields[0]!.setValue('LOT_DEMO_01')
-    await fields[1]!.setValue('demo_01')
+    await setLot(wrapper, 'LOT_DEMO_01')
+    await wrapper.findAll('main form input[type="text"]')[1]!.setValue('demo_01')
     await submit(wrapper)
     expect(wrapper.find('.trial-result .trial-title').text()).toBe(
       'Essai terminé · LOT_DEMO_01 · vidéo demo_01',
@@ -727,6 +730,8 @@ describe('Project manager : « Lancer un essai »', () => {
     expect(wrapper.find('.trial-choice').exists()).toBe(false)
     expect(wrapper.find('.record-warning').exists()).toBe(false)
     expect(launchButton(wrapper).text()).toBe("Lancer l'essai")
+    // L'aide du lot se lit sous la liste des lots, une fois le projet choisi.
+    await wrapper.find('main form select.lot-project').setValue('101')
     expect(main(wrapper).text()).toContain("Un lot d'un de vos projets.")
     expect(main(wrapper).text()).not.toContain('Pour tester. En production')
     // L'encadré du haut le dit déjà : pas de répétition dans l'aide du formulaire.
@@ -749,9 +754,8 @@ describe('Project manager : « Lancer un essai »', () => {
     })
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
     await wrapper.findAll('input[name="source"]')[1]!.setValue(true)
-    const fields = wrapper.findAll('main form input[type="text"]')
-    await fields[0]!.setValue('LOT_DEMO_01')
-    await fields[1]!.setValue('demo_01')
+    await setLot(wrapper, 'LOT_DEMO_01')
+    await wrapper.findAll('main form input[type="text"]')[1]!.setValue('demo_01')
     await submit(wrapper)
     expect(wrapper.find('.trial-result .trial-title').text()).toContain('vidéo demo_01')
     await wrapper.findAll('input[name="source"]')[0]!.setValue(true)

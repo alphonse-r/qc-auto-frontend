@@ -1,10 +1,19 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { RouterLink, useRoute, type RouteLocationRaw } from 'vue-router'
 
 import { useApi } from '@/api'
 import { type ApiError, toApiError } from '@/api/errors'
-import type { RunResult, TrialResult } from '@/api/types'
+import type { Dataset, RunResult, TrialResult } from '@/api/types'
 import { useSessionStore } from '@/auth/session'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
@@ -15,8 +24,11 @@ import { markPageOutcome } from '@/composables/usePageOutcome'
 import { useResource } from '@/composables/useResource'
 import { runCampaignLabel, warningText } from '@/labels/campaign'
 import { formatNumber, plural, waitLine } from '@/labels/format'
+import { LAUNCH_LOT_TEXTS, lotChoices } from '@/labels/lot'
+import { isProjectId, projectChoices } from '@/labels/project'
 import { ruleTitle } from '@/labels/ruleTitle'
 import { busyText, TRIAL_TEXTS } from '@/labels/trial'
+import { useProjectNamesStore } from '@/stores/projectNames'
 import { startClock, type Timed } from '@/utils/clock'
 import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
 
@@ -31,6 +43,11 @@ import AccessDeniedView from '@/views/states/AccessDeniedView.vue'
  * s'efface quand la source, le lot, la vidéo ou le fichier change, ou au lancement suivant.
  * Une réponse arrivée après un tel changement est ignorée (condition 1 d'architect).
  *
+ * Le lot d'IDAH (un lot entier, ou une vidéo d'un lot) se choisit par son projet, puis dans
+ * la liste des lots de ce projet (GET /projects, puis GET /datasets?project=…) : c'est alors
+ * son identifiant qui part, et deux lots de même nom, dans deux projets, ne se confondent
+ * plus. « Autre » fait saisir l'identifiant du lot, ou son nom, comme avant : le serveur
+ * résout un nom, et répond 422 quand plusieurs lots le portent (contrat 0.137).
  *
  * Les routes de contrôle sont synchrones : la page attend la fin, sans durée estimée. Le
  * bouton est désactivé pendant l'attente (pas de second lancement), aucune nouvelle
@@ -77,12 +94,44 @@ const source = ref<Source>(
     ? initialSource
     : 'dataset',
 )
-const datasetId = ref(typeof route.query.lot === 'string' ? route.query.lot : '')
+/** Les deux sources d'IDAH : le lot s'y choisit par son projet. */
+const idahSource = computed(() => source.value === 'dataset' || source.value === 'entry')
+
+/** La valeur de « Autre » : « @ » n'entre dans aucun identifiant de projet. */
+const OTHER_LOT = '@autre'
+/** Le choix du projet : rien (`''`), l'identifiant d'un projet, ou `OTHER_LOT`. */
+const chosenProject = ref('')
+/** Le lot choisi dans la liste du projet : son identifiant dans IDAH, ou `''`. */
+const chosenLot = ref('')
+/** Ce qui est saisi après « Autre » : l'identifiant du lot, ou son nom. */
+const typedLot = ref('')
+const typing = computed(() => chosenProject.value === OTHER_LOT)
+/** Un projet de la liste est choisi : ses lots se montrent. */
+const listing = computed(() => chosenProject.value !== '' && !typing.value)
+/** Le lot qui part : celui de la liste, ou la saisie. */
+const datasetId = computed(() => (typing.value ? typedLot.value.trim() : chosenLot.value))
+
+/** `?lot=` : le nom venu de « Contrôler ce lot », saisi d'avance après « Autre ». */
+const requestedLot = typeof route.query.lot === 'string' ? route.query.lot : ''
+/** `?projet=` : le projet de ce lot, gardé s'il a la forme d'un identifiant ; vérifié plus bas. */
+const requestedProject = isProjectId(route.query.projet) ? route.query.projet : null
+if (requestedLot !== '') {
+  chosenProject.value = OTHER_LOT
+  typedLot.value = requestedLot
+}
+
 const entryId = ref('')
 const filePath = ref('')
 const file = ref<File | null>(null)
 
-const errors = ref<{ dataset?: string; entry?: string; file?: string; upload?: string }>({})
+const errors = ref<{
+  project?: string
+  lot?: string
+  dataset?: string
+  entry?: string
+  file?: string
+  upload?: string
+}>({})
 const failure = ref<ApiError | null>(null)
 /** L'échec venait-il d'un essai ? Décidé au clic, comme la route. */
 const failureTrial = ref(false)
@@ -109,11 +158,129 @@ let generation = 0
 const successTitle = useTemplateRef<HTMLElement>('successTitle')
 /** Le titre de l'écran, qui reçoit le focus quand le formulaire laisse place au refus. */
 const heading = useTemplateRef<HTMLElement>('heading')
+/** Au plus 1 000 projets et 1 000 lots par projet : la plus grande page du contrat. */
+const LIST_LIMIT = 1000
+const names = useProjectNamesStore()
+/** Contrat 0.133 : IDAH n'a pas rendu tous ses projets à l'admin ; lu strictement. */
+const incomplete = ref(false)
+/** Les projets de l'appelant : ceux du project manager, tous ceux que lit l'admin. */
+const projects = useResource(async (signal) => {
+  const page = await api.listProjects({ limit: LIST_LIMIT, offset: 0 }, signal)
+  names.remember(page.projects)
+  incomplete.value = page.incomplete === true
+  return page.projects
+})
+const projectOptions = computed(() => projectChoices(projects.data.value ?? []))
+/** La liste des projets n'a pas pu être lue : seul « Autre » reste. Un 403 refuse l'écran. */
+const projectsFailed = computed(
+  () => projects.error.value !== null && projects.error.value.kind !== 'forbidden',
+)
+
+/** La liste des projets ne se lit que pour une source d'IDAH, une fois. */
+function needProjects(): void {
+  if (idahSource.value && projects.data.value === null && !projects.loading.value) {
+    void projects.reload()
+  }
+}
+onMounted(needProjects)
+watch(source, needProjects)
+
+// Sans liste des projets, la saisie s'ouvre d'elle-même, si rien n'était choisi.
+watch(projectsFailed, (failed) => {
+  if (failed && chosenProject.value === '') chosenProject.value = OTHER_LOT
+})
+
+/** Les lots lus pour vérifier un lien, repris par la liste au lieu d'une seconde demande. */
+let prefetched: { project: string; datasets: Dataset[] } | null = null
+/** Le lot à choisir quand la liste de son projet arrive. */
+let pendingLot: string | null = null
+
+/** Les lots du projet choisi, lus dans IDAH à chaque choix de projet. */
+const lots = useResource(async (signal) => {
+  const project = chosenProject.value
+  if (prefetched?.project === project) {
+    const { datasets } = prefetched
+    prefetched = null
+    return datasets
+  }
+  return (await api.listDatasets({ limit: LIST_LIMIT, offset: 0, project }, signal)).datasets
+})
+const lotOptions = computed(() => lotChoices(lots.data.value ?? []))
+/** La liste du projet n'est pas encore là. */
+const lotsLoading = computed(() => lots.data.value === null && lots.error.value === null)
+const lotsEmpty = computed(() => lots.data.value?.length === 0)
+
+// Un autre projet : son lot est à choisir, et la liste de l'ancien ne se montre jamais sous
+// le nouveau (`reset` : `reload` garderait la donnée précédente pendant la lecture).
+watch(chosenProject, (project) => {
+  // Le lot du lien ne vaut que pour le projet dont les lots ont été lus d'avance.
+  if (prefetched?.project !== project) pendingLot = null
+  chosenLot.value = ''
+  errors.value = { ...errors.value, project: undefined, lot: undefined }
+  lots.reset()
+  if (listing.value) void lots.reload()
+})
+watch(chosenLot, () => {
+  errors.value = { ...errors.value, lot: undefined }
+})
+watch(
+  () => lots.data.value,
+  (list) => {
+    if (list === null) return
+    if (pendingLot !== null) chosenLot.value = pendingLot
+    pendingLot = null
+  },
+)
+
+/** Un lancement est parti depuis l'arrivée sur l'écran. */
+let launchedOnce = false
+/** Rien n'a changé depuis l'arrivée : ni le choix, ni la saisie, et aucun lancement. */
+const untouched = () =>
+  chosenProject.value === OTHER_LOT && typedLot.value === requestedLot && !launchedOnce
+
 /**
- * Le serveur refuse le lancement (403) : l'écran entier est refusé à cette session. Le
- * formulaire laisse place à « accès refusé » (regles.md, section 7).
+ * Venu de « Contrôler ce lot » avec le projet du lot : si ce projet n'a qu'un lot de ce nom,
+ * le projet et le lot sont choisis à la place de la saisie ; sinon, ou si la lecture échoue,
+ * la saisie reste. Jamais après un changement ou un lancement.
  */
-const refused = computed(() => failure.value?.kind === 'forbidden')
+async function prefill(projectId: string): Promise<void> {
+  let datasets: Dataset[]
+  try {
+    const page = await api.listDatasets({ limit: LIST_LIMIT, offset: 0, project: projectId })
+    datasets = page.datasets
+  } catch {
+    return
+  }
+  const same = datasets.filter((lot) => lot.name === requestedLot)
+  if (same.length !== 1 || !untouched()) return
+  prefetched = { project: projectId, datasets }
+  pendingLot = same[0]!.dataset_id
+  chosenProject.value = projectId
+}
+
+// Le projet du lien n'est retenu que s'il est dans la liste de l'appelant ; une fois, à
+// l'arrivée de la liste (qui ne revient jamais à null : le premier changement est elle).
+watch(
+  () => projects.data.value,
+  (list) => {
+    if (
+      requestedProject !== null &&
+      requestedLot !== '' &&
+      list!.some((project) => project.platform_project_id === requestedProject)
+    ) {
+      void prefill(requestedProject)
+    }
+  },
+  { once: true },
+)
+
+/**
+ * Le serveur refuse le lancement, ou la liste des projets (403) : l'écran entier est refusé
+ * à cette session. Le formulaire laisse place à « accès refusé » (regles.md, section 7).
+ */
+const refused = computed(
+  () => failure.value?.kind === 'forbidden' || projects.error.value?.kind === 'forbidden',
+)
 const busy = ref(false)
 const slow = ref(false)
 let slowTimer: ReturnType<typeof setTimeout> | undefined
@@ -121,6 +288,8 @@ let slowTimer: ReturnType<typeof setTimeout> | undefined
 const elapsed = ref(0)
 let elapsedTimer: ReturnType<typeof setInterval> | undefined
 
+const projectSelect = useTemplateRef<HTMLSelectElement>('projectSelect')
+const lotSelect = useTemplateRef<HTMLSelectElement>('lotSelect')
 const datasetField = ref<InstanceType<typeof BaseField> | null>(null)
 const entryField = ref<InstanceType<typeof BaseField> | null>(null)
 const fileField = ref<InstanceType<typeof BaseField> | null>(null)
@@ -177,8 +346,17 @@ const trialChosen = computed(() => !canRecord.value || trialChecked.value)
 /** Le lancement en cours est-il un essai ? Fixé au clic, pour le texte d'attente. */
 const launchingTrial = ref(false)
 
-/** Le lot dont l'historique peut dire si un contrôle trop long a abouti : son nom, s'il est connu. */
-const historyLot = computed(() => (typeof route.query.lot === 'string' ? route.query.lot : null))
+/**
+ * Le lot dont l'historique peut dire si un contrôle trop long a abouti : son nom, s'il est
+ * connu. L'historique se lit par le nom : celui du lot choisi dans la liste, sinon `?lot=`.
+ */
+const historyLot = computed(() => {
+  if (idahSource.value && listing.value) {
+    const name = lots.data.value?.find((lot) => lot.dataset_id === chosenLot.value)?.name
+    return name?.trim() ? name : null
+  }
+  return typeof route.query.lot === 'string' ? route.query.lot : null
+})
 
 /** Un lien de l'échec : un libellé et sa destination. */
 interface FailureLink {
@@ -223,11 +401,23 @@ function onFileChange(event: Event): void {
   file.value = (event.target as HTMLInputElement).files?.[0] ?? null
 }
 
+/** Le champ du lot : la saisie après « Autre », sinon la liste des lots du projet. */
+function focusLot(): void {
+  if (typing.value) datasetField.value?.focus()
+  else lotSelect.value?.focus()
+}
+
 /** Vérifie les champs de la source choisie ; donne le focus au premier en erreur. */
 async function validate(): Promise<boolean> {
   const found: typeof errors.value = {}
-  if ((source.value === 'dataset' || source.value === 'entry') && datasetId.value.trim() === '') {
-    found.dataset = "Indiquez l'identifiant du lot."
+  if (idahSource.value) {
+    if (chosenProject.value === '') {
+      found.project = LAUNCH_LOT_TEXTS.errors.project
+    } else if (typing.value) {
+      if (datasetId.value === '') found.dataset = "Indiquez l'identifiant du lot."
+    } else if (chosenLot.value === '') {
+      found.lot = LAUNCH_LOT_TEXTS.errors.lot
+    }
   }
   if (source.value === 'entry') {
     if (entryId.value.trim() === '') {
@@ -245,7 +435,8 @@ async function validate(): Promise<boolean> {
   }
   errors.value = found
   await nextTick()
-  if (found.dataset) datasetField.value?.focus()
+  if (found.project) projectSelect.value?.focus()
+  else if (found.lot || found.dataset) focusLot()
   else if (found.entry) entryField.value?.focus()
   else if (found.file) fileField.value?.focus()
   else if (found.upload) uploadInput.value?.focus()
@@ -255,26 +446,26 @@ async function validate(): Promise<boolean> {
 function launchTrial(): Promise<TrialResult> {
   switch (source.value) {
     case 'entry':
-      return api.launchEntryTrial(datasetId.value.trim(), entryId.value.trim())
+      return api.launchEntryTrial(datasetId.value, entryId.value.trim())
     case 'file':
       return api.launchFileTrial(filePath.value.trim())
     case 'upload':
       return api.launchUploadTrial(file.value!)
     default:
-      return api.launchDatasetTrial(datasetId.value.trim())
+      return api.launchDatasetTrial(datasetId.value)
   }
 }
 
 function launch(): Promise<RunResult> {
   switch (source.value) {
     case 'entry':
-      return api.launchEntryRun(datasetId.value.trim(), entryId.value.trim())
+      return api.launchEntryRun(datasetId.value, entryId.value.trim())
     case 'file':
       return api.launchFileRun(filePath.value.trim())
     case 'upload':
       return api.launchUploadRun(file.value!)
     default:
-      return api.launchDatasetRun(datasetId.value.trim())
+      return api.launchDatasetRun(datasetId.value)
   }
 }
 
@@ -307,6 +498,8 @@ async function send(): Promise<void> {
   if (!(await validate())) {
     return
   }
+  // Le lien de « Contrôler ce lot » ne change plus le choix après un lancement.
+  launchedOnce = true
   generation += 1
   const mine = generation
   launchingTrial.value = trial
@@ -350,7 +543,7 @@ async function send(): Promise<void> {
       // Saisie conservée, focus sur le champ en cause (maquette).
       await nextTick()
       if (source.value === 'file') fileField.value?.focus()
-      else datasetField.value?.focus()
+      else focusLot()
     }
   } finally {
     clearTimeout(slowTimer)
@@ -389,6 +582,47 @@ const waitingText = computed(() => {
     ? 'Envoi du fichier et contrôle en cours…'
     : 'Contrôle en cours… Lecture du lot et exécution des règles.'
 })
+
+/** L'aide du lot, sous la liste comme sous la saisie. */
+const lotHelp = computed(() =>
+  !canRecord.value
+    ? TRIAL_TEXTS.pmDatasetHelp
+    : source.value === 'dataset'
+      ? "Seules les vidéos à l'étape de relecture (review) sont contrôlées. Les réglages de contrôle sont choisis d'après le nom du lot."
+      : undefined,
+)
+
+const projectFieldId = useId()
+const projectFailedId = `${projectFieldId}-echec`
+const projectIncompleteId = `${projectFieldId}-incomplete`
+const projectErrorId = `${projectFieldId}-erreur`
+const lotFieldId = useId()
+const lotHelpId = `${lotFieldId}-aide`
+const lotStateId = `${lotFieldId}-etat`
+const lotErrorId = `${lotFieldId}-erreur`
+
+/** Ce que la liste des projets annonce : son échec, la liste incomplète, son refus. */
+const projectDescribedBy = computed(
+  () =>
+    [
+      projectsFailed.value ? projectFailedId : '',
+      incomplete.value ? projectIncompleteId : '',
+      errors.value.project ? projectErrorId : '',
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined,
+)
+/** Ce que la liste des lots annonce : son aide, une liste vide ou illisible, son refus. */
+const lotDescribedBy = computed(
+  () =>
+    [
+      lotHelp.value ? lotHelpId : '',
+      lotsEmpty.value || lots.error.value ? lotStateId : '',
+      errors.value.lot ? lotErrorId : '',
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined,
+)
 
 // Le bouton « Retour » de la page suivante lit ce que cet écran affiche.
 markPageOutcome(
@@ -572,21 +806,80 @@ markPageOutcome(
       </fieldset>
 
       <div class="space-y-5">
-        <BaseField
-          v-if="source === 'dataset' || source === 'entry'"
-          ref="datasetField"
-          v-model="datasetId"
-          label="Identifiant du lot dans IDAH"
-          icon="layers"
-          :help="
-            !canRecord
-              ? TRIAL_TEXTS.pmDatasetHelp
-              : source === 'dataset'
-                ? 'Seules les vidéos à l\'étape de relecture (review) sont contrôlées. Les réglages de contrôle sont choisis d\'après le nom du lot.'
-                : undefined
-          "
-          :error="errors.dataset"
-        />
+        <template v-if="idahSource">
+          <div class="field">
+            <label :for="projectFieldId" class="field-label">{{ LAUNCH_LOT_TEXTS.project }}</label>
+            <select
+              :id="projectFieldId"
+              ref="projectSelect"
+              v-model="chosenProject"
+              class="lot-project select w-full"
+              :aria-invalid="errors.project ? 'true' : undefined"
+              :aria-describedby="projectDescribedBy"
+            >
+              <option value="">{{ LAUNCH_LOT_TEXTS.chooseProject }}</option>
+              <option v-for="choice in projectOptions" :key="choice.value" :value="choice.value">
+                {{ choice.label }}
+              </option>
+              <option :value="OTHER_LOT">{{ LAUNCH_LOT_TEXTS.other }}</option>
+            </select>
+            <p v-if="projectsFailed" :id="projectFailedId" class="projects-failed help field-help">
+              {{ LAUNCH_LOT_TEXTS.projectsFailed }}
+            </p>
+            <p v-if="incomplete" :id="projectIncompleteId" class="incomplete help field-help">
+              {{ LAUNCH_LOT_TEXTS.incomplete }}
+            </p>
+            <p v-if="errors.project" :id="projectErrorId" class="field-error">
+              <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0" />{{ errors.project }}
+            </p>
+          </div>
+
+          <!-- Les lots du projet choisi ; la liste reste un champ, vide tant qu'elle n'est pas là. -->
+          <div v-if="listing" class="field">
+            <label :for="lotFieldId" class="field-label">{{ LAUNCH_LOT_TEXTS.lot }}</label>
+            <select
+              :id="lotFieldId"
+              ref="lotSelect"
+              v-model="chosenLot"
+              class="lot-choice select w-full"
+              :aria-invalid="errors.lot ? 'true' : undefined"
+              :aria-describedby="lotDescribedBy"
+              :aria-busy="lotsLoading ? 'true' : undefined"
+            >
+              <option value="">
+                {{ lotsLoading ? LAUNCH_LOT_TEXTS.loadingLots : LAUNCH_LOT_TEXTS.chooseLot }}
+              </option>
+              <option v-for="choice in lotOptions" :key="choice.value" :value="choice.value">
+                {{ choice.label }}
+              </option>
+            </select>
+            <p v-if="lotHelp" :id="lotHelpId" class="help field-help">{{ lotHelp }}</p>
+            <p v-if="lotsEmpty" :id="lotStateId" class="lots-empty help field-help">
+              {{ LAUNCH_LOT_TEXTS.noLot }}
+            </p>
+            <p v-else-if="lots.error.value" :id="lotStateId" class="lots-failed field-error">
+              <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0" />{{
+                LAUNCH_LOT_TEXTS.lotsFailed
+              }}
+              <button type="button" class="link-button lots-retry" @click="lots.reload()">
+                {{ LAUNCH_LOT_TEXTS.retry }}
+              </button>
+            </p>
+            <p v-if="errors.lot" :id="lotErrorId" class="field-error">
+              <AppIcon name="alert" class="mt-0.5 size-3.5 shrink-0" />{{ errors.lot }}
+            </p>
+          </div>
+
+          <BaseField
+            v-if="typing"
+            ref="datasetField"
+            v-model="typedLot"
+            label="Identifiant du lot dans IDAH"
+            icon="layers"
+            :help="lotHelp"
+            :error="errors.dataset"
+          />
+        </template>
         <BaseField
           v-if="source === 'entry'"
           ref="entryField"
