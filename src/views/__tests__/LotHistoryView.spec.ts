@@ -206,13 +206,50 @@ describe("E3 Historique d'un lot", () => {
     expect(wrapper.find('.subtitle').text()).toBe('1 contrôle, du plus récent au plus ancien.')
   })
 
-  it("propose « Contrôler ce lot » à l'admin, prérempli avec le nom du lot", async () => {
+  it("propose « Contrôler ce lot » à l'admin, prérempli avec le nom du lot et son projet", async () => {
+    // Deux contrôles du projet 101 et un sans projet : le projet 101.
     const admin = await openLot()
     expect(admin.wrapper.find('main a.action-link').attributes('href')).toBe(
-      '/lancer?source=dataset&lot=LOT_DEMO_01',
+      '/lancer?source=dataset&projet=101&lot=LOT_DEMO_01',
     )
     const pm = await openLot('/lots/LOT_DEMO_01', 'projectManager')
     expect(pm.wrapper.find('main a.action-link').exists()).toBe(false)
+  })
+
+  it.each([
+    ['de deux projets', ['101', '202']],
+    ['sans projet', [null, null]],
+  ])('« Contrôler ce lot », contrôles %s : le nom seul', async (_label, projects) => {
+    const lot = DATASET_RUNS.LOT_DEMO_01!
+    const runs = projects.map((project, index) => ({
+      ...lot.runs[index]!,
+      platform: project === null ? null : 'idah',
+      platform_project_id: project,
+    }))
+    const { wrapper } = await openLot('/lots/LOT_DEMO_01', 'admin', {
+      fake: {
+        overrides: {
+          'GET /datasets/LOT_DEMO_01/runs': {
+            status: 200,
+            body: { ...lot, runs, total: runs.length },
+          },
+        },
+      },
+    })
+    expect(wrapper.find('main a.action-link').attributes('href')).toBe(
+      '/lancer?source=dataset&lot=LOT_DEMO_01',
+    )
+  })
+
+  it('« Contrôler ce lot » mène au lot choisi dans la liste de son projet', async () => {
+    const { wrapper, router } = await openLot()
+    await wrapper.find('main a.action-link').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('launch')
+    const project = wrapper.find('main form select.lot-project').element as HTMLSelectElement
+    const lot = wrapper.find('main form select.lot-choice').element as HTMLSelectElement
+    expect(project.value).toBe('101')
+    expect(lot.value).toBe('0190a0b1-0000-7000-8000-0000000000d1')
   })
 
   it('dit quand le lot est refusé, et propose « Réessayer » si le service est indisponible', async () => {
