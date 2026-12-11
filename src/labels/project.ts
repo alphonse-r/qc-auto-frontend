@@ -51,13 +51,13 @@ export interface ProjectChoice {
 }
 
 /**
- * Ce qui compare deux textes d'un choix : deux textes que l'œil confond dans une liste sont
- * le même. Même forme Unicode (NFC), majuscules ignorées (décision du propriétaire du
- * 2026-12-11 : « qualification » et « Qualification »), espaces du début et de la fin
- * ignorés, une suite d'espaces comptée comme une seule.
+ * Ce qui compare deux textes d'un choix (décision du propriétaire du 2026-12-11) : le texte
+ * exact, majuscules comprises ; « projet démo » et « Projet démo » sont deux noms. Seul ce
+ * qu'un humain ne voit pas est ignoré : la forme Unicode (NFC, « è » en un caractère ou en
+ * deux), les espaces du début et de la fin, et une suite d'espaces, comptée comme une seule.
  */
 function textKey(text: string): string {
-  return text.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
+  return text.normalize('NFC').trim().replace(/\s+/g, ' ')
 }
 
 /**

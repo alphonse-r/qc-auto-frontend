@@ -61,26 +61,26 @@ describe('les options d’un choix de projet (décision du 2026-12-11)', () => {
     ])
   })
 
-  it('des noms qui ne diffèrent que par les majuscules se répètent', () => {
-    expect(
-      projectChoices([
-        projet(UUID_A, 'projet démo'),
-        projet('101', 'Autre'),
-        projet(UUID_B, 'Projet Démo'),
-      ]),
-    ).toEqual([
-      { value: UUID_A, label: 'projet démo · 0190a…f4a5b' },
-      { value: '101', label: 'Autre' },
-      { value: UUID_B, label: 'Projet Démo · 0190a…45555' },
+  it('les majuscules comptent : des noms qui n’en diffèrent que par elles sont deux noms', () => {
+    expect(projectChoices([projet(UUID_A, 'projet démo'), projet('101', 'Projet démo')])).toEqual([
+      { value: UUID_A, label: 'projet démo' },
+      { value: '101', label: 'Projet démo' },
     ])
   })
 
-  it('des espaces invisibles dans une liste ne distinguent pas deux noms', () => {
+  it('les espaces invisibles ne comptent pas : au début, à la fin, ou plusieurs de suite', () => {
     expect(
-      projectChoices([projet(UUID_A, 'Projet démo'), projet(UUID_B, ' Projet\u00A0  démo ')]),
+      projectChoices([
+        projet(UUID_A, 'Projet démo'),
+        projet('101', 'Projet démo '),
+        projet('102', ' Projet\u00A0 démo'),
+        projet(UUID_B, 'projet démo'),
+      ]),
     ).toEqual([
       { value: UUID_A, label: 'Projet démo · 0190a…f4a5b' },
-      { value: UUID_B, label: ' Projet\u00A0  démo  · 0190a…45555' },
+      { value: '101', label: 'Projet démo  · 101' },
+      { value: '102', label: ' Projet\u00A0 démo · 102' },
+      { value: UUID_B, label: 'projet démo' },
     ])
   })
 
@@ -92,12 +92,12 @@ describe('les options d’un choix de projet (décision du 2026-12-11)', () => {
       projectChoices([
         projet(id1, 'Projet démo X'),
         projet(UUID_B, 'Projet démo X'),
-        projet(id2, 'Projet démo x'),
+        projet(id2, 'Projet démo X'),
       ]),
     ).toEqual([
       { value: id1, label: `Projet démo X · ${id1}` },
       { value: UUID_B, label: 'Projet démo X · 0190a…45555' },
-      { value: id2, label: `Projet démo x · ${id2}` },
+      { value: id2, label: `Projet démo X · ${id2}` },
     ])
   })
 
