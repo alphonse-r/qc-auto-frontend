@@ -51,29 +51,56 @@ export interface ProjectChoice {
 }
 
 /**
- * Les options d'un choix de projet (décision du propriétaire du 2026-12-10) : le nom d'IDAH,
- * ou « Projet sans nom », puis l'identifiant abrégé, « Projet démo X · 0190a…f4a5b ». La valeur
- * reste l'identifiant complet. Deux options qui montreraient le même texte montrent chacune
- * l'identifiant entier : sans lui, deux lignes identiques, qu'un lecteur d'écran ne distingue
- * pas. Les textes se comparent dans des `Set`, rien d'hérité ; l'ordre reçu est gardé.
+ * Ce qui compare deux textes d'un choix : deux textes que l'œil confond dans une liste sont
+ * le même. Même forme Unicode (NFC), majuscules ignorées (décision du propriétaire du
+ * 2026-12-11 : « qualification » et « Qualification »), espaces du début et de la fin
+ * ignorés, une suite d'espaces comptée comme une seule.
  */
+function textKey(text: string): string {
+  return text.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+/**
+ * Les options d'un choix de projets ou de lots (décision du propriétaire du 2026-12-11, qui
+ * remplace celle du 2026-12-10 pour les projets) : le nom seul. Un nom qui se répète dans
+ * la liste, au sens de `textKey`, montre l'identifiant abrégé, « Projet démo · 0190a…f4a5b » ;
+ * l'identifiant entier si l'abrégé se répète encore : sans lui, deux lignes identiques,
+ * qu'un lecteur d'écran ne distingue pas. La valeur reste l'identifiant complet, et c'est
+ * lui qui part. Les textes se comparent dans des `Set`, rien d'hérité ; l'ordre reçu est
+ * gardé.
+ */
+export function namedChoices(
+  items: readonly { id: string; name: string }[],
+): { value: string; label: string }[] {
+  const repeated = (texts: string[]) => {
+    const seen = new Set<string>()
+    const twice = new Set<string>()
+    for (const key of texts.map(textKey)) {
+      if (seen.has(key)) twice.add(key)
+      seen.add(key)
+    }
+    return (text: string) => twice.has(textKey(text))
+  }
+  const nameRepeats = repeated(items.map(({ name }) => name))
+  const short = (name: string, id: string) => `${name} · ${shortProjectId(id)}`
+  const shortRepeats = repeated(
+    items.filter(({ name }) => nameRepeats(name)).map(({ id, name }) => short(name, id)),
+  )
+  return items.map(({ id, name }) => {
+    if (!nameRepeats(name)) return { value: id, label: name }
+    const label = short(name, id)
+    return { value: id, label: shortRepeats(label) ? `${name} · ${id}` : label }
+  })
+}
+
+/** Les options d'un choix de projet : le nom d'IDAH, ou « Projet sans nom », par `namedChoices`. */
 export function projectChoices(
   projects: readonly { platform_project_id: string; name: string | null }[],
 ): ProjectChoice[] {
-  const named = projects.map((project) => ({
-    id: project.platform_project_id,
-    name: project.name !== null && project.name.trim() !== '' ? project.name : NAMELESS_PROJECT,
-  }))
-  const shown = (name: string, id: string) => `${name} · ${shortProjectId(id)}`
-  const seen = new Set<string>()
-  const repeated = new Set<string>()
-  for (const { id, name } of named) {
-    const key = shown(name, id).normalize('NFC')
-    if (seen.has(key)) repeated.add(key)
-    seen.add(key)
-  }
-  return named.map(({ id, name }) => ({
-    value: id,
-    label: repeated.has(shown(name, id).normalize('NFC')) ? `${name} · ${id}` : shown(name, id),
-  }))
+  return namedChoices(
+    projects.map((project) => ({
+      id: project.platform_project_id,
+      name: project.name !== null && project.name.trim() !== '' ? project.name : NAMELESS_PROJECT,
+    })),
+  )
 }
