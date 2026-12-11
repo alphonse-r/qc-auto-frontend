@@ -57,12 +57,10 @@ function held(reply: FakeReply) {
 
 const durationLines = (wrapper: VueWrapper) => wrapper.findAll('main .duration')
 
+/** Le lot saisi par « Autre », qui ouvre le champ de l'identifiant (ou du nom) du lot. */
 async function pasteLot(wrapper: VueWrapper, lot = 'LOT_DEMO_01') {
-  const paste = wrapper.find('main form button.paste-lot')
-  if (paste.exists()) {
-    await paste.trigger('click')
-    await flushPromises()
-  }
+  await wrapper.find('main form select.lot-project').setValue('@autre')
+  await flushPromises()
   await wrapper.find('main form input[type="text"]').setValue(lot)
 }
 

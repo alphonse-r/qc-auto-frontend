@@ -48,3 +48,25 @@ export function lotChoices(
     return { value: id, label: shortRepeats(label) ? `${name} · ${id}` : label }
   })
 }
+
+/**
+ * Le choix du lot sur l'écran « Lancer un contrôle » (textes validés le 2026-12-11) : le
+ * projet, puis le lot de ce projet ; « Autre » fait saisir l'identifiant du lot.
+ */
+export const LAUNCH_LOT_TEXTS = {
+  project: 'Projet',
+  chooseProject: 'Choisissez un projet',
+  other: "Autre : saisir l'identifiant du lot",
+  lot: 'Lot',
+  chooseLot: 'Choisissez un lot',
+  loadingLots: 'Chargement des lots…',
+  noLot: 'Aucun lot dans ce projet.',
+  lotsFailed: "La liste des lots n'a pas pu être lue.",
+  retry: 'Réessayer',
+  projectsFailed: "La liste des projets n'a pas pu être lue : saisissez l'identifiant du lot.",
+  incomplete: "IDAH n'a pas rendu tous ses projets : si le vôtre manque, choisissez « Autre ».",
+  errors: {
+    project: "Choisissez un projet, ou « Autre » pour saisir l'identifiant du lot.",
+    lot: 'Choisissez un lot.',
+  },
+} as const

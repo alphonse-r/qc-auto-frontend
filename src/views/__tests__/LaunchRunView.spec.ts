@@ -42,18 +42,22 @@ describe('E7 Lancer un contrôle', () => {
     expect(wrapper.text()).toContain("la fermer n'arrête pas le contrôle côté serveur")
   })
 
-  it("signale un champ vide sous le champ, sans appeler l'API", async () => {
+  it("signale un projet à choisir sous la liste, sans appeler l'API", async () => {
     const { wrapper } = await openLaunch()
     await submit(wrapper)
-    expect(wrapper.text()).toContain("Indiquez l'identifiant du lot.")
-    expect(document.activeElement?.tagName).toBe('INPUT')
+    expect(wrapper.text()).toContain(
+      "Choisissez un projet, ou « Autre » pour saisir l'identifiant du lot.",
+    )
+    expect(document.activeElement).toBe(wrapper.find('main form select.lot-project').element)
     expect(wrapper.find('.success').exists()).toBe(false)
   })
 
   it('lance un contrôle de lot et en montre le résumé', async () => {
     const { wrapper } = await openLaunch()
+    await wrapper.find('main form select.lot-project').setValue('101')
+    await flushPromises()
     await wrapper
-      .find('main form input[type="text"]')
+      .find('main form select.lot-choice')
       .setValue('0190a0b1-0000-7000-8000-0000000000d1')
     await submit(wrapper)
     const success = wrapper.find('.success')
@@ -215,9 +219,9 @@ describe('E7 Lancer un contrôle', () => {
   it('change de source et efface les erreurs de la précédente', async () => {
     const { wrapper } = await openLaunch()
     await submit(wrapper)
-    expect(wrapper.text()).toContain("Indiquez l'identifiant du lot.")
+    expect(wrapper.text()).toContain('Choisissez un projet, ou « Autre »')
     await choose(wrapper, 2)
-    expect(wrapper.text()).not.toContain("Indiquez l'identifiant du lot.")
+    expect(wrapper.text()).not.toContain('Choisissez un projet, ou « Autre »')
     expect(wrapper.text()).toContain('Nom du fichier')
   })
 
