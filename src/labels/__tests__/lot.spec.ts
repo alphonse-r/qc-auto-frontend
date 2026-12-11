@@ -60,13 +60,13 @@ describe('les options d’un choix de lot (décision du 2026-12-11)', () => {
     ])
   })
 
-  it('comme les projets : les majuscules et les espaces ne distinguent pas deux noms', () => {
+  it('comme les projets : les majuscules comptent, les espaces invisibles non', () => {
     expect(
-      lotChoices([lot(UUID_A, 'lot démo'), lot('101', 'Autre lot'), lot(UUID_B, 'Lot Démo ')]),
+      lotChoices([lot(UUID_A, 'lot démo'), lot('101', 'Lot démo'), lot(UUID_B, ' Lot  démo ')]),
     ).toEqual([
-      { value: UUID_A, label: 'lot démo · 0190a…f4a5b' },
-      { value: '101', label: 'Autre lot' },
-      { value: UUID_B, label: 'Lot Démo  · 0190a…45555' },
+      { value: UUID_A, label: 'lot démo' },
+      { value: '101', label: 'Lot démo · 101' },
+      { value: UUID_B, label: ' Lot  démo  · 0190a…45555' },
     ])
   })
 
