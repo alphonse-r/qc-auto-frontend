@@ -205,6 +205,21 @@ const showLauncher = computed(() => session.allows('run.launchedBy'))
 const campaign = computed(() => runs.value.find((run) => run.campaign)?.campaign ?? null)
 
 /**
+ * « Contrôler ce lot » : le nom du lot, et son projet quand tous les contrôles de la liste
+ * qui en portent un portent le même. L'écran de lancement y choisit alors le lot dans la
+ * liste du projet, par son identifiant, sans l'ambiguïté d'un nom (contrat 0.137). Plusieurs
+ * projets, ou aucun : le nom seul, que l'écran de lancement garde dans « Autre ». Il
+ * revérifie tout : le projet parmi ceux de l'appelant, un seul lot de ce nom dans le projet.
+ * Sur une liste partielle (plus de 1 000 contrôles), seuls les plus récents comptent.
+ */
+const launchQuery = computed(() => {
+  const projects = projectsOf(runs.value)
+  return projects.length === 1
+    ? { source: 'dataset', projet: projects[0]!, lot: dataset.value }
+    : { source: 'dataset', lot: dataset.value }
+})
+
+/**
  * « Campagne démo · 3 contrôles, du plus récent au plus ancien. » Avec une portée, le nombre
  * annoncé est celui qui reste affiché : « 2 contrôles sur 3 » (revue de F-4).
  */
@@ -243,7 +258,7 @@ markPageOutcome(
     </div>
     <RouterLink
       v-if="session.allows('run.launch')"
-      :to="{ name: 'launch', query: { source: 'dataset', lot: dataset } }"
+      :to="{ name: 'launch', query: launchQuery }"
       class="action-link"
     >
       <AppIcon name="play" class="size-4" />Contrôler ce lot
