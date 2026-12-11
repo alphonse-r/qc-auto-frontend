@@ -227,8 +227,8 @@ describe('Créer une campagne : les champs', () => {
     expect(projet.element.tagName).toBe('SELECT')
     const options = projet.findAll('option').map((o) => [o.attributes('value'), o.text()])
     expect(options.filter(([valeur]) => valeur)).toEqual([
-      ['101', `${NOM_101} · 101`],
-      ['102', 'Projet sans nom · 102'],
+      ['101', NOM_101],
+      ['102', 'Projet sans nom'],
     ])
     expect(texte(wrapper)).not.toContain('Sans projet')
     expect(texte(wrapper)).not.toContain(AUTRE_PROJET)
@@ -262,7 +262,7 @@ describe('Créer une campagne : les champs', () => {
     expect(projet.element.tagName).toBe('SELECT')
     const options = projet.findAll('option').map((o) => o.text())
     expect(options[0]).toBe('Choisissez un projet')
-    expect(options).toContain(`${NOM_101} · 101`)
+    expect(options).toContain(NOM_101)
     expect(options.at(-1)).toBe(AUTRE_PROJET)
     expect(champ(wrapper, 'Sans projet').attributes('type')).toBe('checkbox')
     expect(texte(wrapper)).toContain(AIDE_PROJET)
@@ -276,7 +276,7 @@ describe('Créer une campagne : les champs', () => {
       'admin',
     )
     const projet = champ(wrapper, 'Projet')
-    expect(projet.findAll('option').map((o) => o.text())).toContain('Projet démo X · 0190a…f4a5b')
+    expect(projet.findAll('option').map((o) => o.text())).toContain('Projet démo X')
     await remplir(wrapper, 'Campagne Q', 'LOT_Q_%')
     await projet.setValue(UUID_X)
     expect(texte(wrapper)).toContain(
@@ -298,7 +298,7 @@ describe('Créer une campagne : les champs', () => {
 
   it('l’admin : ?projet= d’un projet de la liste y est choisi, sinon saisi d’avance', async () => {
     const dansLaListe = await ouvrir(`${NOUVELLE}?projet=101`, {}, 'admin')
-    expect(choixMontre(dansLaListe.wrapper)).toBe(`${NOM_101} · 101`)
+    expect(choixMontre(dansLaListe.wrapper)).toBe(NOM_101)
     expect(dansLaListe.wrapper.findAll('main label').map((l) => l.text())).not.toContain(
       'Identifiant du projet',
     )

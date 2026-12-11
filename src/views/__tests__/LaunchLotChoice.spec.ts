@@ -133,8 +133,8 @@ describe('Le lot se choisit par son projet', () => {
     const { wrapper } = await open('projectManager')
     expect(optionsOf(projectSelect(wrapper))).toEqual([
       'Choisissez un projet',
-      'Projet démo A · 101',
-      'Projet sans nom · 102',
+      'Projet démo A',
+      'Projet sans nom',
       "Autre : saisir l'identifiant du lot",
     ])
     expect(lotSelect(wrapper).exists()).toBe(false)
